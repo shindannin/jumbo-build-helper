@@ -7,6 +7,19 @@ from jumbo_helper.fast import FastChecker
 
 
 class FastTests(unittest.TestCase):
+    def test_definition_and_call_with_same_name_are_distinguished(self):
+        from jumbo_helper.compiler import compile_group
+        with tempfile.TemporaryDirectory() as directory:
+            root=Path(directory)
+            (root/'types.h').write_text('#pragma once\nstruct Type {}; struct Object {static int Method(int);};\n')
+            a,b=root/'a.cpp',root/'b.cpp'
+            a.write_text('#include "types.h"\n#define Method Type\n')
+            b.write_text('#include "types.h"\nint Object::Method(int value){return value;}\nint f(){return Object::Method(2);}\n')
+            checker=Checker();checker.prepare([a,b]);fast=FastChecker(checker)
+            for group,expected in [([a,b],'fail'),([b,a],'pass')]:
+                self.assertEqual(fast.check_status(group),expected)
+                self.assertEqual(compile_group(group,['clang++','-std=c++17','-c','{source}','-o','{object}']).status,expected)
+
     def test_existing_numeric_header_macro_is_not_a_new_declaration_collision(self):
         from jumbo_helper.compiler import compile_group
         with tempfile.TemporaryDirectory() as directory:

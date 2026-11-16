@@ -143,7 +143,8 @@ class FastChecker:
                         if m.group(1) not in blocked and not re.search(r'\b(?:class|struct|enum)\s+$',code[max(0,m.start()-32):m.start()]))
                     self.declarations[str(file)] |= frozenset(re.findall(r'\b(?:class|typename)\s+(\w+)\s*[,>]',code))
                     self.declarations[str(file)] |= frozenset(re.findall(r'\b\w+\s*\([^;{}\n]*?\)\s*[*&]*\s+(\w+)\s*[,);=(]',code))
-                    self.member_calls[str(file)] = frozenset(re.findall(r'(?:\.|->|::)\s*(\w+)\s*\(',code))
+                    member_occurrences=list(re.finditer(r'(?:\.|->|::)\s*(\w+)\s*\(',code))
+                    self.member_calls[str(file)] = frozenset(m.group(1) for m in member_occurrences)
                     self.file_calls[str(file)] = frozenset(re.findall(r'\b(\w+)\s*\(',code))
                     fields=defaultdict(set)
                     for type_name,name in re.findall(r'^\s*(\w+)\s+(\w+)\s*;',code,re.M):fields[name].add(type_name)
@@ -174,7 +175,7 @@ class FastChecker:
                         while body_start<len(code) and code[body_start].isspace():body_start+=1
                         qualifier=re.match(r'(?:const\s*)?(?:noexcept\s*)?',code[body_start:])
                         body_start+=qualifier.end()
-                        if body_start in braces:defined_calls.add(call_name)
+                        if body_start in braces:defined_calls.add(match.start())
                         if names and body_start in braces:
                             body_end=braces[body_start]
                             for declaration in declarations:
@@ -186,7 +187,7 @@ class FastChecker:
                     self.parameter_type_uses[str(file)] = dict(parameter_types)
                     self.parameter_locals[str(file)] = dict(parameter_locals)
                     self.function_declarations[str(file)] = frozenset(declared_calls)
-                    self.member_calls[str(file)] -= defined_calls
+                    self.member_calls[str(file)] = frozenset(m.group(1) for m in member_occurrences if m.start(1) not in defined_calls)
                     calls=defaultdict(set)
                     for name,args in re.findall(r'\b(\w+)\s*\(([^(){}<>\n]*)\)',code):
                         calls[name].add(len(args.split(',')) if args.strip() else 0)
