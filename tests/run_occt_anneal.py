@@ -72,8 +72,15 @@ def main():
     report['preparation_wall_seconds'] = time.perf_counter()-prepare_start
     fast = FastChecker(checker)
     report['index_seconds'] = fast.index_seconds
+    report['singleton_prediction_failures'] = [str(p) for p in paths if fast.check_status([p]) != 'pass']
     save()
+    assert not report['singleton_prediction_failures'], 'false singleton collisions; inspect checker before searching'
     print('prepared all; index',fast.index_seconds,flush=True)
+    positive=[paths[i] for i in [0,20,50,80,120,150,180,210,240,270,300,338]]
+    report['positive_control']={'sources':[str(p) for p in positive],
+        'prediction':fast.check_status(positive),'compiler':asdict(compile_group(positive,compiler,180))}
+    save()
+    assert report['positive_control']['prediction']==report['positive_control']['compiler']['status']=='pass'
     # A real all-in-one negative control, independent of search.
     report['all_in_one'] = asdict(compile_group(paths,compiler,180))
     report['all_in_one_prediction'] = {'status':fast.check_status(paths)}
@@ -96,4 +103,8 @@ def main():
 
 
 if __name__ == '__main__':
+    # Warm profiles can occupy a large parent heap. Spawn clean analysis
+    # workers rather than copying that heap into every forked process.
+    import multiprocessing
+    multiprocessing.set_start_method('spawn')
     main()

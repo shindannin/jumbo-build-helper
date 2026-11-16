@@ -35,8 +35,10 @@ class AsyncVerifier:
         return True
 
     def _counterexample(self,group,result):
-        diagnose=getattr(self.fast,'check_brief',self.fast.check)
-        prediction=asdict(diagnose(list(group)))
+        if hasattr(self.fast,'check_status'):
+            prediction={'status':self.fast.check_status(list(group)), 'method':'indexed-heuristic-status'}
+        else:
+            prediction=asdict(self.fast.check(list(group)))
         checker=getattr(self.fast,'checker',None)
         profiles=getattr(checker,'profiles',{})
         inputs=[]

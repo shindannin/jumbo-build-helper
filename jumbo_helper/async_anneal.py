@@ -42,6 +42,10 @@ def optimize_async(paths,fast,compiler,*,seed=0,iterations=100000,seconds=90,
             history=[h for h in history if len(h[0])<len(best)]
         if pending and (len(pending[0])>=len(best) or any(verifier.actual.get(g)=='fail' for g in pending[0])):
             pending=None
+        if pending is None and history:
+            # If the smallest candidate fails, resume a retained prospective
+            # improvement instead of abandoning all partially verified work.
+            pending=min(history,key=lambda h:len(h[0]))
         if pending:
             # Dispatch only from the smallest pending candidate. Older jobs
             # already running finish/cache; no unbounded executor task queue.

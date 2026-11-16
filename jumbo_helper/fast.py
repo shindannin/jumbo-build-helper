@@ -5,7 +5,7 @@ specific uncertainty without converting every unsupported construct to unknown.
 """
 from __future__ import annotations
 from collections import defaultdict
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 import os
 from bisect import bisect_right
 from pathlib import Path
@@ -54,23 +54,43 @@ class FastChecker:
         self.header_definitions = {}
         self.header_guards = {}
         self.symbol_guards = {}
+        self.origin_profiles = {}
+        self.declarations = {}
+        self.macro_effects = {}
+        self.macro_aliases = {}
+        self.type_names = {}
+        self.call_names = {}
+        self.repeatable_origins = set()
+        self.include_graph = {}
         guard_spans = {}
         file_tokens = {}
+        file_bytes, first_barrier = {}, {}
         started = time.perf_counter()
         header_names = defaultdict(set)
-        for path, profile in checker.profiles.items():
+        for profile_number, (path, profile) in enumerate(checker.profiles.items()):
             for symbol in profile.symbols:
-                if symbol.origin[0] != str(path) and symbol.kind in {'function', 'tag', 'variable'} and symbol.definition:
+                if symbol.origin[0] != str(path) and symbol.kind in {'function', 'tag'} and symbol.definition:
                     header_names[(symbol.scope, symbol.name)].add(symbol.origin[0])
+                    self.origin_profiles[symbol.origin] = self.origin_profiles.get(symbol.origin, 0) | (1 << profile_number)
         relevant_headers = {name for name, files in header_names.items() if len(files) > 1}
         for path, profile in checker.profiles.items():
             symbols = defaultdict(list)
             visible = defaultdict(list)
+            aliases = {s.name:s.type for s in profile.symbols if s.kind=='alias' and not s.scope
+                       and re.fullmatch(r'(?:unsigned|signed|short|long|int|char|float|double|bool|wchar_t|char16_t|char32_t|__int128)(?:\s+(?:int|long|char|double))*', s.type)}
+            main_bytes = profile.texts[path].encode()
             # Main-file declarations use ordered pair comparisons. Header
             # definitions are checked separately with whole-group guard context.
             for symbol in profile.symbols:
                 if symbol.origin[0] != str(path):
                     continue
+                prefix = main_bytes[:symbol.origin[1]].decode(errors='replace').rstrip().rsplit('\n',1)[-1]
+                qualified = re.search(r'((?:[A-Za-z_]\w*::)+)$',prefix)
+                if qualified:
+                    symbol = replace(symbol,scope=symbol.scope+tuple(qualified.group(1).split('::')[:-1]))
+                if symbol.kind == 'function':
+                    canonical=lambda value:re.sub(r'(?<![:\w])\w+\b',lambda m:aliases.get(m.group(),m.group()),value)
+                    symbol = replace(symbol, type=canonical(symbol.type),parameters=tuple(canonical(p) for p in symbol.parameters))
                 symbols[(symbol.scope, symbol.name)].append(symbol)
                 visible[(tuple(s for s in symbol.scope if s != '<anonymous>'), symbol.name)].append(symbol)
             reads, writes = {}, {}
@@ -78,18 +98,50 @@ class FastChecker:
                 token_key = (file, profile.fingerprints[file])
                 if token_key not in file_tokens:
                     clean = _clean(content)
+                    file_bytes[str(file)] = content.encode()
+                    barrier = re.search(r'^\s*#\s*(?:if\b|ifdef\b|ifndef\b|pragma\s+once\b)',content,re.M)
+                    first_barrier[str(file)] = len(content[:barrier.start()].encode()) if barrier else len(file_bytes[str(file)])
                     file_tokens[token_key] = (
                         frozenset(re.findall(r'\b\w+\b', re.sub(r'^\s*#\s*(?:define|undef)[^\n]*', '', clean, flags=re.M))),
                         frozenset(re.findall(r'^\s*#\s*(?:define|undef)\s+(\w+)', clean, re.M)))
+                    code = re.sub(r'^\s*#.*$', '', clean.replace('\\\n',''), flags=re.M)
+                    blocked = {'return','throw','delete','case','else','goto','sizeof','alignof','break','continue','if','while','switch','for','co_return','co_yield'}
+                    self.declarations[str(file)] = frozenset(name for type_name,name in re.findall(
+                        r'\b([A-Za-z_]\w*(?:::\w+)*)(?:\s+|\s*[*&]+\s*)([A-Za-z_]\w*)\s*(?=[,);=\[{}(])',code)
+                        if type_name not in blocked)
                 reads[str(file)], writes[str(file)] = file_tokens[token_key]
+            effects = {}
+            alias_effects = {}
+            for directive,name,tail in re.findall(r'^\s*#\s*(define|undef)\s+([A-Za-z_]\w*)([^\n]*)',_clean(profile.texts[path]),re.M):
+                effects[name] = directive=='define' and not tail.startswith('(') and bool(re.match(r'\s*\(*\s*[+-]?(?:\d|\.\d)',tail))
+                alias_effects[name] = tail.strip() if directive=='define' and re.fullmatch(r'\s+[A-Za-z_]\w*\s*',tail) else None
+            self.macro_effects[key(path)] = effects
+            self.macro_aliases[key(path)] = alias_effects
+            self.type_names[key(path)] = frozenset(s.name for s in profile.symbols if s.kind=='tag' and not s.scope)
+            self.call_names[key(path)] = frozenset(re.findall(r'(?<![:\w])([A-Za-z_]\w*)\s*\(',_clean(profile.texts[path])))
             self.index[key(path)] = Index(dict(symbols), dict(visible), profile.references,
                 set(writes[str(path)]), frozenset(str(f) for f in profile.texts), frozenset(profile.guarded), reads, writes)
             self.header_guards[key(path)] = frozenset(g for g in profile.guard_names.values() if g != '<pragma-once>')
             functions = []
             for symbol in profile.symbols:
-                if symbol.origin[0] == str(path) or symbol.kind not in {'function', 'tag', 'variable'} or not symbol.definition:
+                if symbol.origin[0] == str(path) or symbol.kind not in {'function', 'tag'} or not symbol.definition:
                     continue
-                if (symbol.scope, symbol.name) not in relevant_headers:
+                content = profile.texts.get(Path(symbol.origin[0]), '')
+                encoded = file_bytes.get(symbol.origin[0],b'')
+                offset = symbol.origin[1]
+                if encoded[offset:offset+len(symbol.name.encode())] != symbol.name.encode():
+                    # Macro expansion/elided AST locations may not identify a
+                    # physical declaration. Do not invent a second definition
+                    # at an unrelated include site.
+                    continue
+                repeatable = symbol.origin[0] not in profile.guarded and offset < first_barrier.get(symbol.origin[0],0)
+                if (symbol.scope,symbol.name) not in relevant_headers and not repeatable:
+                    continue
+                if repeatable:self.repeatable_origins.add(symbol.origin)
+                if encoded[:offset].rstrip().endswith(b'::'):
+                    # Out-of-class/namespace definitions need a qualified
+                    # semantic scope, which the compact profile does not keep.
+                    # Never mistake A::sentry and B::sentry for one global tag.
                     continue
                 functions.append(symbol)
                 if symbol.origin not in self.symbol_guards:
@@ -115,7 +167,45 @@ class FastChecker:
                     positions, states = guard_spans[file]
                     self.symbol_guards[symbol.origin] = states[bisect_right(positions, symbol.origin[1])-1]
             self.header_definitions[key(path)] = functions
+        by_name = defaultdict(list)
+        for file in file_bytes:by_name[Path(file).name].append(file)
+        for file,content in file_bytes.items():
+            edges=[]
+            for delimiter,name in re.findall(r'^\s*#\s*include\s*([<"])([^>"\n]+)[>"]',content.decode(errors='replace'),re.M):
+                relative=str((Path(file).parent/name).resolve()) if delimiter=='"' else None
+                candidates=[p for p in by_name[Path(name).name] if p.endswith('/'+name)]
+                if relative in file_bytes:edges.append(relative)
+                elif len(candidates)==1:edges.append(candidates[0])
+            self.include_graph[file]=tuple(dict.fromkeys(edges))
         self.index_seconds = time.perf_counter() - started
+
+    def _expanded_files(self,path,seen):
+        index=self.index[path];expanded=set();stack=[path]
+        while stack:
+            file=stack.pop()
+            if file in expanded or (file in seen and file in index.guarded):continue
+            expanded.add(file)
+            stack.extend(child for child in self.include_graph.get(file,()) if child in index.files)
+        return expanded
+
+    def _macro_conflicts(self, ordered):
+        active, aliases, seen = {}, {}, set()
+        for path in ordered:
+            index = self.index[path]
+            if active:
+                for file in (index.files-seen)|{path}:
+                    for name in (active.keys() & self.declarations[file])-index.writes[file]:
+                        yield f'numeric macro {name} from {active[name]} replaces a declaration name in {file}'
+            for name,(replacement,provider) in aliases.items():
+                if name in self.declarations[path]-index.writes[path] and replacement in self.type_names[path] & self.call_names[path]:
+                    yield f'macro {name} from {provider} renames a declaration to constructed type {replacement}'
+            for name,numeric in self.macro_effects[path].items():
+                active.pop(name,None)
+                if numeric:active[name]=path
+                aliases.pop(name,None)
+                replacement=self.macro_aliases[path][name]
+                if replacement:aliases[name]=(replacement,path)
+            seen.update(index.files)
 
     def _header_conflicts(self, ordered):
         """Compare definitions from distinct headers, respecting prior guards.
@@ -123,26 +213,33 @@ class FastChecker:
         Whole-group context matters: a third, earlier source can suppress a
         conditional definition. Do not turn these failures into pair bans.
         """
-        guards, origins, definitions = set(), set(), defaultdict(list)
+        guards, origins, definitions, seen = set(), set(), defaultdict(list), set()
         for path in ordered:
+            expanded=self._expanded_files(path,seen)
             for symbol in self.header_definitions[path]:
-                if symbol.origin in origins or self.symbol_guards[symbol.origin] & guards:
+                repeated=symbol.origin in self.repeatable_origins and symbol.origin[0] in expanded
+                if (symbol.origin in origins and not repeated) or self.symbol_guards[symbol.origin] & guards:
                     continue
                 origins.add(symbol.origin)
                 name = (symbol.scope, symbol.name)
                 for previous in definitions[name]:
+                    if previous.origin != symbol.origin and self.origin_profiles[previous.origin] & self.origin_profiles[symbol.origin]:
+                        # Both declarations already coexist in at least one
+                        # successfully analyzed original translation unit.
+                        continue
                     reason = _collision(previous, symbol)
                     if reason:
                         yield f'{previous.origin[0]} -> {symbol.origin[0]}: {symbol.name}: {reason}'
                 definitions[name].append(symbol)
             guards.update(self.header_guards[path])
+            seen.update(self.index[path].files)
 
     def check_status(self, paths):
         """Search hot path: omit diagnostic strings and risk aggregation."""
         ordered = tuple(key(p) for p in paths)
         if not ordered or len(set(ordered)) != len(ordered) or any(p not in self.index for p in ordered):
             raise ValueError('group must contain distinct prepared sources')
-        if ordered in self.known_failures or next(self._header_conflicts(ordered), None):
+        if ordered in self.known_failures or next(self._macro_conflicts(ordered), None) or next(self._header_conflicts(ordered), None):
             return 'fail'
         for i, a in enumerate(ordered):
             for b in ordered[i+1:]:
@@ -155,7 +252,7 @@ class FastChecker:
         started = time.perf_counter()
         status = self.check_status(paths)
         ordered = tuple(key(p) for p in paths)
-        header = set(self._header_conflicts(ordered))
+        header = set(self._header_conflicts(ordered)) | set(self._macro_conflicts(ordered))
         conflicts, risks = len(header), 0
         reasons = sorted(header)[:limit]
         for i, a in enumerate(ordered):
@@ -250,7 +347,7 @@ class FastChecker:
             raise ValueError('group must contain distinct prepared sources')
         if any(p not in self.index for p in ordered):
             raise ValueError('source not prepared; recreate FastChecker after preparation')
-        conflicts, risks = set(self._header_conflicts(ordered)), set()
+        conflicts, risks = set(self._header_conflicts(ordered)) | set(self._macro_conflicts(ordered)), set()
         for i, a in enumerate(ordered):
             for b in ordered[i+1:]:
                 bad, uncertain = self._pair(a,b)

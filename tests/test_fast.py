@@ -7,6 +7,110 @@ from jumbo_helper.fast import FastChecker
 
 
 class FastTests(unittest.TestCase):
+    def test_fundamental_return_alias_matches_declaration(self):
+        fast,p=self.prepare(['using Count=int; Count f();','int f();'])
+        self.assertEqual(fast.check_status(p),'pass')
+        self.assertEqual(fast.check_status(list(reversed(p))),'pass')
+
+    def test_unguarded_body_inside_guarded_wrapper_is_not_repeated(self):
+        from jumbo_helper.compiler import compile_group
+        with tempfile.TemporaryDirectory() as directory:
+            root=Path(directory)
+            (root/'body.gxx').write_text('inline int helper(){return 1;}\n')
+            (root/'wrapper.h').write_text('#pragma once\n#include "body.gxx"\n')
+            a,b,c=[root/name for name in ['a.cpp','b.cpp','c.cpp']]
+            a.write_text('#include "wrapper.h"\n');b.write_text('#include "wrapper.h"\n');c.write_text('#include "body.gxx"\n')
+            checker=Checker();checker.prepare([a,b,c]);fast=FastChecker(checker)
+            command=['clang++','-std=c++17','-c','{source}','-o','{object}']
+            for group,expected in [([a,b],'pass'),([a,c],'fail'),([c,a],'fail')]:
+                self.assertEqual(fast.check_status(group),expected)
+                self.assertEqual(compile_group(group,command).status,expected)
+
+    def test_distinct_out_of_class_static_definitions_keep_class_scope(self):
+        from jumbo_helper.compiler import compile_group
+        with tempfile.TemporaryDirectory() as directory:
+            root=Path(directory)
+            (root/'types.h').write_text('#pragma once\nstruct A {static int id;}; struct B {static int id;};\n')
+            a,b=root/'a.cpp',root/'b.cpp'
+            a.write_text('#include "types.h"\nint A::id=1;')
+            b.write_text('#include "types.h"\nint B::id=2;')
+            checker=Checker();checker.prepare([a,b]);fast=FastChecker(checker)
+            self.assertEqual(fast.check_status([a,b]),'pass')
+            self.assertEqual(compile_group([a,b],['clang++','-std=c++17','-c','{source}','-o','{object}']).status,'pass')
+
+    def test_repeated_unguarded_header_definition_is_not_deduplicated(self):
+        from jumbo_helper.compiler import compile_group
+        with tempfile.TemporaryDirectory() as directory:
+            root=Path(directory);(root/'shared.gxx').write_text('inline int helper(){return 1;}\n')
+            paths=[root/'a.cpp',root/'b.cpp']
+            for p in paths:p.write_text('#include "shared.gxx"\n')
+            checker=Checker();checker.prepare(paths);fast=FastChecker(checker)
+            self.assertEqual(fast.check_status(paths),'fail')
+            self.assertEqual(compile_group(paths,['clang++','-std=c++17','-c','{source}','-o','{object}']).status,'fail')
+
+    def test_identifier_macro_can_capture_a_constructed_type(self):
+        from jumbo_helper.compiler import compile_group
+        fast,p=self.prepare(['#define Point Vec\nint apple;',
+                             'struct Vec {explicit Vec(int){}}; void f(){int Point=0; Vec(1);}'])
+        self.assertEqual(fast.check_status(p),'fail')
+        self.assertEqual(compile_group(p,['clang++','-std=c++17','-c','{source}','-o','{object}']).status,'fail')
+
+    def test_numeric_macro_declaration_collision_and_undef(self):
+        from jumbo_helper.compiler import compile_group
+        fast,p=self.prepare(['#define P 53\nint apple;', 'void f(int P){}', '#undef P\nint other;'])
+        command=['clang++','-std=c++17','-c','{source}','-o','{object}']
+        for group,expected in [(p[:2],'fail'),(list(reversed(p[:2])),'pass'),([p[0],p[2],p[1]],'pass')]:
+            self.assertEqual(fast.check_status(group),expected)
+            self.assertEqual(fast.check(group).status,expected)
+            self.assertEqual(compile_group(group,command).status,expected)
+
+    def test_numeric_macro_skips_already_included_header(self):
+        from jumbo_helper.compiler import compile_group
+        with tempfile.TemporaryDirectory() as directory:
+            root=Path(directory)
+            (root/'api.h').write_text('#pragma once\nvoid f(int P);\n')
+            a,b,c=[root/name for name in ['a.cpp','b.cpp','c.cpp']]
+            a.write_text('#define P 53\nint apple;')
+            b.write_text('#include "api.h"\n')
+            c.write_text('#include "api.h"\n')
+            checker=Checker();checker.prepare([a,b,c]);fast=FastChecker(checker)
+            for group,expected in [([a,b],'fail'),([c,a,b],'pass')]:
+                self.assertEqual(fast.check_status(group),expected)
+                self.assertEqual(compile_group(group,['clang++','-std=c++17','-c','{source}','-o','{object}']).status,expected)
+
+    def test_pointer_parameter_fundamental_alias_is_not_an_overload(self):
+        from jumbo_helper.compiler import compile_group
+        fast,p=self.prepare(['using Real=double; static int compare(const Real*){return 0;}',
+                             'static int compare(const double*){return 1;}'])
+        self.assertEqual(fast.check_status(p),'fail')
+        self.assertEqual(compile_group(p,['clang++','-std=c++17','-c','{source}','-o','{object}']).status,'fail')
+
+    def test_qualified_nested_classes_are_not_global_tags(self):
+        from jumbo_helper.compiler import compile_group
+        with tempfile.TemporaryDirectory() as directory:
+            root=Path(directory)
+            paths=[]
+            for name in ['A','B']:
+                (root/(name+'.h')).write_text(f'#pragma once\nstruct {name} {{class sentry;}};\nclass {name}::sentry {{}};\n')
+                p=root/(name+'.cpp');p.write_text(f'#include "{name}.h"\n');paths.append(p)
+            checker=Checker();checker.prepare(paths);fast=FastChecker(checker)
+            self.assertEqual(fast.check_status(paths),'pass')
+            self.assertEqual(compile_group(paths,['clang++','-std=c++17','-c','{source}','-o','{object}']).status,'pass')
+
+    def test_distinct_class_static_members_in_headers_are_not_global_collisions(self):
+        from jumbo_helper.compiler import compile_group
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for name in ['A', 'B']:
+                (root/(name+'.h')).write_text(f'#pragma once\nstruct {name} {{static int id;}};\ninline int {name}::id=0;\n')
+            a,b = root/'a.cpp',root/'b.cpp'
+            a.write_text('#include "A.h"\n#include "B.h"\n')
+            b.write_text('#include "B.h"\n')
+            checker=Checker();checker.prepare([a,b]);fast=FastChecker(checker)
+            self.assertEqual(fast.check_status([a]),'pass')
+            self.assertEqual(fast.check_status([a,b]),'pass')
+            self.assertEqual(compile_group([a,b],['clang++','-std=c++17','-c','{source}','-o','{object}']).status,'pass')
+
     def test_header_collision_respects_order_and_third_source_guard(self):
         from jumbo_helper.compiler import compile_group
         with tempfile.TemporaryDirectory() as directory:
