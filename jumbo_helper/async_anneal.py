@@ -7,6 +7,12 @@ from .anneal import neighbor
 from .verification import AsyncVerifier
 
 
+def split_failed_groups(state, actual):
+    """Repair a provisional state locally; the result still needs verification."""
+    return tuple(part for group in state for part in
+        (tuple((path,) for path in group) if actual.get(group)=='fail' else (group,)))
+
+
 def optimize_async(paths,fast,compiler,*,seed=0,iterations=100000,seconds=90,
                    start_temperature=1.442695,end_temperature=0.02,max_compiles=500,
                    compile_timeout=120,workers=8,failure_log=None,on_improvement=None):
@@ -50,7 +56,10 @@ def optimize_async(paths,fast,compiler,*,seed=0,iterations=100000,seconds=90,
             events.append(event)
             if on_improvement:on_improvement(event)
             history=[h for h in history if len(h[0])<len(best)]
-        if any(verifier.actual.get(g)=='fail' for g in current):current=best
+        if any(verifier.actual.get(g)=='fail' for g in current):
+            # Preserve the other provisional groups rather than restarting
+            # their search whenever one group fails real compilation.
+            current=split_failed_groups(current,verifier.actual)
         if pending and (len(pending[0])>=len(best) or any(verifier.actual.get(g)=='fail' for g in pending[0])):
             pending=None
         if pending is None and history:

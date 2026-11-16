@@ -17,6 +17,13 @@ class Pred:
 
 
 class AsyncTests(unittest.TestCase):
+    def test_failure_repair_preserves_other_provisional_groups(self):
+        from jumbo_helper.async_anneal import split_failed_groups
+        a,b,c,d=[Path('/tmp/repair')/str(i) for i in range(4)]
+        repaired=split_failed_groups(((a,b),(c,d)),{(a,b):'fail'})
+        self.assertEqual(repaired,((a,),(b,),(c,d)))
+        self.assertEqual({p for group in repaired for p in group},{a,b,c,d})
+
     def test_failed_candidate_preserves_verified_groups_in_a_new_partition(self):
         paths=[Path('/tmp/async-repair')/str(i) for i in range(4)]
         class Fast:

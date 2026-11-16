@@ -62,6 +62,10 @@ class FastChecker:
         self.member_calls = {}
         self.file_calls = {}
         self.complex_macros = {}
+        self.parameter_names = {}
+        self.typed_fields = {}
+        self.function_macros = {}
+        self.call_arities = {}
         self.macro_effects = {}
         self.macro_aliases = {}
         self.type_names = {}
@@ -71,12 +75,22 @@ class FastChecker:
         guard_spans = {}
         file_tokens = {}
         header_numeric = {}
+        file_function_macros = {}
         file_bytes, first_barrier = {}, {}
         started = time.perf_counter()
         header_names = defaultdict(set)
+        header_variables = {}
+        def header_kind(symbol, profile):
+            if symbol.kind in {'function','tag'}: return True
+            if symbol.kind != 'variable' or symbol.scope: return False
+            if symbol.origin not in header_variables:
+                prefix=profile.texts.get(Path(symbol.origin[0]),'').encode()[:symbol.origin[1]].decode(errors='replace')
+                clean=_clean(prefix)
+                header_variables[symbol.origin]=bool(re.match(r'\s*static\b',clean.rsplit('\n',1)[-1])) and clean.count('{')==clean.count('}')
+            return header_variables[symbol.origin]
         for profile_number, (path, profile) in enumerate(checker.profiles.items()):
             for symbol in profile.symbols:
-                if symbol.origin[0] != str(path) and symbol.kind in {'function', 'tag'} and symbol.definition:
+                if symbol.origin[0] != str(path) and symbol.definition and header_kind(symbol,profile):
                     header_names[(symbol.scope, symbol.name)].add(symbol.origin[0])
                     self.origin_profiles[symbol.origin] = self.origin_profiles.get(symbol.origin, 0) | (1 << profile_number)
         relevant_headers = {name for name, files in header_names.items() if len(files) > 1}
@@ -121,7 +135,25 @@ class FastChecker:
                     self.declarations[str(file)] |= frozenset(re.findall(r'\b\w+\s*\([^;{}\n]*?\)\s*[*&]*\s+(\w+)\s*[,);=(]',code))
                     self.member_calls[str(file)] = frozenset(re.findall(r'(?:\.|->|::)\s*(\w+)\s*\(',code))
                     self.file_calls[str(file)] = frozenset(re.findall(r'\b(\w+)\s*\(',code))
+                    fields=defaultdict(set)
+                    for type_name,name in re.findall(r'^\s*(\w+)\s+(\w+)\s*;',code,re.M):fields[name].add(type_name)
+                    self.typed_fields[str(file)] = dict(fields)
+                    parameter_groups=defaultdict(list)
+                    for match in re.finditer(r'\b\w+\s*\(((?:[^(){};]|\([^(){};]*\))*)\)',code):
+                        names=[]
+                        for parameter in match.group(1).split(','):
+                            declaration=re.fullmatch(r'\s*([\w:\s<>()*&]+?)[\s*&]+(\w+)\s*(?:=.*)?',parameter)
+                            if declaration:names.append(declaration.group(2))
+                        if len(names)>1:
+                            for name in names:parameter_groups[name].append(frozenset(names))
+                    self.parameter_names[str(file)] = dict(parameter_groups)
+                    calls=defaultdict(set)
+                    for name,args in re.findall(r'\b(\w+)\s*\(([^(){}<>\n]*)\)',code):
+                        calls[name].add(len(args.split(',')) if args.strip() else 0)
+                    self.call_arities[str(file)] = dict(calls)
                     undefined=set(re.findall(r'^\s*#\s*undef\s+(\w+)',clean,re.M))
+                    file_function_macros[str(file)]={name:len(args.split(',')) if args.strip() else 0
+                        for name,args in re.findall(r'^\s*#\s*define\s+(\w+)\(([\w,\s]*)\)',clean,re.M) if name not in undefined}
                     header_numeric[str(file)] = frozenset(name for name,tail in re.findall(r'^\s*#\s*define\s+(\w+)([^\n]*)',clean,re.M)
                         if name not in undefined and re.match(r'\s+\(*\s*[+-]?(?:\d|\.\d)',tail))
                 reads[str(file)], writes[str(file)] = file_tokens[token_key]
@@ -141,6 +173,12 @@ class FastChecker:
                         effects[name]=True
                         alias_effects[name]=None
             self.complex_macros[key(path)] = complex_effects
+            function_effects={}
+            for file in profile.texts:
+                function_effects.update(file_function_macros[str(file)])
+            for name in effects:
+                function_effects[name]=file_function_macros[str(path)].get(name)
+            self.function_macros[key(path)] = function_effects
             self.macro_effects[key(path)] = effects
             self.macro_aliases[key(path)] = alias_effects
             self.type_names[key(path)] = frozenset(s.name for s in profile.symbols if s.kind=='tag' and not s.scope)
@@ -152,7 +190,7 @@ class FastChecker:
             self.header_guards[key(path)] = frozenset(g for g in profile.guard_names.values() if g != '<pragma-once>')
             functions = []
             for symbol in profile.symbols:
-                if symbol.origin[0] == str(path) or symbol.kind not in {'function', 'tag'} or not symbol.definition:
+                if symbol.origin[0] == str(path) or not symbol.definition or not header_kind(symbol,profile):
                     continue
                 content = profile.texts.get(Path(symbol.origin[0]), '')
                 encoded = file_bytes.get(symbol.origin[0],b'')
@@ -219,11 +257,26 @@ class FastChecker:
     def _macro_conflicts(self, ordered):
         active, aliases, seen, shadowed = {}, {}, set(), {}
         complex_active = {}
+        functions = {}
         visible_types = set()
         for path in ordered:
             index = self.index[path]
             visible_types.update(self.type_names[path])
             for file in (index.files-seen)|{path}:
+                for name in (functions.keys() & self.call_arities[file].keys())-index.writes[file]-index.macros:
+                    expected=functions[name]
+                    if any(count!=expected and not(count==0 and expected==1) for count in self.call_arities[file][name]):
+                        yield f'function macro {name} expects {expected} arguments in {file}'
+                available=aliases.keys()-index.writes[file]-index.macros
+                for name in available & self.parameter_names[file].keys():
+                    for names in self.parameter_names[file][name]:
+                        renamed=[aliases[item][0] for item in names & available]
+                        if len(renamed)!=len(set(renamed)):
+                            yield f'macros rename distinct parameters to the same identifier in {file}'
+                for name in available & self.typed_fields[file].keys():
+                    type_name=aliases[name][0]
+                    if file!=path and type_name in self.typed_fields[file][name] and type_name in self.declaration_types[path]:
+                        yield f'macro {name} hides member type {type_name} needed in {path}'
                 for name in (complex_active.keys() & self.declarations[file])-index.writes[file]-index.macros:
                     yield f'object macro {name} from {complex_active[name]} replaces a declaration name in {file}'
                 for name in (aliases.keys() & self.file_calls[file])-index.writes[file]-index.macros:
@@ -255,6 +308,9 @@ class FastChecker:
             for name,enabled in self.complex_macros[path].items():
                 complex_active.pop(name,None)
                 if enabled:complex_active[name]=path
+            for name,arity in self.function_macros[path].items():
+                functions.pop(name,None)
+                if arity is not None:functions[name]=arity
             seen.update(index.files)
 
     def _header_conflicts(self, ordered):

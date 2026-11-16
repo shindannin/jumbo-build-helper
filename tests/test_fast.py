@@ -7,6 +7,52 @@ from jumbo_helper.fast import FastChecker
 
 
 class FastTests(unittest.TestCase):
+    def test_function_macro_arity_leaks_from_header(self):
+        from jumbo_helper.compiler import compile_group
+        with tempfile.TemporaryDirectory() as directory:
+            root=Path(directory)
+            (root/'macros.h').write_text('#pragma once\n#define lower(a,b) ((a)<(b)?(a):(b))\n')
+            a,b=root/'a.cpp',root/'b.cpp'
+            a.write_text('#include "macros.h"\n')
+            b.write_text('int lower(int); int f(){return lower(2);}\n')
+            checker=Checker();checker.prepare([a,b]);fast=FastChecker(checker)
+            for group,expected in [([a,b],'fail'),([b,a],'pass')]:
+                self.assertEqual(fast.check_status(group),expected)
+                self.assertEqual(compile_group(group,['clang++','-std=c++17','-c','{source}','-o','{object}']).status,expected)
+
+    def test_unguarded_header_static_variable_definitions_collide(self):
+        from jumbo_helper.compiler import compile_group
+        with tempfile.TemporaryDirectory() as directory:
+            root=Path(directory)
+            (root/'one.h').write_text('static const double step=0.1;\n')
+            (root/'two.h').write_text('static const double step=0.2;\n')
+            a,b=root/'a.cpp',root/'b.cpp'
+            a.write_text('#include "one.h"\n');b.write_text('#include "two.h"\n')
+            checker=Checker();checker.prepare([a,b]);fast=FastChecker(checker)
+            self.assertEqual(fast.check_status([a,b]),'fail')
+            self.assertEqual(compile_group([a,b],['clang++','-std=c++17','-c','{source}','-o','{object}']).status,'fail')
+
+    def test_macros_collapse_distinct_parameter_names(self):
+        from jumbo_helper.compiler import compile_group
+        for declaration,expected in [('void f(int First,int Second);','fail'),
+                                     ('void f(int First); void g(int Second);','pass')]:
+            fast,p=self.prepare(['#define First Same\n#define Second Same\nint apple;',declaration])
+            self.assertEqual(fast.check_status(p),expected)
+            self.assertEqual(compile_group(p,['clang++','-std=c++17','-c','{source}','-o','{object}']).status,expected)
+
+    def test_member_field_macro_hides_out_of_class_parameter_type(self):
+        from jumbo_helper.compiler import compile_group
+        with tempfile.TemporaryDirectory() as directory:
+            root=Path(directory)
+            (root/'types.h').write_text('#pragma once\nstruct Type {}; struct Object {void f(const Type&);\nType Field;\n};\n')
+            a,b=root/'a.cpp',root/'b.cpp'
+            a.write_text('#define Field Type\nint apple;')
+            b.write_text('#include "types.h"\nvoid Object::f(const Type& value) {}\n')
+            checker=Checker();checker.prepare([a,b]);fast=FastChecker(checker)
+            for group,expected in [([a,b],'fail'),([b,a],'pass')]:
+                self.assertEqual(fast.check_status(group),expected)
+                self.assertEqual(compile_group(group,['clang++','-std=c++17','-c','{source}','-o','{object}']).status,expected)
+
     def test_macro_type_reference_parameter_name_is_replaced(self):
         from jumbo_helper.compiler import compile_group
         fast,p=self.prepare(['#define Item Type(int)\nint apple;',
