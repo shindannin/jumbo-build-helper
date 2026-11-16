@@ -152,6 +152,22 @@ python3 tests/run_differential.py --compiler '["clang++-14", "-std=c++17", "-c",
 
 個別に試す場合は `--case` で名前の一部を指定する。
 
+### HTMLのケース一覧
+
+[ケース一覧を開く](reports/cases.html)。ブラウザで直接開ける単独HTMLで、外部ライブラリやネットワークは不要。
+
+- 全268通りのコード、合体の順序、予測と実測、判定理由、コンパイラ診断を収録。
+- Clang 18 / 14の切り替え、検索、成功・失敗と一致・誤判定・不明による絞り込み。
+- 集計表の件数を選ぶと、その分類だけを表示。
+
+HTMLは生成時点の結果とコードを収録したスナップショット。テストを更新したら、上記の比較テストで両バージョンのJSONを生成した後に作り直す。
+
+```sh
+python3 tests/build_html_report.py
+```
+
+生成処理は `tests/build_html_report.py`、表示テンプレートは `tests/report_template.html`。操作の自動確認は `node tests/test_report.js` で実行できる（Node.jsがある場合）。
+
 ## 制限
 
 - ソースが単独でClang解析できることが必要。ジャンボにした場合だけ依存関係が満たされる入力には現在対応していない。

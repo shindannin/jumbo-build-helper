@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jumbo Build Helper — ケース一覧</title>
+<style>
+:root{color-scheme:light dark;--bg:#f6f7fa;--panel:#fff;--fg:#192333;--muted:#526174;--border:#d7dee8;--blue:#174ca0;--soft:#eaf0fb;--ok:#176144;--okbg:#e6f4ec;--bad:#a62b29;--badbg:#fceceb;--warn:#835600;--warnbg:#fff4d8;--code:#f0f3f7}
+@media(prefers-color-scheme:dark){:root{--bg:#141923;--panel:#1d2532;--fg:#e4eaf3;--muted:#afbed0;--border:#3c495a;--blue:#9cbfff;--soft:#263c61;--ok:#9cddbb;--okbg:#203e32;--bad:#ffb4ae;--badbg:#4d292b;--warn:#f5d084;--warnbg:#433b25;--code:#141c29}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.65 system-ui,-apple-system,"Segoe UI","Yu Gothic",sans-serif}main{max-width:1320px;margin:auto;padding:36px 24px 70px}h1{font-size:clamp(24px,4vw,36px);letter-spacing:-.025em;line-height:1.2;margin:8px 0 16px}h2{font-size:18px;margin:0 0 14px}h3{font-size:15px;margin:16px 0 8px}p{margin:8px 0}.eyebrow{font-size:12px;font-weight:700;color:var(--blue);letter-spacing:.1em}.muted{color:var(--muted)}.intro{max-width:840px}.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:24px 0}.stat{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:16px}.stat strong{display:block;font-size:28px;font-variant-numeric:tabular-nums;line-height:1.4}.stat span{color:var(--muted)}.overview{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-bottom:22px}.panel{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:20px}table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}th,td{padding:9px;text-align:right;border-bottom:1px solid var(--border)}th:first-child,td:first-child{text-align:left}th{font-weight:600}td button{border:0;background:none;font:inherit;color:var(--blue);text-decoration:underline;padding:3px 8px;cursor:pointer}button,select,input{font:inherit;color:var(--fg)}button{cursor:pointer}button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible,a:focus-visible{outline:3px solid var(--blue);outline-offset:3px}button,select,input{border:1px solid var(--border);border-radius:7px;padding:8px 10px;background:var(--panel)}.controls{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:16px;margin-bottom:18px}.fields{display:grid;grid-template-columns:minmax(240px,2fr) repeat(4,minmax(130px,1fr));gap:12px}.field label{display:block;font-size:12px;color:var(--muted);margin-bottom:4px}.field input,.field select{width:100%}.actionbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:14px}.actionbar .count{margin-right:auto;font-variant-numeric:tabular-nums}.active{background:var(--soft);border-color:var(--blue);color:var(--blue)}.case{background:var(--panel);border:1px solid var(--border);border-radius:9px;margin:8px 0;overflow:hidden}.case summary{cursor:pointer;display:grid;grid-template-columns:24px minmax(280px,1fr) 155px 92px 92px 92px;align-items:center;gap:12px;padding:14px 16px;list-style:none}.case summary::-webkit-details-marker{display:none}.case summary:before{content:'＋';color:var(--blue);font-size:19px}.case details[open]>summary:before{content:'−'}.case details[open]>summary{border-bottom:1px solid var(--border)}.name{font-size:14px;overflow-wrap:anywhere;font-weight:650}.category{font-size:11px;color:var(--muted);font-weight:400;display:block}.order{font-size:12px;font-family:ui-monospace,monospace;overflow-wrap:anywhere}.badge{border-radius:6px;padding:3px 9px;font-size:12px;display:inline-block;text-align:center;white-space:nowrap;width:max-content;max-width:100%;font-weight:650}.pass,.match{background:var(--okbg);color:var(--ok)}.fail,.wrong{background:var(--badbg);color:var(--bad)}.unknown{background:var(--warnbg);color:var(--warn)}.error,.timeout{background:var(--badbg);color:var(--bad)}.list-head{display:grid;grid-template-columns:24px minmax(280px,1fr) 155px 92px 92px 92px;gap:12px;padding:0 16px;font-size:12px;color:var(--muted)}.case-body{padding:18px 20px}.sources{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.source h3{margin-top:0}.source{min-width:0}pre{background:var(--code);border-radius:8px;padding:14px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.7 ui-monospace,SFMono-Regular,Consolas,monospace;margin:6px 0 12px}code{font-family:ui-monospace,SFMono-Regular,Consolas,monospace}.reason{border-left:3px solid var(--warn);padding:0 0 0 12px;margin:12px 0}.reason p{margin:3px 0}.reason .original{font:12px/1.6 ui-monospace,monospace;color:var(--muted);overflow-wrap:anywhere}.diagnostics{margin-top:14px}.diagnostics summary{display:block;padding:8px 0;font-size:13px}.diagnostics summary:before{display:none}.timing{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}.empty{padding:32px;text-align:center}.legend{font-size:13px;color:var(--muted)}.legend strong{color:var(--fg)}footer{margin-top:24px;font-size:12px;color:var(--muted)}[hidden]{display:none!important}a{color:var(--blue)}.commands{font-size:12px}.noscript{padding:14px;background:var(--warnbg);color:var(--warn)}
+@media(max-width:1000px){.fields{grid-template-columns:repeat(3,minmax(0,1fr))}.field:first-child{grid-column:span 2}.case summary,.list-head{grid-template-columns:20px minmax(200px,1fr) 130px 72px 72px 72px;gap:8px}.badge{padding:3px 6px}}
+@media(max-width:760px){main{padding:22px 12px 50px}.overview{grid-template-columns:1fr}.stats{grid-template-columns:repeat(2,1fr)}.fields{grid-template-columns:repeat(2,minmax(0,1fr))}.field:first-child{grid-column:span 2}.list-head{display:none}.case summary{grid-template-columns:20px repeat(3,minmax(0,1fr));gap:8px}.case .title{grid-column:span 3}.order{grid-column:2 / span 3}.case summary>.badge{margin-left:28px}.case summary>.prediction{grid-column:2;margin:0}.case summary>.actual,.case summary>.outcome{margin:0}.sources{grid-template-columns:1fr}.case-body{padding:14px}.panel{padding:14px}}
+@media print{body{background:#fff;color:#000}.controls,.actionbar{display:none}.case{break-inside:avoid}.overview{display:block}main{max-width:none;padding:0}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<div class="eyebrow">JUMBO BUILD HELPER / DIFFERENTIAL TESTS</div>
+<h1>簡易チェッカーのケース一覧</h1>
+<p class="intro">@@FIXTURE_COUNT@@種類の小さなC++コードを、正順・逆順の<strong>@@ROW_COUNT@@通り</strong>で検証。各行を開くと、コード、合体の順序、判定理由、実コンパイラの診断を確認できます。</p>
+<p class="legend"><strong>一致</strong>＝成功・失敗の予測と実測が同じ。<strong>誤判定</strong>＝成功・失敗の予測が逆。<strong>不明</strong>＝簡易判定を保留。不明は一致に含めません。</p>
+</header>
+<div class="stats" id="stats"></div>
+<div class="overview">
+<section class="panel"><h2>実際の成功・失敗ごとの内訳</h2><table><thead><tr><th scope="col">実コンパイラ</th><th scope="col">一致</th><th scope="col">誤判定</th><th scope="col">不明</th><th scope="col">合計</th></tr></thead><tbody id="matrix"></tbody></table><p class="muted" style="font-size:12px">件数を選ぶと、その分類を一覧に表示します。この表は全@@ROW_COUNT@@通りの集計です。</p></section>
+<section class="panel"><h2>この結果の読み方</h2><p>初回だけClang 18で各ソースを解析し、その後は抽出した情報で組み合わせを予測しています。簡易判定中にコンパイラは起動しません。</p><p>不明の主な要因は、マクロの影響、名前探索、テンプレート、pragma、型別名です。<strong>全ケースでコンパイラと同じ結果を返せる段階ではありません。</strong></p><p class="muted" style="font-size:12px">対象はC++17の小さなテスト例です。実際の比較はオブジェクト生成までで、リンク・実行は含みません。</p></section>
+</div>
+<section class="controls" aria-label="ケースの絞り込み">
+<div class="fields">
+<div class="field"><label for="search">ケース名・コード・判定理由を検索</label><input id="search" type="search" placeholder="例: macro / 名前空間 / static" autocomplete="off"></div>
+<div class="field"><label for="compiler">実コンパイラ</label><select id="compiler">@@COMPILER_OPTIONS@@</select></div>
+<div class="field"><label for="outcome">照合結果</label><select id="outcome"><option value="all">すべて</option><option value="match">一致</option><option value="wrong">誤判定</option><option value="unknown">不明</option><option value="error">実行エラー</option></select></div>
+<div class="field"><label for="actual">実際のコンパイル</label><select id="actual"><option value="all">すべて</option><option value="pass">成功</option><option value="fail">失敗</option></select></div>
+<div class="field"><label for="direction">合体の順序</label><select id="direction"><option value="all">両方</option><option value="forward">正順</option><option value="reverse">逆順</option></select></div>
+</div>
+<div class="actionbar"><span class="count" id="count" aria-live="polite"></span><button id="unknown-only" type="button">不明だけ見る</button><button id="reset" type="button">絞り込みを解除</button><button id="expand" type="button">表示中をすべて開く</button><button id="collapse" type="button">すべて閉じる</button></div>
+</section>
+<noscript><p class="noscript">JavaScriptが無効です。下に全ケースのコードと結果を表示しています。絞り込み・集計表示にはJavaScriptを有効にしてください。</p></noscript>
+<div class="list-head" aria-hidden="true"><span></span><span>ケース名 / 分類</span><span>合体の順序</span><span>簡易予測</span><span>実測</span><span>照合</span></div>
+<section id="cases" aria-label="ケース一覧">@@CASES@@</section>
+<p class="empty" id="empty" hidden>該当するケースはありません。</p>
+<details class="panel commands"><summary>検証コマンドと時間</summary><div id="commands"></div><p class="muted">時間は小さなテスト群での実測です。初回解析と各入力の単独コンパイルによる事前検証を除き、準備後の判定とジャンボの実コンパイルを比較しています。大規模プロジェクトでの速度を保証するものではありません。</p></details>
+<footer>単独で開けるHTMLです。外部サイト・ネットワーク・追加ライブラリは使いません。<a href="../README.md">README</a> · <a href="../tests/RESULTS.md">テスト結果の説明</a></footer>
+</main>
+<script id="report-data" type="application/json">@@DATA@@</script>
+<script>
+'use strict';
+const report = JSON.parse(document.getElementById('report-data').textContent);
+const controls = Object.fromEntries(['search','compiler','outcome','actual','direction'].map(id => [id,document.getElementById(id)]));
+const cards = [...document.querySelectorAll('.case')];
+const text = {pass:'成功',fail:'失敗',unknown:'不明',match:'一致',wrong:'誤判定',error:'実行エラー',timeout:'時間切れ'};
+function outcome(row) {
+  if (!['pass','fail'].includes(row.compiler.status)) return 'error';
+  if (row.prediction.status === 'unknown') return 'unknown';
+  return row.prediction.status === row.compiler.status ? 'match' : 'wrong';
+}
+function matches(row, query, result, actual, direction, searchable) {
+  return (result === 'all' || outcome(row) === result) && (actual === 'all' || row.compiler.status === actual) &&
+    (direction === 'all' || row.direction === direction) && (!query || searchable.includes(query));
+}
+function badge(element,status) {
+  for (const value of ['pass','fail','unknown','match','wrong','error','timeout']) element.classList.remove(value);
+  element.classList.add(status); element.textContent=text[status] || status;
+  if (element.dataset.label) element.setAttribute('aria-label',element.dataset.label+'：'+element.textContent);
+}
+function render() {
+  const version=controls.compiler.value;
+  const rows=report.versions[version].cases;
+  const counts={match:0,wrong:0,unknown:0,error:0};
+  rows.forEach(row => counts[outcome(row)]++);
+  const stats=document.getElementById('stats');stats.replaceChildren();
+  [['全組み合わせ',rows.length],['一致',counts.match],['誤判定',counts.wrong],['不明',counts.unknown]].forEach(([label,value])=>{
+    const card=document.createElement('div');card.className='stat';
+    const number=document.createElement('strong');number.textContent=value;
+    const caption=document.createElement('span');caption.textContent=label;card.append(number,caption);stats.append(card);
+  });
+  const matrix=document.getElementById('matrix');matrix.replaceChildren();
+  for (const actual of ['pass','fail']) {
+    const subset=rows.filter(row=>row.compiler.status===actual);
+    const tr=document.createElement('tr');const heading=document.createElement('th');heading.scope='row';heading.textContent=text[actual];tr.append(heading);
+    for (const result of ['match','wrong','unknown','all']) {
+      const number=result==='all'?subset.length:subset.filter(row=>outcome(row)===result).length;
+      const cell=document.createElement('td');const button=document.createElement('button');button.type='button';button.textContent=number;button.setAttribute('aria-label',text[actual]+' / '+(text[result]||'すべて')+' '+number+'件');
+      button.addEventListener('click',()=>{controls.search.value='';controls.direction.value='all';controls.actual.value=actual;controls.outcome.value=result;render();});cell.append(button);tr.append(cell);
+    }
+    matrix.append(tr);
+  }
+  let visible=0;
+  const query=controls.search.value.trim().toLocaleLowerCase();
+  cards.forEach((card,index)=>{
+    const row=rows[index];
+    badge(card.querySelector('.prediction'),row.prediction.status);badge(card.querySelector('.actual'),row.compiler.status);badge(card.querySelector('.outcome'),outcome(row));
+    card.querySelectorAll('[data-version]').forEach(panel=>{panel.hidden=panel.dataset.version!==version;});
+    const searchText=(card.dataset.search+' '+row.prediction.reasons.join(' ')).toLocaleLowerCase();
+    const shown=matches(row,query,controls.outcome.value,controls.actual.value,controls.direction.value,searchText);
+    card.hidden=!shown;if(shown)visible++;
+  });
+  document.getElementById('count').textContent=visible+' / '+rows.length+' 通りを表示';
+  document.getElementById('empty').hidden=visible!==0;
+  document.getElementById('unknown-only').classList.toggle('active',controls.outcome.value==='unknown');
+  document.querySelectorAll('#commands [data-version]').forEach(panel=>{panel.hidden=panel.dataset.version!==version;});
+}
+for (const [id,control] of Object.entries(controls)) control.addEventListener(id==='search'?'input':'change',render);
+document.getElementById('unknown-only').addEventListener('click',()=>{controls.outcome.value='unknown';controls.actual.value='all';controls.direction.value='all';controls.search.value='';render();});
+document.getElementById('reset').addEventListener('click',()=>{controls.search.value='';for(const id of ['outcome','actual','direction'])controls[id].value='all';render();});
+document.getElementById('expand').addEventListener('click',()=>{cards.filter(card=>!card.hidden).forEach(card=>{card.querySelector('details').open=true;});});
+document.getElementById('collapse').addEventListener('click',()=>{cards.forEach(card=>{card.querySelector('details').open=false;});});
+const commands=document.getElementById('commands');
+for(const [version,data] of Object.entries(report.versions)) {
+  const panel=document.createElement('section');panel.dataset.version=version;
+  const title=document.createElement('h3');title.textContent=version;panel.append(title);
+  for(const [label,argv] of [['初回アナライザー',data.analyzer],['実コンパイラ',data.compiler]]){
+    const heading=document.createElement('p');heading.textContent=label;const code=document.createElement('pre');code.textContent=JSON.stringify(argv);panel.append(heading,code);
+  }
+  const times=document.createElement('p');times.textContent='初回解析 '+data.summary.preparation_seconds.toFixed(3)+' 秒 / 簡易判定合計 '+data.summary.checker_seconds.toFixed(4)+' 秒 / 実コンパイル合計 '+data.summary.compiler_seconds.toFixed(3)+' 秒';panel.append(times);commands.append(panel);
+}
+render();
+</script>
+</body>
+</html>
