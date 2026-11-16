@@ -29,3 +29,5 @@
 固定コミット: `2c204c49e56ed15ec5fcfa71d199ab6d6570b3f5`。コンパイラ: `clang++`、C++17、`-O0`。
 
 誤判定データは `reports/bullet-false-passes.jsonl.gz` に保存。展開して`tests/replay_false_passes.py` に渡すと修正前後の回帰評価ができる。主ソース全文は記録するが、依存ヘッダーはハッシュのみ。再現には同じ環境が必要。
+
+後続修正で、ここに記録した見逃し5件をすべて検出できた。[修正と再検証](BULLET_FALSE_PASS_FIX.md)。この表の時間は修正前の測定値。

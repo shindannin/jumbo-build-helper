@@ -8,7 +8,7 @@ import shlex
 import subprocess
 import tempfile
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 
 class PreparationError(RuntimeError):
@@ -213,6 +213,8 @@ def prepare(path: Path, analyzer: list[str], timeout: float) -> Profile:
         except (ValueError, OSError) as exc:
             raise PreparationError(f"{path}: invalid Clang AST or dependency output: {exc}") from exc
     symbols, risks = _extract(ast, path)
+    origins = {name: str(Path(name).resolve()) for name in {s.origin[0] for s in symbols}}
+    symbols = [replace(s, origin=(origins[s.origin[0]], s.origin[1])) for s in symbols]
     texts = {p: p.read_text(encoding="utf-8", errors="replace") for p in {path, *(Path(x).resolve() for x in dependencies)}}
     guard_names = {p: g for p, text in texts.items() if p != path and (g := _guard(text))}
     guarded = {str(p) for p in guard_names}
@@ -324,7 +326,15 @@ class Checker:
         if workers < 1:
             raise ValueError("workers must be positive")
         pending = list(dict.fromkeys(p.resolve() for p in paths if p.resolve() not in self.profiles))
+        shared_texts, shared_symbols = {}, {}
+        def compact(profile):
+            profile.texts = {p: shared_texts.setdefault((p, profile.fingerprints[p]), text)
+                             for p, text in profile.texts.items()}
+            profile.symbols = [shared_symbols.setdefault(s, s) for s in profile.symbols]
+        for profile in self.profiles.values():
+            compact(profile)
         def accept(profile):
+            compact(profile)
             self.profiles[profile.path] = profile
             if on_prepared:
                 on_prepared(profile)

@@ -7,6 +7,7 @@ from __future__ import annotations
 from collections import defaultdict
 from dataclasses import dataclass
 import os
+from bisect import bisect_right
 from pathlib import Path
 import re
 import time
@@ -47,14 +48,26 @@ class FastChecker:
         self.checker = checker
         self.index: dict[str, Index] = {}
         self.pairs: dict[tuple[str, str], tuple[tuple[str, ...], tuple[str, ...]]] = {}
+        self.pair_status = {}
         self.known_failures: dict[tuple[str, ...], str] = {}
         self.pair_evaluations = 0
+        self.header_definitions = {}
+        self.header_guards = {}
+        self.symbol_guards = {}
+        guard_spans = {}
+        file_tokens = {}
         started = time.perf_counter()
+        header_names = defaultdict(set)
+        for path, profile in checker.profiles.items():
+            for symbol in profile.symbols:
+                if symbol.origin[0] != str(path) and symbol.kind in {'function', 'tag', 'variable'} and symbol.definition:
+                    header_names[(symbol.scope, symbol.name)].add(symbol.origin[0])
+        relevant_headers = {name for name, files in header_names.items() if len(files) > 1}
         for path, profile in checker.profiles.items():
             symbols = defaultdict(list)
             visible = defaultdict(list)
-            # Only main-file declarations enter the collision index. Header
-            # contributions are tracked separately as dependency/macro risks.
+            # Main-file declarations use ordered pair comparisons. Header
+            # definitions are checked separately with whole-group guard context.
             for symbol in profile.symbols:
                 if symbol.origin[0] != str(path):
                     continue
@@ -62,12 +75,123 @@ class FastChecker:
                 visible[(tuple(s for s in symbol.scope if s != '<anonymous>'), symbol.name)].append(symbol)
             reads, writes = {}, {}
             for file, content in profile.texts.items():
-                clean = _clean(content)
-                reads[str(file)] = frozenset(re.findall(r'\b\w+\b', re.sub(r'^\s*#\s*(?:define|undef)[^\n]*', '', clean, flags=re.M)))
-                writes[str(file)] = frozenset(re.findall(r'^\s*#\s*(?:define|undef)\s+(\w+)', clean, re.M))
+                token_key = (file, profile.fingerprints[file])
+                if token_key not in file_tokens:
+                    clean = _clean(content)
+                    file_tokens[token_key] = (
+                        frozenset(re.findall(r'\b\w+\b', re.sub(r'^\s*#\s*(?:define|undef)[^\n]*', '', clean, flags=re.M))),
+                        frozenset(re.findall(r'^\s*#\s*(?:define|undef)\s+(\w+)', clean, re.M)))
+                reads[str(file)], writes[str(file)] = file_tokens[token_key]
             self.index[key(path)] = Index(dict(symbols), dict(visible), profile.references,
                 set(writes[str(path)]), frozenset(str(f) for f in profile.texts), frozenset(profile.guarded), reads, writes)
+            self.header_guards[key(path)] = frozenset(g for g in profile.guard_names.values() if g != '<pragma-once>')
+            functions = []
+            for symbol in profile.symbols:
+                if symbol.origin[0] == str(path) or symbol.kind not in {'function', 'tag', 'variable'} or not symbol.definition:
+                    continue
+                if (symbol.scope, symbol.name) not in relevant_headers:
+                    continue
+                functions.append(symbol)
+                if symbol.origin not in self.symbol_guards:
+                    file = symbol.origin[0]
+                    if file not in guard_spans:
+                        content = profile.texts.get(Path(file), '')
+                        stack, positions, states = [], [-1], [frozenset()]
+                        # Preserve offsets when removing comments and strings.
+                        clean = re.sub(r'/\*[\s\S]*?\*/|//[^\n]*|"(?:\\.|[^"\\])*"',
+                                       lambda m: ''.join('\n' if c == '\n' else ' ' for c in m.group()), content)
+                        for match in re.finditer(r'^\s*#\s*(if|ifdef|ifndef|else|elif|endif)\b([^\n]*)', clean, re.M):
+                            directive, rest = match.groups()
+                            if directive in {'if', 'ifdef', 'ifndef'}:
+                                negative = re.fullmatch(r'\s*!\s*defined\s*\(?\s*(\w+)\s*\)?\s*', rest) if directive == 'if' else None
+                                stack.append(rest.strip() if directive == 'ifndef' else negative.group(1) if negative else None)
+                            elif directive == 'endif' and stack:
+                                stack.pop()
+                            elif directive in {'else', 'elif'} and stack:
+                                stack[-1] = None
+                            positions.append(len(content[:match.end()].encode()))
+                            states.append(frozenset(x for x in stack if x))
+                        guard_spans[file] = (positions, states)
+                    positions, states = guard_spans[file]
+                    self.symbol_guards[symbol.origin] = states[bisect_right(positions, symbol.origin[1])-1]
+            self.header_definitions[key(path)] = functions
         self.index_seconds = time.perf_counter() - started
+
+    def _header_conflicts(self, ordered):
+        """Compare definitions from distinct headers, respecting prior guards.
+
+        Whole-group context matters: a third, earlier source can suppress a
+        conditional definition. Do not turn these failures into pair bans.
+        """
+        guards, origins, definitions = set(), set(), defaultdict(list)
+        for path in ordered:
+            for symbol in self.header_definitions[path]:
+                if symbol.origin in origins or self.symbol_guards[symbol.origin] & guards:
+                    continue
+                origins.add(symbol.origin)
+                name = (symbol.scope, symbol.name)
+                for previous in definitions[name]:
+                    reason = _collision(previous, symbol)
+                    if reason:
+                        yield f'{previous.origin[0]} -> {symbol.origin[0]}: {symbol.name}: {reason}'
+                definitions[name].append(symbol)
+            guards.update(self.header_guards[path])
+
+    def check_status(self, paths):
+        """Search hot path: omit diagnostic strings and risk aggregation."""
+        ordered = tuple(key(p) for p in paths)
+        if not ordered or len(set(ordered)) != len(ordered) or any(p not in self.index for p in ordered):
+            raise ValueError('group must contain distinct prepared sources')
+        if ordered in self.known_failures or next(self._header_conflicts(ordered), None):
+            return 'fail'
+        for i, a in enumerate(ordered):
+            for b in ordered[i+1:]:
+                if self._pair_has_conflict(a, b):
+                    return 'fail'
+        return 'pass'
+
+    def check_brief(self, paths, limit=128):
+        """Bound counterexample diagnostics without discarding outcome/counts."""
+        started = time.perf_counter()
+        status = self.check_status(paths)
+        ordered = tuple(key(p) for p in paths)
+        header = set(self._header_conflicts(ordered))
+        conflicts, risks = len(header), 0
+        reasons = sorted(header)[:limit]
+        for i, a in enumerate(ordered):
+            for b in ordered[i+1:]:
+                bad, uncertain = self._pair(a, b)
+                conflicts += len(bad)
+                risks += len(uncertain)
+                for reason in (*bad, *uncertain)[:max(0,limit-len(reasons))]:
+                    reasons.append(f'{a} -> {b}: {reason}')
+        if ordered in self.known_failures:
+            conflicts += 1
+            if len(reasons)<limit:reasons.append('previous compiler failure: '+self.known_failures[ordered])
+        return Assessment(status, tuple(reasons), time.perf_counter()-started,
+                          conflicts, risks, 1000*conflicts+risks)
+
+    def _pair_has_conflict(self, a, b):
+        pair = (a, b)
+        if pair in self.pair_status:
+            return self.pair_status[pair]
+        left, right = self.index[a], self.index[b]
+        candidates = set()
+        for name in left.symbols.keys() & right.symbols.keys():
+            if any(_collision(x, y) for x in left.symbols[name] for y in right.symbols[name]):
+                candidates.add(name[1])
+        for name in left.visible.keys() & right.visible.keys():
+            if name[1] in right.references and any(
+                x.scope != y.scope and '<anonymous>' in x.scope + y.scope and x.kind == y.kind == 'variable'
+                for x in left.visible[name] for y in right.visible[name]):
+                candidates.add(name[1])
+        if candidates:
+            shared = left.files & right.files
+            changed = set().union(*(left.writes[f] for f in left.files - shared), left.macros)
+            observed = set().union(*(right.reads[f] for f in right.files - shared), right.reads[b])
+            candidates.difference_update(changed & observed)
+        self.pair_status[pair] = bool(candidates)
+        return bool(candidates)
 
     def _pair(self, a: str, b: str):
         pair = (a,b)
@@ -126,7 +250,7 @@ class FastChecker:
             raise ValueError('group must contain distinct prepared sources')
         if any(p not in self.index for p in ordered):
             raise ValueError('source not prepared; recreate FastChecker after preparation')
-        conflicts, risks = set(), set()
+        conflicts, risks = set(self._header_conflicts(ordered)), set()
         for i, a in enumerate(ordered):
             for b in ordered[i+1:]:
                 bad, uncertain = self._pair(a,b)

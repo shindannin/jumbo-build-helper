@@ -7,6 +7,36 @@ from jumbo_helper.fast import FastChecker
 
 
 class FastTests(unittest.TestCase):
+    def test_header_collision_respects_order_and_third_source_guard(self):
+        from jumbo_helper.compiler import compile_group
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root/'a.h').write_text('#ifndef A_H\n#define A_H\ninline int collision(){return 1;}\n#endif\n')
+            (root/'b.h').write_text('#ifndef B_H\n#define B_H\n#ifndef A_H\ninline int collision(){return 2;}\n#endif\n#endif\n')
+            a,b,c = [root/name for name in ['a.cpp','b.cpp','c.cpp']]
+            a.write_text('#include "a.h"\n');b.write_text('#include "b.h"\n');c.write_text('#include "a.h"\n')
+            checker=Checker();checker.prepare([a,b,c]);fast=FastChecker(checker)
+            command=['clang++','-std=c++17','-c','{source}','-o','{object}']
+            for group,expected in [([a,b],'pass'),([b,a],'fail'),([c,b,a],'pass'),([a,c],'pass')]:
+                self.assertEqual(compile_group(group,command).status,expected)
+                self.assertEqual(fast.check(group).status,expected)
+                self.assertEqual(fast.check_status(group),expected)
+
+    def test_header_type_collision_respects_order_and_third_source_guard(self):
+        from jumbo_helper.compiler import compile_group
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root/'a.h').write_text('#ifndef A_H\n#define A_H\nstruct Collision {int x;};\n#endif\n')
+            (root/'b.h').write_text('#ifndef B_H\n#define B_H\n#ifndef A_H\nstruct Collision {double x;};\n#endif\n#endif\n')
+            a,b,c = [root/name for name in ['a.cpp','b.cpp','c.cpp']]
+            a.write_text('#include "a.h"\n');b.write_text('#include "b.h"\n');c.write_text('#include "a.h"\n')
+            checker=Checker();checker.prepare([a,b,c]);fast=FastChecker(checker)
+            command=['clang++','-std=c++17','-c','{source}','-o','{object}']
+            for group,expected in [([a,b],'pass'),([b,a],'fail'),([c,b,a],'pass'),([a,c],'pass')]:
+                self.assertEqual(compile_group(group,command).status,expected)
+                self.assertEqual(fast.check(group).status,expected)
+                self.assertEqual(fast.check_status(group),expected)
+
     def prepare(self, codes):
         directory=tempfile.TemporaryDirectory();self.addCleanup(directory.cleanup)
         paths=[]
@@ -20,6 +50,9 @@ class FastTests(unittest.TestCase):
         with patch('subprocess.run',side_effect=AssertionError('process')), patch('pathlib.Path.read_text',side_effect=AssertionError('read')), patch('pathlib.Path.resolve',side_effect=AssertionError('resolve')):
             self.assertEqual(fast.check(p[:2]).status,'fail')
             self.assertEqual(fast.check(p[2:]).status,'pass')
+            self.assertEqual(fast.check_status(p[:2]),'fail')
+            self.assertEqual(fast.check_status(p[2:]),'pass')
+            self.assertEqual(fast.check_brief(p[:2]).status,'fail')
             count=fast.pair_evaluations;fast.check(p[:2]);self.assertEqual(fast.pair_evaluations,count)
 
     def test_anonymous_lookup_requires_unqualified_reference(self):

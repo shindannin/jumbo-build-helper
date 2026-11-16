@@ -22,6 +22,7 @@ def optimize_async(paths,fast,compiler,*,seed=0,iterations=100000,seconds=90,
         'temperature_rejected':0,'no_op':0,'quick_calls':0,'offers':0,'superseded':0,
         'iterations_while_compiling':0}
     quick_seconds=0.0
+    check_status=getattr(fast, 'check_status', lambda group: fast.check(group).status)
     iteration=0
     def settle():
         nonlocal pending,best,current,history
@@ -70,7 +71,7 @@ def optimize_async(paths,fast,compiler,*,seed=0,iterations=100000,seconds=90,
                 if verifier.actual.get(g)=='fail':stats['known_failure_rejected']+=1;feasible=False;break
                 if verifier.actual.get(g)=='pass':continue
                 if g not in quick:
-                    ts=time.perf_counter();quick[g]=fast.check(list(g)).status
+                    ts=time.perf_counter();quick[g]=check_status(list(g))
                     quick_seconds+=time.perf_counter()-ts;stats['quick_calls']+=1
                 if quick[g]!='pass':stats['fast_rejected']+=1;feasible=False;break
             if not feasible:continue
