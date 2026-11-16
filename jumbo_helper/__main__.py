@@ -5,12 +5,14 @@ from dataclasses import asdict
 import json
 from pathlib import Path
 import sys
+import time
 
 from .checker import Checker, PreparationError
 from .compiler import compile_group
 from .hybrid import HybridChecker
 from .fast import FastChecker
-from .anneal import optimize, VerificationError
+from .anneal import VerificationError
+from .async_anneal import optimize_async
 
 
 def main() -> int:
@@ -25,6 +27,9 @@ def main() -> int:
     parser.add_argument("--iterations", type=int, default=20000)
     parser.add_argument("--search-seconds", type=float, default=30)
     parser.add_argument("--max-compiles", type=int, default=100)
+    parser.add_argument("--jobs", type=int, default=8, help="parallel verification compilers")
+    parser.add_argument("--analysis-jobs", type=int, default=1, help="parallel initial Clang analyses")
+    parser.add_argument("--failure-log", type=Path, default=Path("out/false-passes.jsonl"))
     args = parser.parse_args()
     if sum([args.fast, args.hybrid, args.conservative]) > 1:
         parser.error("choose one of --fast, --hybrid, --conservative")
@@ -39,14 +44,18 @@ def main() -> int:
         # Resolve explicitly supplied include paths in the argv from the caller's
         # working directory, just as a direct subprocess invocation would.
         checker = Checker(config["analyzer"], timeout=timeout)
-        checker.prepare(list(sources.values()))
+        preparation_started = time.perf_counter()
+        checker.prepare(list(sources.values()), workers=args.analysis_jobs)
+        preparation_wall = time.perf_counter() - preparation_started
         hybrid = HybridChecker(checker, config.get("frontend")) if args.hybrid else None
         fast = FastChecker(checker) if not args.hybrid and not args.conservative else None
         if args.optimize:
-            result = optimize(list(sources.values()), fast, config["compiler"], seed=args.seed,
+            result = optimize_async(list(sources.values()), fast, config["compiler"], seed=args.seed,
                               iterations=args.iterations, seconds=args.search_seconds,
-                              max_compiles=args.max_compiles, compile_timeout=timeout)
-            result["preparation_seconds"] = sum(p.elapsed_seconds for p in checker.profiles.values())
+                              max_compiles=args.max_compiles, compile_timeout=timeout,
+                              workers=args.jobs, failure_log=args.failure_log)
+            result["preparation_seconds"] = preparation_wall
+            result["preparation_worker_seconds"] = sum(p.elapsed_seconds for p in checker.profiles.values())
             result["index_seconds"] = fast.index_seconds
             print(json.dumps(result, indent=2, ensure_ascii=False))
             return 0
@@ -59,7 +68,7 @@ def main() -> int:
                 row["compiler"] = asdict(actual)
                 row["matches"] = row["prediction"]["status"] == actual.status and actual.status in {"pass", "fail"}
             results.append(row)
-        print(json.dumps({"preparation_seconds": sum(p.elapsed_seconds for p in checker.profiles.values()), "index_seconds": fast.index_seconds if fast else 0, "frontend_calls": hybrid.calls if hybrid else 0, "results": results}, indent=2, ensure_ascii=False))
+        print(json.dumps({"preparation_seconds": preparation_wall, "preparation_worker_seconds": sum(p.elapsed_seconds for p in checker.profiles.values()), "index_seconds": fast.index_seconds if fast else 0, "frontend_calls": hybrid.calls if hybrid else 0, "results": results}, indent=2, ensure_ascii=False))
         return 1 if args.compare and any(not r["matches"] for r in results) else 0
     except (OSError, ValueError, KeyError, PreparationError, VerificationError) as exc:
         print(str(exc), file=sys.stderr)

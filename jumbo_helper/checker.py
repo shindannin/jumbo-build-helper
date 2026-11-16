@@ -320,11 +320,25 @@ class Checker:
         self.profiles: dict[Path, Profile] = {}
         self._cache: dict[tuple[Path, ...], Prediction] = {}
 
-    def prepare(self, paths: list[Path]) -> None:
-        for path in paths:
-            path = path.resolve()
-            if path not in self.profiles:
-                self.profiles[path] = prepare(path, self.analyzer, self.timeout)
+    def prepare(self, paths: list[Path], workers: int = 1, on_prepared=None) -> None:
+        if workers < 1:
+            raise ValueError("workers must be positive")
+        pending = list(dict.fromkeys(p.resolve() for p in paths if p.resolve() not in self.profiles))
+        def accept(profile):
+            self.profiles[profile.path] = profile
+            if on_prepared:
+                on_prepared(profile)
+        if workers == 1:
+            for path in pending:
+                accept(prepare(path, self.analyzer, self.timeout))
+        elif pending:
+            # Parsing JSON/AST in separate processes avoids the Python GIL.
+            # Only the parent publishes profiles and calls progress callbacks.
+            from concurrent.futures import ProcessPoolExecutor, as_completed
+            with ProcessPoolExecutor(max_workers=workers) as pool:
+                jobs = [pool.submit(prepare, path, self.analyzer, self.timeout) for path in pending]
+                for job in as_completed(jobs):
+                    accept(job.result())
 
     def check(self, paths: list[Path]) -> Prediction:
         started = time.perf_counter()

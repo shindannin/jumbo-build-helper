@@ -1,0 +1,423 @@
+<!doctype html><html lang="ja"><meta charset="utf-8"><title>Bullet 8並列実験</title><style>body{font:16px sans-serif;max-width:1100px;margin:32px auto;padding:16px;line-height:1.7}table{border-collapse:collapse}th,td{border:1px solid #ccc;padding:6px 16px;text-align:left}pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px}details{margin:16px 0}</style><h1>Bullet：8並列の非同期焼きなまし</h1><p>同じ97ソース・同じコンパイル条件で、前回の逐次版は初回解析434.592秒、探索90.795秒で179試行・34グループだった。今回も単独97グループから開始し、評価はグループ数のみ、seed 0、指数冷却1.442695→0.02、上限90秒・100,000試行・500コンパイル。非同期の完了順により結果は変動する。元のCMake順では1グループの成功解が既知だが、その順序を初期解として渡していない。順序によってヘッダー内の再定義エラーが発生する。コンパイルのみの検証で、リンク・実行は未検証。</p><table><tr><th>対象</th><td>BulletCollision 全97 cpp / Bullet 3.25</td></tr><tr><th>解析・確認コンパイル並列数</th><td>8 / 8</td></tr><tr><th>実測最大同時コンパイル数</th><td>8</td></tr><tr><th>初回解析の実時間</th><td>89.745 秒</td></tr><tr><th>索引構築</th><td>7.803 秒</td></tr><tr><th>初期97グループ確認</th><td>10.873 秒</td></tr><tr><th>探索時間</th><td>90.183 秒</td></tr><tr><th>探索終了後の確認待ち</th><td>4.607 秒</td></tr><tr><th>最良グループ数</th><td>1</td></tr><tr><th>近傍試行数</th><td>1733</td></tr><tr><th>悪化受理数</th><td>63</td></tr><tr><th>コンパイル中の近傍試行数</th><td>1721</td></tr><tr><th>簡易判定回数 / 合計時間</th><td>833 / 86.570 秒</td></tr><tr><th>確認コンパイル回数（初期確認込み）</th><td>128</td></tr><tr><th>簡易成功・実コンパイル失敗</th><td>5</td></tr><tr><th>最終再コンパイル</th><td>全1グループ成功</td></tr><tr><th>実験全体の実時間</th><td>210.366 秒</td></tr></table><h2>確認済みベストの履歴</h2><pre>[
+  {
+    &quot;iteration&quot;: 0,
+    &quot;groups&quot;: 97,
+    &quot;seconds&quot;: 10.872828501975164
+  },
+  {
+    &quot;iteration&quot;: 375,
+    &quot;offered_iteration&quot;: 8,
+    &quot;groups&quot;: 93,
+    &quot;seconds&quot;: 12.203875067993067
+  },
+  {
+    &quot;iteration&quot;: 396,
+    &quot;offered_iteration&quot;: 9,
+    &quot;groups&quot;: 92,
+    &quot;seconds&quot;: 12.305974936985876
+  },
+  {
+    &quot;iteration&quot;: 641,
+    &quot;offered_iteration&quot;: 511,
+    &quot;groups&quot;: 2,
+    &quot;seconds&quot;: 32.903368289000355
+  },
+  {
+    &quot;iteration&quot;: 1734,
+    &quot;offered_iteration&quot;: 1665,
+    &quot;groups&quot;: 1,
+    &quot;seconds&quot;: 105.65993310394697
+  }
+]</pre><h2>簡易判定が見逃したケース</h2><p>各ケースのソース順とコンパイラ診断。警告だけでなくエラーで失敗しています。</p><details><summary>ケース1：2ファイル</summary><pre>/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/Gimpact/gim_box_set.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/Gimpact/btGImpactBvh.cpp
+
+In file included from /tmp/jbh-compile-zcuf_p_2/jumbo.cpp:2:
+In file included from /mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/Gimpact/btGImpactBvh.cpp:23:
+In file included from /mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/Gimpact/btGImpactBvh.h:29:
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/Gimpact/btBoxCollision.h:112:9: warning: &#x27;TEST_CROSS_EDGE_BOX_MCR&#x27; macro redefined [-Wmacro-redefined]
+  112 | #define TEST_CROSS_EDGE_BOX_MCR(edge, absolute_edge, pointa, pointb, _extend, i_dir_0, i_dir_1, i_comp_0, i_comp_1) \
+      |         ^
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/Gimpact/gim_box_collision.h:100:9: note: previous definition is here
+  100 | #define TEST_CROSS_EDGE_BOX_MCR(edge, absolute_edge, pointa, pointb, _extend, i_dir_0, i_dir_1, i_comp_0, i_comp_1) \
+      |         ^
+In file included from /tmp/jbh-compile-zcuf_p_2/jumbo.cpp:2:
+In file included from /mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/Gimpact/btGImpactBvh.cpp:23:
+In file included from /mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/Gimpact/btGImpactBvh.h:29:
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/Gimpact/btBoxCollision.h:622:24: error: redefinition of &#x27;btCompareTransformsEqual&#x27;
+  622 | SIMD_FORCE_INLINE bool btCompareTransformsEqual(const btTransform &amp;t1, const btTransform &amp;t2)
+      |                        ^
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/Gimpact/gim_box_collision.h:567:24: note: previous definition is here
+  567 | SIMD_FORCE_INLINE bool btCompareTransformsEqual(const btTransform &amp;t1, const btTransform &amp;t2)
+      |                        ^
+1 warning and 1 error generated.
+</pre></details><details><summary>ケース2：5ファイル</summary><pre>/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/Gimpact/gim_box_set.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/Gimpact/btGImpactBvh.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/Gimpact/gim_contact.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionShapes/btConeShape.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionShapes/btConvexInternalShape.cpp
+
+In file included from /tmp/jbh-compile-64mrlul1/jumbo.cpp:2:
+In file included from /mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/Gimpact/btGImpactBvh.cpp:23:
+In file included from /mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/Gimpact/btGImpactBvh.h:29:
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/Gimpact/btBoxCollision.h:112:9: warning: &#x27;TEST_CROSS_EDGE_BOX_MCR&#x27; macro redefined [-Wmacro-redefined]
+  112 | #define TEST_CROSS_EDGE_BOX_MCR(edge, absolute_edge, pointa, pointb, _extend, i_dir_0, i_dir_1, i_comp_0, i_comp_1) \
+      |         ^
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/Gimpact/gim_box_collision.h:100:9: note: previous definition is here
+  100 | #define TEST_CROSS_EDGE_BOX_MCR(edge, absolute_edge, pointa, pointb, _extend, i_dir_0, i_dir_1, i_comp_0, i_comp_1) \
+      |         ^
+In file included from /tmp/jbh-compile-64mrlul1/jumbo.cpp:2:
+In file included from /mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/Gimpact/btGImpactBvh.cpp:23:
+In file included from /mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/Gimpact/btGImpactBvh.h:29:
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/Gimpact/btBoxCollision.h:622:24: error: redefinition of &#x27;btCompareTransformsEqual&#x27;
+  622 | SIMD_FORCE_INLINE bool btCompareTransformsEqual(const btTransform &amp;t1, const btTransform &amp;t2)
+      |                        ^
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/Gimpact/gim_box_collision.h:567:24: note: previous definition is here
+  567 | SIMD_FORCE_INLINE bool btCompareTransformsEqual(const btTransform &amp;t1, const btTransform &amp;t2)
+      |                        ^
+1 warning and 1 error generated.
+</pre></details><details><summary>ケース3：97ファイル</summary><pre>/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionShapes/btConeShape.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionDispatch/btHashedSimplePairCache.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionShapes/btConvexPolyhedron.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionDispatch/btManifoldResult.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/NarrowPhaseCollision/btPolyhedralContactClipping.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionDispatch/btCollisionWorld.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionShapes/btConcaveShape.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/NarrowPhaseCollision/btGjkPairDetector.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionShapes/btMultiSphereShape.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionShapes/btCapsuleShape.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/BroadphaseCollision/btDbvt.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionDispatch/btSphereSphereCollisionAlgorithm.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/NarrowPhaseCollision/btSubSimplexConvexCast.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionShapes/btHeightfieldTerrainShape.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionShapes/btConvexTriangleMeshShape.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionDispatch/btBoxBoxDetector.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionShapes/btMultimaterialTriangleMeshShape.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/Gimpact/gim_memory.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/NarrowPhaseCollision/btConvexCast.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/BroadphaseCollision/btDbvtBroadphase.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/NarrowPhaseCollision/btGjkEpaPenetrationDepthSolver.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/Gimpact/btGImpactQuantizedBvh.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionShapes/btCollisionShape.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionDispatch/btBox2dBox2dCollisionAlgorithm.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/Gimpact/gim_contact.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionShapes/btTriangleMeshShape.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/Gimpact/btGenericPoolAllocator.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionShapes/btTriangleIndexVertexMaterialArray.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionDispatch/btUnionFind.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionDispatch/btEmptyCollisionAlgorithm.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionDispatch/btCollisionDispatcher.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/Gimpact/btContactProcessing.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionShapes/btCylinderShape.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionDispatch/btDefaultCollisionConfiguration.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/BroadphaseCollision/btSimpleBroadphase.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionShapes/btTriangleMesh.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionShapes/btTetrahedronShape.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionShapes/btTriangleIndexVertexArray.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionDispatch/btConvexPlaneCollisionAlgorithm.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/BroadphaseCollision/btBroadphaseProxy.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionDispatch/btBoxBoxCollisionAlgorithm.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionShapes/btScaledBvhTriangleMeshShape.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionShapes/btSdfCollisionShape.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/Gimpact/gim_tri_collision.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionDispatch/btConvexConcaveCollisionAlgorithm.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/NarrowPhaseCollision/btVoronoiSimplexSolver.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/BroadphaseCollision/btOverlappingPairCache.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionShapes/btConvexInternalShape.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/BroadphaseCollision/btQuantizedBvh.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionDispatch/btCompoundCollisionAlgorithm.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionShapes/btEmptyShape.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionDispatch/btSimulationIslandManager.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionShapes/btMinkowskiSumShape.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionDispatch/btActivatingCollisionAlgorithm.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/NarrowPhaseCollision/btGjkEpa2.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/Gimpact/gim_box_set.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionDispatch/btInternalEdgeUtility.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/Gimpact/btGImpactBvh.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionShapes/btConvexPointCloudShape.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/Gimpact/btTriangleShapeEx.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionDispatch/btSphereTriangleCollisionAlgorithm.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionDispatch/btCollisionObject.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/BroadphaseCollision/btDispatcher.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionShapes/btCompoundShape.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/NarrowPhaseCollision/btMinkowskiPenetrationDepthSolver.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionShapes/btBox2dShape.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionShapes/btTriangleCallback.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/BroadphaseCollision/btCollisionAlgorithm.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionDispatch/btCollisionWorldImporter.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/NarrowPhaseCollision/btGjkConvexCast.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionDispatch/btCompoundCompoundCollisionAlgorithm.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionShapes/btTriangleBuffer.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionShapes/btPolyhedralConvexShape.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionDispatch/btCollisionDispatcherMt.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionDispatch/SphereTriangleDetector.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionShapes/btShapeHull.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/Gimpact/btGImpactCollisionAlgorithm.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionShapes/btBvhTriangleMeshShape.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionShapes/btUniformScalingShape.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionShapes/btStridingMeshInterface.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionShapes/btConvexShape.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/NarrowPhaseCollision/btPersistentManifold.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionShapes/btOptimizedBvh.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionShapes/btStaticPlaneShape.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionShapes/btConvex2dShape.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionShapes/btConvexHullShape.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/NarrowPhaseCollision/btContinuousConvexCollision.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/BroadphaseCollision/btAxisSweep3.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/Gimpact/btGImpactShape.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionDispatch/btGhostObject.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionDispatch/btConvex2dConvex2dAlgorithm.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionShapes/btSphereShape.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionShapes/btMiniSDF.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/NarrowPhaseCollision/btRaycastCallback.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionDispatch/btConvexConvexAlgorithm.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionDispatch/btSphereBoxCollisionAlgorithm.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionShapes/btBoxShape.cpp
+
+In file included from /tmp/jbh-compile-a4y1pqot/jumbo.cpp:32:
+In file included from /mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/Gimpact/btContactProcessing.cpp:21:
+In file included from /mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/Gimpact/btContactProcessing.h:30:
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/Gimpact/btContactProcessingStructs.h:40:7: error: redefinition of &#x27;GIM_CONTACT&#x27;
+   40 | class GIM_CONTACT
+      |       ^
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/Gimpact/gim_contact.h:57:7: note: previous definition is here
+   57 | class GIM_CONTACT
+      |       ^
+In file included from /tmp/jbh-compile-a4y1pqot/jumbo.cpp:87:
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/NarrowPhaseCollision/btContinuousConvexCollision.cpp:46:9: warning: &#x27;MAX_ITERATIONS&#x27; macro redefined [-Wmacro-redefined]
+   46 | #define MAX_ITERATIONS 64
+      |         ^
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/NarrowPhaseCollision/btGjkConvexCast.cpp:25:9: note: previous definition is here
+   25 | #define MAX_ITERATIONS 32
+      |         ^
+1 warning and 1 error generated.
+</pre></details><details><summary>ケース4：97ファイル</summary><pre>/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionDispatch/btHashedSimplePairCache.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionDispatch/btCollisionWorldImporter.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/Gimpact/btTriangleShapeEx.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/Gimpact/gim_contact.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionShapes/btMultiSphereShape.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/NarrowPhaseCollision/btGjkEpaPenetrationDepthSolver.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionDispatch/btInternalEdgeUtility.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/BroadphaseCollision/btDbvt.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionDispatch/btCollisionObject.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionShapes/btCompoundShape.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/NarrowPhaseCollision/btContinuousConvexCollision.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionShapes/btBox2dShape.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionShapes/btTriangleCallback.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/BroadphaseCollision/btCollisionAlgorithm.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/NarrowPhaseCollision/btGjkConvexCast.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionDispatch/btUnionFind.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionShapes/btConvexInternalShape.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionShapes/btMiniSDF.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionDispatch/btCollisionDispatcherMt.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionDispatch/SphereTriangleDetector.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionShapes/btTriangleMeshShape.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/Gimpact/btGImpactCollisionAlgorithm.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/BroadphaseCollision/btDispatcher.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionShapes/btBvhTriangleMeshShape.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionShapes/btUniformScalingShape.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionShapes/btStridingMeshInterface.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionShapes/btOptimizedBvh.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionDispatch/btSphereSphereCollisionAlgorithm.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionShapes/btConvexHullShape.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/NarrowPhaseCollision/btMinkowskiPenetrationDepthSolver.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionShapes/btPolyhedralConvexShape.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionDispatch/btGhostObject.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionDispatch/btManifoldResult.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionShapes/btScaledBvhTriangleMeshShape.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionShapes/btTriangleIndexVertexArray.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionShapes/btShapeHull.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionShapes/btConcaveShape.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionShapes/btMultimaterialTriangleMeshShape.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionShapes/btSphereShape.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/Gimpact/gim_memory.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionShapes/btBoxShape.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/Gimpact/gim_box_set.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionShapes/btStaticPlaneShape.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionDispatch/btCompoundCompoundCollisionAlgorithm.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/BroadphaseCollision/btDbvtBroadphase.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/Gimpact/btGImpactQuantizedBvh.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionShapes/btCollisionShape.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionDispatch/btSphereBoxCollisionAlgorithm.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionShapes/btConeShape.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionDispatch/btBox2dBox2dCollisionAlgorithm.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/Gimpact/btGenericPoolAllocator.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionShapes/btTriangleIndexVertexMaterialArray.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionDispatch/btCollisionDispatcher.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionDispatch/btEmptyCollisionAlgorithm.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/Gimpact/btContactProcessing.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionDispatch/btConvexConvexAlgorithm.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionShapes/btConvexShape.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionShapes/btConvex2dShape.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/Gimpact/gim_tri_collision.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionShapes/btConvexPolyhedron.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionDispatch/btDefaultCollisionConfiguration.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionShapes/btTriangleMesh.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionShapes/btTetrahedronShape.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionDispatch/btConvex2dConvex2dAlgorithm.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionShapes/btTriangleBuffer.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/NarrowPhaseCollision/btPersistentManifold.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/BroadphaseCollision/btSimpleBroadphase.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionDispatch/btConvexPlaneCollisionAlgorithm.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionShapes/btHeightfieldTerrainShape.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/NarrowPhaseCollision/btPolyhedralContactClipping.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionDispatch/btCollisionWorld.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionDispatch/btSphereTriangleCollisionAlgorithm.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/NarrowPhaseCollision/btGjkPairDetector.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionShapes/btConvexPointCloudShape.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionShapes/btCapsuleShape.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/NarrowPhaseCollision/btConvexCast.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/NarrowPhaseCollision/btSubSimplexConvexCast.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/Gimpact/btGImpactBvh.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionShapes/btCylinderShape.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionShapes/btConvexTriangleMeshShape.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionDispatch/btBoxBoxDetector.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/BroadphaseCollision/btBroadphaseProxy.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionDispatch/btBoxBoxCollisionAlgorithm.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionShapes/btSdfCollisionShape.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionDispatch/btConvexConcaveCollisionAlgorithm.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/NarrowPhaseCollision/btVoronoiSimplexSolver.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/BroadphaseCollision/btOverlappingPairCache.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/BroadphaseCollision/btQuantizedBvh.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionDispatch/btCompoundCollisionAlgorithm.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionShapes/btEmptyShape.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionDispatch/btSimulationIslandManager.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionShapes/btMinkowskiSumShape.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/BroadphaseCollision/btAxisSweep3.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/NarrowPhaseCollision/btRaycastCallback.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/Gimpact/btGImpactShape.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionDispatch/btActivatingCollisionAlgorithm.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/NarrowPhaseCollision/btGjkEpa2.cpp
+
+In file included from /tmp/jbh-compile-l2837slv/jumbo.cpp:15:
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/NarrowPhaseCollision/btGjkConvexCast.cpp:25:9: warning: &#x27;MAX_ITERATIONS&#x27; macro redefined [-Wmacro-redefined]
+   25 | #define MAX_ITERATIONS 32
+      |         ^
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/NarrowPhaseCollision/btContinuousConvexCollision.cpp:46:9: note: previous definition is here
+   46 | #define MAX_ITERATIONS 64
+      |         ^
+In file included from /tmp/jbh-compile-l2837slv/jumbo.cpp:22:
+In file included from /mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/Gimpact/btGImpactCollisionAlgorithm.cpp:31:
+In file included from /mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/Gimpact/btContactProcessing.h:30:
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/Gimpact/btContactProcessingStructs.h:40:7: error: redefinition of &#x27;GIM_CONTACT&#x27;
+   40 | class GIM_CONTACT
+      |       ^
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/Gimpact/gim_contact.h:57:7: note: previous definition is here
+   57 | class GIM_CONTACT
+      |       ^
+1 warning and 1 error generated.
+</pre></details><details><summary>ケース5：97ファイル</summary><pre>/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/Gimpact/btGImpactBvh.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionDispatch/btCompoundCollisionAlgorithm.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionDispatch/btBoxBoxCollisionAlgorithm.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/NarrowPhaseCollision/btPersistentManifold.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionShapes/btHeightfieldTerrainShape.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/BroadphaseCollision/btSimpleBroadphase.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionDispatch/btCollisionWorld.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/NarrowPhaseCollision/btGjkConvexCast.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionShapes/btConvexPointCloudShape.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionDispatch/btConvex2dConvex2dAlgorithm.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionShapes/btCapsuleShape.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionShapes/btConvexTriangleMeshShape.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/BroadphaseCollision/btQuantizedBvh.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionShapes/btCylinderShape.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionDispatch/btBoxBoxDetector.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionDispatch/btEmptyCollisionAlgorithm.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionShapes/btConvexPolyhedron.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/BroadphaseCollision/btBroadphaseProxy.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/Gimpact/btGImpactShape.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/BroadphaseCollision/btDbvt.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionShapes/btMultimaterialTriangleMeshShape.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/NarrowPhaseCollision/btGjkEpaPenetrationDepthSolver.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionShapes/btCollisionShape.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionShapes/btMinkowskiSumShape.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionDispatch/btConvexConcaveCollisionAlgorithm.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionDispatch/btActivatingCollisionAlgorithm.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionShapes/btCompoundShape.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionDispatch/btCollisionDispatcherMt.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionDispatch/btSphereBoxCollisionAlgorithm.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionDispatch/btHashedSimplePairCache.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/Gimpact/gim_contact.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionDispatch/btCollisionDispatcher.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionShapes/btMultiSphereShape.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/BroadphaseCollision/btAxisSweep3.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionDispatch/btInternalEdgeUtility.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/NarrowPhaseCollision/btRaycastCallback.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/NarrowPhaseCollision/btConvexCast.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionDispatch/btCollisionObject.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/Gimpact/btContactProcessing.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/NarrowPhaseCollision/btContinuousConvexCollision.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionShapes/btBox2dShape.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionDispatch/btUnionFind.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionShapes/btOptimizedBvh.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionShapes/btConvexInternalShape.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionShapes/btMiniSDF.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionDispatch/SphereTriangleDetector.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionShapes/btTriangleMeshShape.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/NarrowPhaseCollision/btGjkPairDetector.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/Gimpact/btGImpactCollisionAlgorithm.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/BroadphaseCollision/btDispatcher.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionShapes/btBvhTriangleMeshShape.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/Gimpact/btGenericPoolAllocator.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionDispatch/btGhostObject.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/Gimpact/btGImpactQuantizedBvh.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionShapes/btStridingMeshInterface.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionDispatch/btSphereSphereCollisionAlgorithm.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionShapes/btShapeHull.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/NarrowPhaseCollision/btPolyhedralContactClipping.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/NarrowPhaseCollision/btMinkowskiPenetrationDepthSolver.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionDispatch/btManifoldResult.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionShapes/btScaledBvhTriangleMeshShape.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionShapes/btTriangleIndexVertexArray.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionShapes/btTetrahedronShape.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionShapes/btTriangleIndexVertexMaterialArray.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionShapes/btSphereShape.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/Gimpact/gim_memory.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionShapes/btBoxShape.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionShapes/btPolyhedralConvexShape.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionDispatch/btConvexPlaneCollisionAlgorithm.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionShapes/btUniformScalingShape.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/Gimpact/gim_box_set.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionShapes/btStaticPlaneShape.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionDispatch/btCompoundCompoundCollisionAlgorithm.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/BroadphaseCollision/btOverlappingPairCache.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionDispatch/btDefaultCollisionConfiguration.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/BroadphaseCollision/btDbvtBroadphase.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionDispatch/btSimulationIslandManager.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionShapes/btEmptyShape.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionShapes/btConeShape.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionDispatch/btCollisionWorldImporter.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionDispatch/btBox2dBox2dCollisionAlgorithm.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionDispatch/btSphereTriangleCollisionAlgorithm.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionShapes/btConcaveShape.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/BroadphaseCollision/btCollisionAlgorithm.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionShapes/btConvex2dShape.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/NarrowPhaseCollision/btVoronoiSimplexSolver.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/Gimpact/gim_tri_collision.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionShapes/btConvexHullShape.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionShapes/btTriangleBuffer.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionShapes/btTriangleCallback.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionShapes/btConvexShape.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/Gimpact/btTriangleShapeEx.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/NarrowPhaseCollision/btGjkEpa2.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionShapes/btSdfCollisionShape.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/NarrowPhaseCollision/btSubSimplexConvexCast.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionShapes/btTriangleMesh.cpp
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/CollisionDispatch/btConvexConvexAlgorithm.cpp
+
+In file included from /tmp/jbh-compile-2boo7oj_/jumbo.cpp:39:
+In file included from /mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/Gimpact/btContactProcessing.cpp:21:
+In file included from /mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/Gimpact/btContactProcessing.h:30:
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/Gimpact/btContactProcessingStructs.h:40:7: error: redefinition of &#x27;GIM_CONTACT&#x27;
+   40 | class GIM_CONTACT
+      |       ^
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/Gimpact/gim_contact.h:57:7: note: previous definition is here
+   57 | class GIM_CONTACT
+      |       ^
+In file included from /tmp/jbh-compile-2boo7oj_/jumbo.cpp:40:
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/NarrowPhaseCollision/btContinuousConvexCollision.cpp:46:9: warning: &#x27;MAX_ITERATIONS&#x27; macro redefined [-Wmacro-redefined]
+   46 | #define MAX_ITERATIONS 64
+      |         ^
+/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/bullet3/src/BulletCollision/NarrowPhaseCollision/btGjkConvexCast.cpp:25:9: note: previous definition is here
+   25 | #define MAX_ITERATIONS 32
+      |         ^
+1 warning and 1 error generated.
+</pre></details></html>
