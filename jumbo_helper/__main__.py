@@ -13,6 +13,7 @@ from .hybrid import HybridChecker
 from .fast import FastChecker
 from .anneal import VerificationError
 from .async_anneal import optimize_async
+from .export import export_partition
 
 
 def main() -> int:
@@ -30,12 +31,17 @@ def main() -> int:
     parser.add_argument("--jobs", type=int, default=8, help="parallel verification compilers")
     parser.add_argument("--analysis-jobs", type=int, default=1, help="parallel initial Clang analyses")
     parser.add_argument("--failure-log", type=Path, default=Path("out/false-passes.jsonl"))
+    parser.add_argument("--output-dir", type=Path, help="write verified jumbo files and manifest into a new directory")
     args = parser.parse_args()
     if sum([args.fast, args.hybrid, args.conservative]) > 1:
         parser.error("choose one of --fast, --hybrid, --conservative")
     if args.optimize and (args.hybrid or args.conservative):
         parser.error("optimization uses the fast checker")
+    if args.output_dir and not args.optimize:
+        parser.error("--output-dir requires --optimize")
     try:
+        if args.output_dir and args.output_dir.exists():
+            raise ValueError('output directory already exists: '+str(args.output_dir))
         config = json.loads(args.config.read_text())
         base = args.config.resolve().parent
         sources = {name: (base / name).resolve() for name in config["sources"]}
@@ -57,6 +63,8 @@ def main() -> int:
             result["preparation_seconds"] = preparation_wall
             result["preparation_worker_seconds"] = sum(p.elapsed_seconds for p in checker.profiles.values())
             result["index_seconds"] = fast.index_seconds
+            if args.output_dir:
+                result['jumbo_files']=[str(p) for p in export_partition(result,args.output_dir,config['compiler'])]
             print(json.dumps(result, indent=2, ensure_ascii=False))
             return 0
         results = []

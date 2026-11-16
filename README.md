@@ -12,12 +12,13 @@ C++ソースをできるだけ少ないジャンボファイル（Unity Buildの
 python3 -m pip install .
 jumbo-build-helper --config examples/check.json --optimize \
   --jobs 8 --analysis-jobs 8 --iterations 20000 --search-seconds 30 \
-  --max-compiles 100 --failure-log out/false-passes.jsonl > out/result.json
+  --max-compiles 100 --failure-log out/false-passes.jsonl \
+  --output-dir out/jumbo > out/result.json
 ```
 
 先に `mkdir -p out` を実行する。インストールせず `python3 -m jumbo_helper` でも実行できる。
 
-`result.json` の `best_groups` が、各ジャンボファイルに含めるソースの順序付き一覧。各ソースをこの順番で `#include` する。元ソースは変更しない。
+`result.json` の `best_groups` が、各ジャンボファイルに含めるソースの順序付き一覧。`--output-dir` を指定すると、この順序の `.cpp` と `manifest.json` を生成する。出力先には未作成のディレクトリを指定する。既存ファイルを上書きせず、元ソースも変更しない。
 
 ```cpp
 // best_groups の1グループを翻訳単位にする例
@@ -59,6 +60,7 @@ Linux / Clangで検証している。確認コンパイラのコマンドは変�
 |`--max-compiles`|初期確認を含むコンパイル起動回数上限|100|
 |`--seed`|乱数seed|0|
 |`--failure-log`|見逃しを追記するJSONL|`out/false-passes.jsonl`|
+|`--output-dir`|検証済みジャンボを出力する新規ディレクトリ|未指定|
 
 `--max-compiles` はソース数以上にする。例えば1,186ソースの実験では初期確認だけで1,186回必要。
 
