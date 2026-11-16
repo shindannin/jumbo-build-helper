@@ -56,6 +56,8 @@ class FastChecker:
         self.symbol_guards = {}
         self.origin_profiles = {}
         self.declarations = {}
+        self.declaration_types = {}
+        self.global_variables = {}
         self.macro_effects = {}
         self.macro_aliases = {}
         self.type_names = {}
@@ -106,9 +108,10 @@ class FastChecker:
                         frozenset(re.findall(r'^\s*#\s*(?:define|undef)\s+(\w+)', clean, re.M)))
                     code = re.sub(r'^\s*#.*$', '', clean.replace('\\\n',''), flags=re.M)
                     blocked = {'return','throw','delete','case','else','goto','sizeof','alignof','break','continue','if','while','switch','for','co_return','co_yield'}
-                    self.declarations[str(file)] = frozenset(name for type_name,name in re.findall(
-                        r'\b([A-Za-z_]\w*(?:::\w+)*)(?:\s+|\s*[*&]+\s*)([A-Za-z_]\w*)\s*(?=[,);=\[{}(])',code)
-                        if type_name not in blocked)
+                    declarations=list(re.finditer(r'\b([A-Za-z_]\w*(?:::\w+)*)(?:\s+|\s*[*&]+\s*)([A-Za-z_]\w*)\s*(?=[,);=\[{}(])',code))
+                    self.declarations[str(file)] = frozenset(m.group(2) for m in declarations if m.group(1) not in blocked)
+                    self.declaration_types[str(file)] = frozenset(m.group(1) for m in declarations
+                        if m.group(1) not in blocked and not re.search(r'\b(?:class|struct|enum)\s+$',code[max(0,m.start()-32):m.start()]))
                 reads[str(file)], writes[str(file)] = file_tokens[token_key]
             effects = {}
             alias_effects = {}
@@ -121,6 +124,7 @@ class FastChecker:
             self.call_names[key(path)] = frozenset(re.findall(r'(?<![:\w])([A-Za-z_]\w*)\s*\(',_clean(profile.texts[path])))
             self.index[key(path)] = Index(dict(symbols), dict(visible), profile.references,
                 set(writes[str(path)]), frozenset(str(f) for f in profile.texts), frozenset(profile.guarded), reads, writes)
+            self.global_variables[key(path)] = frozenset(s.name for group in symbols.values() for s in group if s.kind=='variable' and not s.scope)
             self.header_guards[key(path)] = frozenset(g for g in profile.guard_names.values() if g != '<pragma-once>')
             functions = []
             for symbol in profile.symbols:
@@ -189,9 +193,11 @@ class FastChecker:
         return expanded
 
     def _macro_conflicts(self, ordered):
-        active, aliases, seen = {}, {}, set()
+        active, aliases, seen, shadowed = {}, {}, set(), {}
         for path in ordered:
             index = self.index[path]
+            for name in shadowed.keys() & self.type_names[path] & (self.declaration_types[path] | self.call_names[path]):
+                yield f'global variable from {shadowed[name]} hides type {name} used in {path}'
             if active:
                 for file in (index.files-seen)|{path}:
                     for name in (active.keys() & self.declarations[file])-index.writes[file]:
@@ -199,6 +205,9 @@ class FastChecker:
             for name,(replacement,provider) in aliases.items():
                 if name in self.declarations[path]-index.writes[path] and replacement in self.type_names[path] & self.call_names[path]:
                     yield f'macro {name} from {provider} renames a declaration to constructed type {replacement}'
+            for name in self.global_variables[path]:
+                effective=aliases[name][0] if name in aliases and name not in index.writes[path] else name
+                shadowed[effective]=path
             for name,numeric in self.macro_effects[path].items():
                 active.pop(name,None)
                 if numeric:active[name]=path

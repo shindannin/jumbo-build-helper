@@ -15,6 +15,7 @@ class ProfileCache:
         self.directory = Path(directory)
         self.analyzer = list(analyzer)
         self.hashes = {}
+        self._texts, self._symbols = {}, {}
         executable = Path(shutil.which(self.analyzer[0]) or self.analyzer[0]).resolve()
         stat = executable.stat()
         self.identity = [str(executable), stat.st_size, stat.st_mtime_ns]
@@ -55,9 +56,10 @@ class ProfileCache:
             for item in data['symbols']:
                 for key in ['scope', 'parameters', 'defaults', 'origin']:
                     item[key] = tuple(item[key])
-                symbols.append(Symbol(**item))
+                symbol=Symbol(**item)
+                symbols.append(self._symbols.setdefault(symbol,symbol))
             return Profile(path=Path(data['path']), symbols=symbols,
-                texts={Path(k): v for k, v in data['texts'].items()},
+                texts={Path(k): self._texts.setdefault((k,data['fingerprints'][k]),v) for k,v in data['texts'].items()},
                 guard_names={Path(k): v for k, v in data['guard_names'].items()},
                 fingerprints={Path(k): v for k, v in data['fingerprints'].items()},
                 elapsed_seconds=data['elapsed_seconds'],

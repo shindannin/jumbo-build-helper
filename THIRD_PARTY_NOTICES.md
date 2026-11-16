@@ -13,7 +13,9 @@ and source snapshots retain their original licenses.
   https://github.com/Open-Cascade-SAS/OCCT . Downloaded independently for
   experiments; upstream source is not part of the Python package. OCCT uses
   LGPL 2.1 with its additional exception. Experimental diagnostics and paths
-  identify the original project and version.
+  identify the original project and version. Reports include compiler diagnostic
+  excerpts; see `licenses/OCCT-LGPL-2.1.txt` and `licenses/OCCT-exception.txt`.
+  The compact regression dataset omits full upstream source snapshots.
 - Earlier experiments use Ninja, yaml-cpp, fmt, and jsoncpp. Their upstream
   checkouts live in ignored directories; the reports identify pinned versions.
   Preserve upstream license notices when redistributing those checkouts.

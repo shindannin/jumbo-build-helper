@@ -7,6 +7,21 @@ from jumbo_helper.fast import FastChecker
 
 
 class FastTests(unittest.TestCase):
+    def test_macro_renamed_global_variable_hides_type_in_later_source(self):
+        from jumbo_helper.compiler import compile_group
+        fast,p=self.prepare(['#define Point Vec\nint apple;', 'static int Point[1]={0};',
+                             'struct Vec {}; Vec* f();'])
+        command=['clang++','-std=c++17','-c','{source}','-o','{object}']
+        for group,expected in [(p,'fail'),([p[1],p[2],p[0]],'pass')]:
+            self.assertEqual(fast.check_status(group),expected)
+            self.assertEqual(compile_group(group,command).status,expected)
+
+    def test_elaborated_type_use_survives_global_variable_with_same_name(self):
+        from jumbo_helper.compiler import compile_group
+        fast,p=self.prepare(['int Vec;', 'struct Vec {}; struct Vec* f();'])
+        self.assertEqual(fast.check_status(p),'pass')
+        self.assertEqual(compile_group(p,['clang++','-std=c++17','-c','{source}','-o','{object}']).status,'pass')
+
     def test_fundamental_return_alias_matches_declaration(self):
         fast,p=self.prepare(['using Count=int; Count f();','int f();'])
         self.assertEqual(fast.check_status(p),'pass')
