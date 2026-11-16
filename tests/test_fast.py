@@ -7,6 +7,37 @@ from jumbo_helper.fast import FastChecker
 
 
 class FastTests(unittest.TestCase):
+    def test_existing_numeric_header_macro_is_not_a_new_declaration_collision(self):
+        from jumbo_helper.compiler import compile_group
+        with tempfile.TemporaryDirectory() as directory:
+            root=Path(directory)
+            (root/'constants.h').write_text('#pragma once\n#define LIMIT 7\n')
+            a,b=root/'a.cpp',root/'b.cpp'
+            a.write_text('#include "constants.h"\n')
+            b.write_text('#include "constants.h"\nint f(int value){return value * LIMIT;}\n')
+            checker=Checker();checker.prepare([a,b]);fast=FastChecker(checker)
+            self.assertEqual(fast.check_status([a,b]),'pass')
+            self.assertEqual(compile_group([a,b],['clang++','-std=c++17','-c','{source}','-o','{object}']).status,'pass')
+
+    def test_consistently_renamed_method_definition_is_valid(self):
+        from jumbo_helper.compiler import compile_group
+        with tempfile.TemporaryDirectory() as directory:
+            root=Path(directory)
+            (root/'types.h').write_text('#pragma once\nstruct Type {}; struct Object {void Method(int);};\n')
+            a,b=root/'a.cpp',root/'b.cpp'
+            a.write_text('#define Method Type\n#include "types.h"\n')
+            b.write_text('#include "types.h"\nvoid Object::Method(int value){}\n')
+            checker=Checker();checker.prepare([a,b]);fast=FastChecker(checker)
+            self.assertEqual(fast.check_status([a,b]),'pass')
+            self.assertEqual(compile_group([a,b],['clang++','-std=c++17','-c','{source}','-o','{object}']).status,'pass')
+
+    def test_local_constructor_name_does_not_hide_type_in_another_function(self):
+        from jumbo_helper.compiler import compile_group
+        fast,p=self.prepare(['#define Point Type\nint apple;',
+            'struct Type {}; struct Value {Value(int);}; void first(Type&); void second(){Value Point(1);}\n'])
+        self.assertEqual(fast.check_status(p),'pass')
+        self.assertEqual(compile_group(p,['clang++','-std=c++17','-c','{source}','-o','{object}']).status,'pass')
+
     def test_macros_collapse_parameter_and_outermost_local(self):
         from jumbo_helper.compiler import compile_group
         for body,expected in [('int Local=2;','fail'),('{int Local=2;}','pass')]:

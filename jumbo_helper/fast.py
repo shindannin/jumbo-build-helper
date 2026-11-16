@@ -65,6 +65,8 @@ class FastChecker:
         self.parameter_names = {}
         self.parameter_type_uses = {}
         self.parameter_locals = {}
+        self.function_declarations = {}
+        self.baseline_numeric = {}
         self.typed_fields = {}
         self.function_macros = {}
         self.call_arities = {}
@@ -149,6 +151,7 @@ class FastChecker:
                     parameter_groups=defaultdict(list)
                     parameter_types=defaultdict(set)
                     parameter_locals=defaultdict(set)
+                    declared_calls=set();defined_calls=set()
                     braces={};stack=[]
                     for position,char in enumerate(code):
                         if char=='{':stack.append(position)
@@ -160,12 +163,18 @@ class FastChecker:
                             if declaration:
                                 names.append(declaration.group(2))
                                 types.append(set(re.findall(r'\b\w+\b',declaration.group(1))))
+                        call_name=re.match(r'\w+',match.group()).group()
+                        if not match.group(1).strip() or len(names)==len(match.group(1).split(',')):
+                            declared_calls.add(call_name)
                         if len(names)>1:
                             for name in names:parameter_groups[name].append(frozenset(names))
                             for i,name in enumerate(names):
                                 for later in types[i+1:]:parameter_types[name].update(later)
                         body_start=match.end()
                         while body_start<len(code) and code[body_start].isspace():body_start+=1
+                        qualifier=re.match(r'(?:const\s*)?(?:noexcept\s*)?',code[body_start:])
+                        body_start+=qualifier.end()
+                        if body_start in braces:defined_calls.add(call_name)
                         if names and body_start in braces:
                             body_end=braces[body_start]
                             for declaration in declarations:
@@ -176,6 +185,8 @@ class FastChecker:
                     self.parameter_names[str(file)] = dict(parameter_groups)
                     self.parameter_type_uses[str(file)] = dict(parameter_types)
                     self.parameter_locals[str(file)] = dict(parameter_locals)
+                    self.function_declarations[str(file)] = frozenset(declared_calls)
+                    self.member_calls[str(file)] -= defined_calls
                     calls=defaultdict(set)
                     for name,args in re.findall(r'\b(\w+)\s*\(([^(){}<>\n]*)\)',code):
                         calls[name].add(len(args.split(',')) if args.strip() else 0)
@@ -209,6 +220,7 @@ class FastChecker:
                 function_effects[name]=file_function_macros[str(path)].get(name)
             self.function_macros[key(path)] = function_effects
             self.macro_effects[key(path)] = effects
+            self.baseline_numeric[key(path)] = frozenset(name for name,value in effects.items() if value)
             self.macro_aliases[key(path)] = alias_effects
             self.type_names[key(path)] = frozenset(s.name for s in profile.symbols if s.kind=='tag' and not s.scope)
             self.call_names[key(path)] = frozenset(re.findall(r'(?<![:\w])([A-Za-z_]\w*)\s*\(',_clean(profile.texts[path])))
@@ -321,13 +333,13 @@ class FastChecker:
                 for name in (aliases.keys() & self.file_calls[file])-index.writes[file]-index.macros:
                     replacement,provider=aliases[name]
                     if replacement in visible_types and (name in self.member_calls[file] or
-                        (name in self.file_calls[file] and replacement in index.reads[file])):
+                        (name in self.function_declarations[file] and name in self.declarations[file] and replacement in index.reads[file])):
                         yield f'macro {name} from {provider} replaces a member or function name with type {replacement} in {file}'
             for name in shadowed.keys() & self.type_names[path] & (self.declaration_types[path] | self.call_names[path]):
                 yield f'global variable from {shadowed[name]} hides type {name} used in {path}'
             if active:
                 for file in (index.files-seen)|{path}:
-                    for name in (active.keys() & self.declarations[file])-index.writes[file]:
+                    for name in (active.keys() & self.declarations[file])-index.writes[file]-self.baseline_numeric[path]:
                         yield f'numeric macro {name} from {active[name]} replaces a declaration name in {file}'
             for name,(replacement,provider) in aliases.items():
                 target = self.global_aliases[path].get(name)
