@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "jumbo-build-helper"
+version = "0.1.0"
+description = "Compiler-verified simulated annealing for C++ jumbo build partitions"
+readme = "README.md"
+requires-python = ">=3.10"
+license = {file = "LICENSE"}
+authors = [{name = "Jumbo Build Helper contributors"}]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Programming Language :: Python :: 3",
+  "Topic :: Software Development :: Build Tools",
+]
+
+[project.scripts]
+jumbo-build-helper = "jumbo_helper.__main__:main"
+
+[tool.setuptools]
+packages = ["jumbo_helper"]
