@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.2.0 — compiler selection and command-line usability
+
+- Add GCC, MSVC, and Clang compiler presets with explicit flag arrays.
+- Allow optimization without installing Clang using `--checker compiler`.
+- Isolate MSVC object and compiler-PDB outputs for parallel jobs.
+- Add working-directory, timeout, temperature, profile-cache, resolved-config,
+  result-file, and compiler/analyzer override options.
+- Parse Windows paths and escaped filenames in Clang dependency output.
+- Document evaluated build flags and the limits of `.props`, `.vcxproj`, PCH,
+  per-source settings, generated headers, and external build wrappers.
+
 ## 0.1.0 — experimental alpha
 
 - Minimize the number of C++ jumbo translation units with simulated annealing.

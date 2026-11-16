@@ -30,7 +30,7 @@ class AsyncVerifier:
     def submit(self,group,*,predicted=False):
         if group in self.actual or group in self.running:return False
         if self.started>=self.budget or len(self.running)>=self.workers:return False
-        self.running[group]=(self.pool.submit(self._compile,group),predicted)
+        self.running[group]=(self.pool.submit(self._compile,group),predicted and getattr(self.fast,'is_approximate',True))
         self.started+=1
         return True
 

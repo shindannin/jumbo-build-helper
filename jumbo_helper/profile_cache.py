@@ -21,7 +21,10 @@ class ProfileCache:
         self.identity = [str(executable), stat.st_size, stat.st_mtime_ns]
         self.environment = {key: os.environ.get(key) for key in (
             'CPATH', 'CPLUS_INCLUDE_PATH', 'C_INCLUDE_PATH', 'SDKROOT',
-            'GCC_EXEC_PREFIX', 'COMPILER_PATH', 'SOURCE_DATE_EPOCH')}
+            'GCC_EXEC_PREFIX', 'COMPILER_PATH', 'SOURCE_DATE_EPOCH',
+            'INCLUDE', 'PATH', 'VCToolsInstallDir', 'VCINSTALLDIR',
+            'WindowsSdkDir', 'WindowsSDKVersion', 'UniversalCRTSdkDir',
+            'UCRTVersion')}
 
     def filename(self, path):
         key = json.dumps([str(path), self.analyzer, self.identity, str(Path.cwd()), self.environment]).encode()

@@ -22,11 +22,11 @@ def export_partition(result, directory, compiler=None):
     files=[]
     for number,group in enumerate(paths):
         target=directory/f'jumbo_{number:04d}.cpp'
-        target.write_text(''.join(f'#include "{p.as_posix()}"\n' for p in group))
+        target.write_text(''.join(f'#include "{p.as_posix()}"\n' for p in group), encoding='utf-8')
         files.append(target)
     manifest={'verified_at_search_time':True,'source_count':len(flat),'group_count':len(paths),
               'groups':[[str(p) for p in group] for group in paths],
               'jumbo_files':[p.name for p in files], 'working_directory':str(Path.cwd()),
               'compiler_template':compiler}
-    (directory/'manifest.json').write_text(json.dumps(manifest,indent=2,ensure_ascii=False))
+    (directory/'manifest.json').write_text(json.dumps(manifest,indent=2,ensure_ascii=False), encoding='utf-8')
     return files

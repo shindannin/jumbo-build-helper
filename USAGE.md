@@ -1,0 +1,213 @@
+# 使い方と既存ビルド設定
+
+## ２つの実行モード
+
+|モード|初回解析|確認コンパイラ|Clangのインストール|
+|---|---|---|---|
+|`--checker indexed`（既定）|Clangで解析し、メモリ上の簡易判定を使用|GCC / VC++ / Clang / カスタムコマンド|必要|
+|`--checker compiler`|解析・簡易判定を省略|GCC / VC++ / Clang / カスタムコマンド|不要|
+
+どちらも焼きなましの評価値はグループ数のみ。確認済みベストを更新しうる候補を
+実コンパイルし、確認済みの分割だけを返す。初期の単独確認は別途行う。
+`compiler` モードは不正候補を事前に除外できないため、確認コンパイルが増えやすい。
+このモードのコンパイル失敗は簡易判定の誤判定としては数えない。
+`compiler_failed_groups` と `checks` に実コンパイル結果を残す。
+
+## GCCのみで使う
+
+Python 3.10以降とGCCのC++ドライバー `g++` が必要。
+リポジトリのルートで実行する例:
+
+```sh
+python3 -m jumbo_helper --config examples/gcc.json --checker compiler --optimize \
+  --jobs 8 --search-seconds 60 --max-compiles 100 \
+  --output-dir out/gcc-jumbo --result-file out/gcc-result.json
+```
+
+実行ファイル名が `g++-13` なら `--compiler-executable g++-13` を付ける。
+簡易判定も使う場合はClangを用意して `--checker indexed --analysis-jobs 8` に変更する。
+GCC専用の拡張などをClangが解析できない場合は `compiler` モードを使う。
+GCCとClangのプリプロセッサ条件や言語拡張は完全には同一ではない。
+
+## VC++のみで使う
+
+WindowsでVisual Studioの **x64 Native Tools Command Prompt** を開き、Windows版の
+Pythonで実行する。対象がx86/ARM64なら、そのターゲット用の開発者環境を選ぶ。
+`cl.exe`、Windows SDK、`INCLUDE` などはその環境から引き継ぐ。
+
+```bat
+python -m jumbo_helper --config examples/msvc.json --checker compiler --optimize --jobs 8 --search-seconds 60 --max-compiles 100 --output-dir out\msvc-jumbo --result-file out\msvc-result.json
+```
+
+Pythonのランチャーを使う環境なら `python` を `py -3` に置き換える。
+MSVCプリセットは `/c /TP` と、ジョブごとに異なる `/Fo`・`/Fd` を生成する。
+オブジェクト・コンパイラPDBの出力先を8ジョブで共有しない。
+ソースの文字コードはプロジェクトに合わせる。例ではUTF-8を明示している。
+
+簡易判定を使う場合はWindows版の `clang++` を用意し、例えば:
+
+```bat
+python -m jumbo_helper --config examples/msvc.json --checker indexed --optimize --jobs 8 --analysis-jobs 8 --profile-cache out\profiles-msvc --output-dir out\msvc-indexed --result-file out\msvc-indexed.json
+```
+
+`clang++` がPATHにない場合は `--analyzer-executable "C:\path\to\clang++.exe"` を付ける。
+解析側はGCC形式のClangドライバー引数を使う。`cl.exe` や `clang-cl` を解析コマンドに
+そのまま置き換える方式には対応しない。MSVC拡張のうちClangが解釈できないコードは
+`compiler` モードで使う。WSLのPythonからWindowsの `cl.exe` へ渡すパスや環境の
+自動変換は実装していないので、VC++にはWindows版Pythonを使う。
+
+## 自分のプロジェクトの設定
+
+以下の例のソース一覧・フラグは自分のプロジェクトに合わせて変更する。
+
+プロジェクトのルートに、例えば `jumbo.json` を作る:
+
+```json
+{
+  "working_directory": ".",
+  "sources": ["src/a.cpp", "src/b.cpp", "src/c.cpp"],
+  "analyzer": ["clang++", "-std=c++20", "-Iinclude", "-DNDEBUG"],
+  "compiler": {
+    "kind": "gcc",
+    "executable": "g++",
+    "flags": ["-std=c++20", "-O2", "-Iinclude", "-DNDEBUG"]
+  },
+  "timeout_seconds": 120
+}
+```
+
+VC++なら `compiler` を以下に置き換える。`compiler` モードでは `analyzer` は省略できる。
+`indexed` モードでは解析側にも同じインクルード・マクロ・言語規格・ターゲットを指定する。
+
+```json
+"compiler": {
+  "kind": "msvc",
+  "executable": "cl.exe",
+  "flags": ["/std:c++20", "/EHsc", "/MD", "/O2", "/Iinclude", "/DNDEBUG", "/utf-8"]
+}
+```
+
+`flags` は全ソースに共通するコンパイルオプションだけにする。元の.cpp名や、
+共有される出力先を混ぜない。追加の `/Fa`、`/Fp`、`/ifcOutput` などを使うなら、
+その出力先の共有が問題にならないかもプロジェクト側で管理する。
+引数は配列の１要素ごとにそのまま渡す。空白を含むパスも１要素にする。
+`@flags.rsp` のようなレスポンスファイルも利用できるが、内容はコンパイラが処理し、
+本ツールはMSBuild変数の展開や引数形式の変換をしない。
+
+- `sources` と設定内の `working_directory` は設定ファイルのディレクトリ基準。
+- `working_directory` を省略した場合は呼び出し元の作業ディレクトリを維持する。
+- コンパイラ引数内の相対パスは、その作業ディレクトリ基準。
+- CLIの `--output-dir`、`--result-file`、`--profile-cache` などは呼び出し元基準。
+- `sources` は明示的な一覧。glob、`.vcxproj`、`compile_commands.json` の自動読込は未対応。
+- `groups` を指定すると `--compare` などで検査する順序付きグループを指定できる。
+  最適化は `sources` 全体を対象に単独グループから始める。
+
+まず実際の設定を確認する:
+
+```sh
+python3 -m jumbo_helper --config jumbo.json --checker compiler --print-config
+```
+
+これはコンパイラを起動せず、絶対ソースパス・作業ディレクトリ・実行コマンドなどを表示する。
+
+## コマンドライン引数
+
+|引数|内容・既定値|
+|---|---|
+|`--config FILE`|必須。JSON設定|
+|`--optimize`|焼きなましで分割を探索|
+|`--checker indexed\|compiler`|簡易判定あり／実コンパイルのみ。既定はindexed|
+|`--compiler clang\|gcc\|msvc`|プリセットの選択。異なるコンパイラの既存flagsを自動変換しない|
+|`--compiler-executable PATH`|確認コンパイラの実行ファイルを上書き|
+|`--compiler-arg=ARG`|確認引数を追加。複数回指定可。例 `--compiler-arg=-O0`|
+|`--analyzer-executable PATH`|解析用clang++の実行ファイルを上書き|
+|`--analyzer-arg=ARG`|解析引数を追加。複数回指定可。例 `--analyzer-arg=-Iinclude`|
+|`--working-directory DIR`|コンパイラの作業ディレクトリを上書き|
+|`--jobs N`|確認コンパイル並列数。8|
+|`--analysis-jobs N`|Clang初回解析の並列数。1。compilerモードでは使用しない|
+|`--profile-cache DIR`|Clang解析結果を保存・再利用。既定は保存しない|
+|`--search-seconds S`|探索時間。30秒。初期確認・解析・終了後の確認待ちは含まない|
+|`--iterations N`|近傍試行上限。20,000|
+|`--max-compiles N`|初期単独確認を含む起動回数上限。既定は `max(100, ソース数×3)`|
+|`--timeout S`|解析・確認の各プロセスのタイムアウト。設定値を上書き。設定省略時60秒|
+|`--seed N`|乱数seed。0。非同期完了順で結果は変わりうる|
+|`--start-temperature T`|開始温度。1.442695|
+|`--end-temperature T`|終了温度。0.02。指数冷却|
+|`--failure-log FILE`|簡易成功・実コンパイル失敗の記録。out/false-passes.jsonl|
+|`--output-dir DIR`|確認済みジャンボ.cppとmanifest.jsonを生成。未作成ディレクトリを指定|
+|`--result-file FILE`|JSON結果をファイルへ保存。親ディレクトリは自動作成。省略時stdout|
+|`--print-config`|解決済み設定だけを表示して終了|
+|`--compare`|設定内のgroupsを簡易判定・実コンパイルで比較（逐次実行）|
+|`--fast`|既定の簡易判定を明示|
+|`--conservative`|旧保守判定。unknownを返す場合がある|
+|`--hybrid`|旧保守判定にClang構文確認を追加|
+
+`compiler` モードは `--optimize` 用。`--compare`・旧判定モードとは併用しない。
+プリセットではなく従来の `compiler: ["実行ファイル", "引数", ...]` 形式も利用できる。
+カスタムargvに `--compiler` を指定して別形式へ自動変換することはしない。
+CLIの追加引数はプリセットではflagsの後、必須の入出力指定の前に置く。
+カスタムargvでは末尾へ追加する。
+
+## .props / .vcxprojの設定は引き継がれるか
+
+**自動では引き継がれない。** `.props` はMSBuildが `.vcxproj` とともに評価する設定であり、
+`cl.exe` を直接実行しても読み込まれない。`$(ProjectDir)`、`$(Configuration)`、
+`%(AdditionalIncludeDirectories)` などもこのツールでは展開しない。
+
+|既存設定|現在の扱い|
+|---|---|
+|インクルード、マクロ、C++規格、最適化、ランタイム、例外、RTTI、強制インクルード|評価済みの値をflagsへ指定すれば再現可能。indexedでは解析側にも対応する設定が必要|
+|Debug/Release、x86/x64、条件付き.props、継承順序|自動評価しない。構成・プラットフォームごとに設定ファイルを作る|
+|ファイルごとの異なる/D・/I・言語設定等|自動統合しない。同じ条件のソース集合に分けて別々に実行する|
+|PCHの/Yc・/Yu・/Fp、強制インクルード|元設定をそのまま使えるとは限らない。生成ジャンボがPCH条件を満たす必要があり、共有PCHの同時生成も避ける。PCH無効化での検証は元ビルドと同じ条件とは扱わない|
+|コード生成、MIDL、カスタムビルド、ビルド前イベント、依存プロジェクト|自動実行しない。必要な生成物を先に準備し、探索中は入力を固定する|
+|リンク、.lib、リソース、DLL配置、実行時動作|今回の判定の対象外。元ビルドで別途検証する|
+|C++モジュール・ヘッダーユニット|インクルード連結への自動変換に未対応|
+
+既存プロジェクトで使う手順:
+
+1. 対象Configuration/Platformで通常ビルドを成功させ、生成ヘッダー等を用意する。
+2. VSのプロパティやMSBuildのログから、対象.cppの**評価後の実際のコンパイル引数**を確認する。
+3. 共通条件の.cppだけを選び、設定にその条件を反映する。
+4. 外部コンパイルで分割を探索する。
+5. 元のプロジェクト側で、元.cppのコンパイルを外して生成ジャンボを登録し、
+   通常ビルド・リンク・テストで確認する。本ツールは.vcxprojを書き換えない。
+
+`.props` の条件分岐やカスタムターゲットをそのまま使う必要がある場合は、
+**現在の直接コンパイル方式だけでは完全な再現はできない。** MSBuild連携が必要になる。
+
+## 外部ビルドラッパー
+
+独自の検証スクリプトを `compiler` のargvに指定することはできる。
+
+```json
+"compiler": ["python", "verify_candidate.py", "--source", "{source}", "--object", "{object}", "--workdir", "{workdir}"]
+```
+
+- `{source}`: 今回確認するジャンボ.cpp
+- `{object}`: ジョブ専用オブジェクト出力先
+- `{workdir}`: ジョブ専用の一時ディレクトリ（プロセスのcwdとは別）
+- `{pdb}`: ジョブ専用コンパイラPDB出力先
+
+ラッパーは必ず指定された候補ソースをコンパイルし、成功時0、失敗時非0で終了する。
+MSBuildを使うなら、候補をClCompile入力に組み込み、IntDirやPDB等をジョブ間で
+分離する処理が必要。**単に元の.vcxprojをビルドするだけでは候補の検証にならない。**
+このMSBuild用ラッパーやターゲットの自動生成は未実装。
+
+## 0.2.0のローカル動作確認
+
+- Linux: GCC 13.3.0で、Clangなしの探索と索引判定併用を確認。
+- Windows: Visual Studio 2022のMSVC 19.44.35215（x64）、Python 3.12.10で確認。
+  Clangなしの探索と、Clang 19.1.5で解析してMSVCで確認する探索の両方を実行。
+- 両環境で8ワーカーを指定。衝突する3ソースを確認済み2グループに分割。
+  単体テストでは空白を含むパス、相対インクルード、マクロ指定、標準ライブラリ、
+  エクスポート後の再コンパイルを確認した。
+- 両環境で解析キャッシュを再利用できることを確認。
+
+これはサンプルとテストによる確認であり、任意の既存.vcxproj/.propsを自動再現する
+検証ではない。対象プロジェクトの設定を合わせ、通常ビルドでも確認する。
+
+参考: [MSBuildとC++プロジェクト](https://learn.microsoft.com/en-us/cpp/build/msbuild-visual-cpp)、
+[プロパティシート](https://learn.microsoft.com/en-us/cpp/build/create-reusable-property-configurations)、
+[MSVCコンパイラオプション](https://learn.microsoft.com/en-us/cpp/build/reference/compiler-options-listed-alphabetically)、
+[ClangのMSVC互換性](https://clang.llvm.org/docs/MSVCCompatibility.html)。

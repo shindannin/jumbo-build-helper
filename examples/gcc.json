@@ -1,0 +1,7 @@
+{
+  "working_directory": ".",
+  "sources": ["a.cpp", "b.cpp", "c.cpp"],
+  "analyzer": ["clang++", "-std=c++17"],
+  "compiler": {"kind": "gcc", "flags": ["-std=c++17", "-O2"]},
+  "timeout_seconds": 120
+}

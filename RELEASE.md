@@ -20,7 +20,21 @@ binaries, integration, support, or additional features, while respecting these
 rights. This repository does not implement payment collection, license keys,
 or restrictions on the MIT-covered implementation.
 
-## Local validation on 2026-11-17
+## 0.2.0 toolchain validation on 2026-11-17
+
+- Linux unit suite: 70 passed, one Windows-only MSVC test skipped (71 total).
+- Native Windows toolchain suite: six passed, one GCC-only test skipped.
+- Linux: GCC 13.3.0, compiler-only and Clang-indexed optimization.
+- Windows: MSVC 19.44.35215 x64, Python 3.12.10, compiler-only and
+  Clang 19.1.5 indexed optimization, with eight workers configured.
+- Both platforms produced verified two-group partitions for the three-source
+  collision example and reused all three analysis profiles on a second run.
+- Native compiler integration tests cover relative include directories, defines,
+  standard-library headers, paths containing spaces, and exported-source compilation.
+- No automatic MSBuild/.props integration is claimed. Large-project heuristic
+  regressions below belong to 0.1.0; the heuristic rules were not changed in 0.2.0.
+
+## 0.1.0 local validation on 2026-11-17
 
 - 63 unit tests passed.
 - Synthetic differential suite: 244/268 matched; 24 known false passes, no

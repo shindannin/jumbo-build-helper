@@ -4,7 +4,7 @@ import hashlib
 import json
 from pathlib import Path
 import re
-import shlex
+from .dependencies import parse_dependencies
 import subprocess
 import tempfile
 import time
@@ -202,14 +202,14 @@ def prepare(path: Path, analyzer: list[str], timeout: float) -> Profile:
         dep = Path(tmp) / "deps.d"
         command = [*analyzer, "-fsyntax-only", "-Xclang", "-ast-dump=json", "-MD", "-MF", str(dep), "-MT", "jbh", str(path)]
         try:
-            result = subprocess.run(command, capture_output=True, text=True, timeout=timeout)
+            result = subprocess.run(command, capture_output=True, text=True, errors='replace', timeout=timeout)
         except (OSError, subprocess.TimeoutExpired) as exc:
             raise PreparationError(f"{path}: analyzer unavailable or timed out: {exc}") from exc
         if result.returncode:
             raise PreparationError(f"{path}: standalone analysis failed:\n{result.stderr}")
         try:
             ast = json.loads(result.stdout)
-            dependencies = shlex.split(dep.read_text().replace("\\\n", " ").split(":", 1)[1])
+            dependencies = parse_dependencies(dep.read_text(encoding='utf-8'))
         except (ValueError, OSError) as exc:
             raise PreparationError(f"{path}: invalid Clang AST or dependency output: {exc}") from exc
     symbols, risks = _extract(ast, path)

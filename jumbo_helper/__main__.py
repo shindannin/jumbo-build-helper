@@ -3,6 +3,8 @@ from __future__ import annotations
 import argparse
 from dataclasses import asdict
 import json
+import math
+import os
 from pathlib import Path
 import sys
 import time
@@ -14,20 +16,35 @@ from .fast import FastChecker
 from .anneal import VerificationError
 from .async_anneal import optimize_async
 from .export import export_partition
+from .config import compiler_command, arguments, CompilerOnlyChecker
+from .profile_cache import ProfileCache
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Predict jumbo compatibility from prepared Clang declaration profiles.")
+    parser = argparse.ArgumentParser(description="Optimize C++ jumbo groups with GCC, MSVC, or Clang verification.")
     parser.add_argument("--config", type=Path, required=True, help="JSON analyzer/compiler argv; paths resolved from this file")
     parser.add_argument("--compare", action="store_true", help="also compile each group and report agreement")
     parser.add_argument("--hybrid", action="store_true", help="resolve unknown groups with frontend analysis (starts compiler)")
     parser.add_argument("--fast", action="store_true", help="compiler-free approximate risk scoring")
     parser.add_argument("--conservative", action="store_true", help="legacy checker with unknown results")
     parser.add_argument("--optimize", action="store_true", help="anneal group count; verify improvements with configured compiler")
+    parser.add_argument('--checker', choices=['indexed','compiler'], default='indexed', help='indexed: Clang preparation and fast checks; compiler: no Clang, real verification only')
+    parser.add_argument('--compiler', choices=['clang','gcc','msvc'], help='select a compiler preset')
+    parser.add_argument('--compiler-executable', help='override compiler executable path')
+    parser.add_argument('--compiler-arg', action='append', default=[], help='extra compiler argument; use --compiler-arg=-O2')
+    parser.add_argument('--analyzer-executable', help='override the Clang analysis executable')
+    parser.add_argument('--analyzer-arg', action='append', default=[], help='extra analysis argument; use --analyzer-arg=-Iinclude')
+    parser.add_argument('--working-directory', type=Path, help='compiler working directory; CLI path is relative to caller')
+    parser.add_argument('--timeout', type=float, help='seconds per analysis or compile process (config default: 60)')
+    parser.add_argument('--profile-cache', type=Path, help='reuse validated Clang preparation profiles')
+    parser.add_argument('--print-config', action='store_true', help='print resolved settings without launching a compiler')
+    parser.add_argument('--result-file', type=Path, help='write JSON to this file instead of stdout; create parent directories')
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--iterations", type=int, default=20000)
     parser.add_argument("--search-seconds", type=float, default=30)
-    parser.add_argument("--max-compiles", type=int, default=100)
+    parser.add_argument("--max-compiles", type=int, help='compile budget including initial checks; default max(100, 3 * sources)')
+    parser.add_argument('--start-temperature', type=float, default=1.442695)
+    parser.add_argument('--end-temperature', type=float, default=0.02)
     parser.add_argument("--jobs", type=int, default=8, help="parallel verification compilers")
     parser.add_argument("--analysis-jobs", type=int, default=1, help="parallel initial Clang analyses")
     parser.add_argument("--failure-log", type=Path, default=Path("out/false-passes.jsonl"))
@@ -37,50 +54,107 @@ def main() -> int:
         parser.error("choose one of --fast, --hybrid, --conservative")
     if args.optimize and (args.hybrid or args.conservative):
         parser.error("optimization uses the fast checker")
+    if args.checker=='compiler' and (args.compare or args.fast or args.hybrid or args.conservative or not(args.optimize or args.print_config)):
+        parser.error('--checker compiler requires --optimize (or --print-config) and no other checker mode')
     if args.output_dir and not args.optimize:
         parser.error("--output-dir requires --optimize")
+    original_directory=Path.cwd()
+    for name in ['config','output_dir','failure_log','result_file','profile_cache','working_directory']:
+        value=getattr(args,name)
+        if value is not None:setattr(args,name,value.resolve())
+    def emit(value):
+        data=json.dumps(value,indent=2,ensure_ascii=False)
+        if args.result_file:
+            args.result_file.parent.mkdir(parents=True,exist_ok=True)
+            args.result_file.write_text(data+'\n',encoding='utf-8')
+        else:print(data)
     try:
         if args.output_dir and args.output_dir.exists():
             raise ValueError('output directory already exists: '+str(args.output_dir))
-        config = json.loads(args.config.read_text())
+        config = json.loads(args.config.read_text(encoding='utf-8-sig'))
+        if not isinstance(config,dict):raise ValueError('config must be a JSON object')
         base = args.config.resolve().parent
-        sources = {name: (base / name).resolve() for name in config["sources"]}
+        source_names=arguments(config['sources'],'sources')
+        sources = {name: (base / name).resolve() for name in source_names}
+        if len(set(sources.values()))!=len(source_names):raise ValueError('sources must be distinct')
+        if any(not path.is_file() for path in sources.values()):raise ValueError('one or more source files do not exist')
         groups = config.get("groups", [config["sources"]])
-        timeout = config.get("timeout_seconds", 60)
-        # Resolve explicitly supplied include paths in the argv from the caller's
-        # working directory, just as a direct subprocess invocation would.
-        checker = Checker(config["analyzer"], timeout=timeout)
+        if not isinstance(groups,list) or not groups:raise ValueError('groups must be a nonempty array')
+        for group in groups:
+            arguments(group,'group')
+            if len(set(group))!=len(group) or any(name not in sources for name in group):raise ValueError('group contains duplicate or unknown sources')
+        timeout = args.timeout if args.timeout is not None else config.get("timeout_seconds", 60)
+        if not isinstance(timeout,(int,float)) or not math.isfinite(timeout) or timeout<=0:raise ValueError('timeout must be positive and finite')
+        if args.jobs<1 or args.analysis_jobs<1 or args.iterations<1:raise ValueError('worker counts and iterations must be positive')
+        if not math.isfinite(args.search_seconds) or args.search_seconds<=0:raise ValueError('search seconds must be positive and finite')
+        if not all(math.isfinite(t) for t in [args.start_temperature,args.end_temperature]) or not 0<args.end_temperature<=args.start_temperature:
+            raise ValueError('temperatures must satisfy 0 < end <= start')
+        budget=args.max_compiles if args.max_compiles is not None else max(100,3*len(sources))
+        if args.optimize and budget<len(sources):raise ValueError('--max-compiles must cover initial single-source checks')
+        directory=args.working_directory or original_directory
+        if not args.working_directory and 'working_directory' in config:
+            if not isinstance(config['working_directory'],str):raise ValueError('working_directory must be a string')
+            directory=(base/config['working_directory']).resolve()
+        if not directory.is_dir():raise ValueError('working directory does not exist: '+str(directory))
+        command=compiler_command(config.get('compiler'),args.compiler,args.compiler_executable,args.compiler_arg)
+        analyzer=None
+        if args.checker=='indexed':
+            analyzer=arguments(config.get('analyzer',['clang++','-std=c++17']),'analyzer')
+            if args.analyzer_executable:analyzer[0]=args.analyzer_executable
+            analyzer.extend(args.analyzer_arg)
+            if Path(analyzer[0]).name.lower() in {'cl','cl.exe','gcc','gcc.exe','g++','g++.exe','clang-cl','clang-cl.exe'}:
+                raise ValueError('indexed analysis requires clang++ (GCC-style arguments); use --checker compiler to run without Clang')
+        settings={'checker':args.checker,'compiler':command,'analyzer':analyzer,'working_directory':str(directory),
+                  'sources':[str(p) for p in sources.values()],'jobs':args.jobs,'analysis_jobs':args.analysis_jobs,
+                  'timeout_seconds':timeout,'max_compiles':budget,'start_temperature':args.start_temperature,'end_temperature':args.end_temperature}
+        if args.print_config:
+            emit(settings);return 0
+        os.chdir(directory)
         preparation_started = time.perf_counter()
-        checker.prepare(list(sources.values()), workers=args.analysis_jobs)
+        checker=None;cache_hits=0
+        if analyzer is not None:
+            checker=Checker(analyzer, timeout=timeout)
+            cache=ProfileCache(args.profile_cache,analyzer) if args.profile_cache else None
+            if cache:
+                for path in sources.values():
+                    profile=cache.load(path)
+                    if profile:checker.profiles[path]=profile;cache_hits+=1
+            checker.prepare(list(sources.values()), workers=args.analysis_jobs,on_prepared=cache.save if cache else None)
         preparation_wall = time.perf_counter() - preparation_started
         hybrid = HybridChecker(checker, config.get("frontend")) if args.hybrid else None
-        fast = FastChecker(checker) if not args.hybrid and not args.conservative else None
+        fast = CompilerOnlyChecker() if analyzer is None else FastChecker(checker) if not args.hybrid and not args.conservative else None
         if args.optimize:
-            result = optimize_async(list(sources.values()), fast, config["compiler"], seed=args.seed,
+            result = optimize_async(list(sources.values()), fast, command, seed=args.seed,
                               iterations=args.iterations, seconds=args.search_seconds,
-                              max_compiles=args.max_compiles, compile_timeout=timeout,
+                              max_compiles=budget, compile_timeout=timeout,
+                              start_temperature=args.start_temperature,end_temperature=args.end_temperature,
                               workers=args.jobs, failure_log=args.failure_log)
             result["preparation_seconds"] = preparation_wall
-            result["preparation_worker_seconds"] = sum(p.elapsed_seconds for p in checker.profiles.values())
+            result["preparation_worker_seconds"] = sum(p.elapsed_seconds for p in checker.profiles.values()) if checker else 0
             result["index_seconds"] = fast.index_seconds
+            result['configuration']=settings
+            result['cache_hits']=cache_hits
+            result['approximate_checker_used']=checker is not None
             if args.output_dir:
-                result['jumbo_files']=[str(p) for p in export_partition(result,args.output_dir,config['compiler'])]
-            print(json.dumps(result, indent=2, ensure_ascii=False))
+                result['jumbo_files']=[str(p) for p in export_partition(result,args.output_dir,command)]
+            emit(result)
             return 0
         results = []
         for group in groups:
             paths = [sources[name] for name in group]
             row = {"sources": group, "prediction": asdict(fast.check(paths) if fast else hybrid.check(paths) if hybrid else checker.check(paths))}
             if args.compare:
-                actual = compile_group(paths, config["compiler"], timeout)
+                actual = compile_group(paths, command, timeout)
                 row["compiler"] = asdict(actual)
                 row["matches"] = row["prediction"]["status"] == actual.status and actual.status in {"pass", "fail"}
             results.append(row)
-        print(json.dumps({"preparation_seconds": preparation_wall, "preparation_worker_seconds": sum(p.elapsed_seconds for p in checker.profiles.values()), "index_seconds": fast.index_seconds if fast else 0, "frontend_calls": hybrid.calls if hybrid else 0, "results": results}, indent=2, ensure_ascii=False))
+        emit({"configuration":settings,"cache_hits":cache_hits,"preparation_seconds": preparation_wall, "preparation_worker_seconds": sum(p.elapsed_seconds for p in checker.profiles.values()), "index_seconds": fast.index_seconds if fast else 0, "frontend_calls": hybrid.calls if hybrid else 0, "results": results})
         return 1 if args.compare and any(not r["matches"] for r in results) else 0
     except (OSError, ValueError, KeyError, PreparationError, VerificationError) as exc:
         print(str(exc), file=sys.stderr)
         return 2
+    finally:
+        os.chdir(original_directory)
 
 
 if __name__ == "__main__":
