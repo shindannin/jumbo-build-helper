@@ -28,3 +28,9 @@ python3 -m unittest discover -s tests -p 'test_*.py'
 
 ログの絶対パスと依存ファイルハッシュが一致する元の実験環境が必要。
 別環境への自動パス変換は行わず、入力が変われば `input_changed` とする。
+
+## 最終版での再確認
+
+最終チェッカー `fe6b73c` でも、保存済み失敗5件を実コンパイルで再現して全件検出。
+さらに97ソースの最終1グループを正しく成功と予測し、実コンパイルも成功した。
+詳細は `reports/bullet-false-pass-replay.json`。
