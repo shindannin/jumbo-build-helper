@@ -7,6 +7,47 @@ from jumbo_helper.fast import FastChecker
 
 
 class FastTests(unittest.TestCase):
+    def test_macros_collapse_parameter_and_outermost_local(self):
+        from jumbo_helper.compiler import compile_group
+        for body,expected in [('int Local=2;','fail'),('{int Local=2;}','pass')]:
+            fast,p=self.prepare(['#define Argument Same\n#define Local Same\nint apple;',
+                                f'void f(int Argument){{{body}}}'])
+            self.assertEqual(fast.check_status(p),expected)
+            self.assertEqual(compile_group(p,['clang++','-std=c++17','-c','{source}','-o','{object}']).status,expected)
+
+    def test_guarded_header_static_variable_collides_with_main_definition(self):
+        from jumbo_helper.compiler import compile_group
+        with tempfile.TemporaryDirectory() as directory:
+            root=Path(directory)
+            (root/'constants.h').write_text('#pragma once\nstatic double step=0.1;\n')
+            a,b=root/'a.cpp',root/'b.cpp'
+            a.write_text('#include "constants.h"\n');b.write_text('static double step=0.2;\n')
+            checker=Checker();checker.prepare([a,b]);fast=FastChecker(checker)
+            for group in [[a,b],[b,a]]:
+                self.assertEqual(fast.check_status(group),'fail')
+                self.assertEqual(compile_group(group,['clang++','-std=c++17','-c','{source}','-o','{object}']).status,'fail')
+
+    def test_macro_parameter_hides_type_only_for_later_parameters(self):
+        from jumbo_helper.compiler import compile_group
+        for name,expected in [('First','fail'),('Second','pass')]:
+            fast,p=self.prepare([f'#define {name} Type\nint apple;',
+                'struct Type {}; void f(const Type& First, const Type& Second);'])
+            self.assertEqual(fast.check_status(p),expected)
+            self.assertEqual(compile_group(p,['clang++','-std=c++17','-c','{source}','-o','{object}']).status,expected)
+
+    def test_object_call_macro_corrupts_qualified_member_call(self):
+        from jumbo_helper.compiler import compile_group
+        with tempfile.TemporaryDirectory() as directory:
+            root=Path(directory)
+            (root/'types.h').write_text('#pragma once\nstruct Object {static int Method(int);};\n')
+            a,b=root/'a.cpp',root/'b.cpp'
+            a.write_text('#include "types.h"\n#define Box(T) T\n#define Method Box(int)\n')
+            b.write_text('#include "types.h"\nint f(){return Object::Method(2);}\n')
+            checker=Checker();checker.prepare([a,b]);fast=FastChecker(checker)
+            for group,expected in [([a,b],'fail'),([b,a],'pass')]:
+                self.assertEqual(fast.check_status(group),expected)
+                self.assertEqual(compile_group(group,['clang++','-std=c++17','-c','{source}','-o','{object}']).status,expected)
+
     def test_function_macro_arity_leaks_from_header(self):
         from jumbo_helper.compiler import compile_group
         with tempfile.TemporaryDirectory() as directory:

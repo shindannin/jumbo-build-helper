@@ -63,6 +63,8 @@ class FastChecker:
         self.file_calls = {}
         self.complex_macros = {}
         self.parameter_names = {}
+        self.parameter_type_uses = {}
+        self.parameter_locals = {}
         self.typed_fields = {}
         self.function_macros = {}
         self.call_arities = {}
@@ -93,6 +95,12 @@ class FastChecker:
                 if symbol.origin[0] != str(path) and symbol.definition and header_kind(symbol,profile):
                     header_names[(symbol.scope, symbol.name)].add(symbol.origin[0])
                     self.origin_profiles[symbol.origin] = self.origin_profiles.get(symbol.origin, 0) | (1 << profile_number)
+        for profile_number,(path,profile) in enumerate(checker.profiles.items()):
+            for symbol in profile.symbols:
+                name=(symbol.scope,symbol.name)
+                if symbol.origin[0]==str(path) and symbol.definition and name in header_names and header_kind(symbol,profile):
+                    header_names[name].add(str(path))
+                    self.origin_profiles[symbol.origin]=self.origin_profiles.get(symbol.origin,0)|(1<<profile_number)
         relevant_headers = {name for name, files in header_names.items() if len(files) > 1}
         for path, profile in checker.profiles.items():
             symbols = defaultdict(list)
@@ -139,14 +147,35 @@ class FastChecker:
                     for type_name,name in re.findall(r'^\s*(\w+)\s+(\w+)\s*;',code,re.M):fields[name].add(type_name)
                     self.typed_fields[str(file)] = dict(fields)
                     parameter_groups=defaultdict(list)
+                    parameter_types=defaultdict(set)
+                    parameter_locals=defaultdict(set)
+                    braces={};stack=[]
+                    for position,char in enumerate(code):
+                        if char=='{':stack.append(position)
+                        elif char=='}' and stack:braces[stack.pop()]=position
                     for match in re.finditer(r'\b\w+\s*\(((?:[^(){};]|\([^(){};]*\))*)\)',code):
-                        names=[]
+                        names=[];types=[]
                         for parameter in match.group(1).split(','):
                             declaration=re.fullmatch(r'\s*([\w:\s<>()*&]+?)[\s*&]+(\w+)\s*(?:=.*)?',parameter)
-                            if declaration:names.append(declaration.group(2))
+                            if declaration:
+                                names.append(declaration.group(2))
+                                types.append(set(re.findall(r'\b\w+\b',declaration.group(1))))
                         if len(names)>1:
                             for name in names:parameter_groups[name].append(frozenset(names))
+                            for i,name in enumerate(names):
+                                for later in types[i+1:]:parameter_types[name].update(later)
+                        body_start=match.end()
+                        while body_start<len(code) and code[body_start].isspace():body_start+=1
+                        if names and body_start in braces:
+                            body_end=braces[body_start]
+                            for declaration in declarations:
+                                if body_start<declaration.start()<body_end and declaration.group(1) not in blocked:
+                                    prefix=code[body_start+1:declaration.start()]
+                                    if prefix.count('{')==prefix.count('}'):
+                                        for name in names:parameter_locals[name].add(declaration.group(2))
                     self.parameter_names[str(file)] = dict(parameter_groups)
+                    self.parameter_type_uses[str(file)] = dict(parameter_types)
+                    self.parameter_locals[str(file)] = dict(parameter_locals)
                     calls=defaultdict(set)
                     for name,args in re.findall(r'\b(\w+)\s*\(([^(){}<>\n]*)\)',code):
                         calls[name].add(len(args.split(',')) if args.strip() else 0)
@@ -190,7 +219,9 @@ class FastChecker:
             self.header_guards[key(path)] = frozenset(g for g in profile.guard_names.values() if g != '<pragma-once>')
             functions = []
             for symbol in profile.symbols:
-                if symbol.origin[0] == str(path) or not symbol.definition or not header_kind(symbol,profile):
+                if not symbol.definition or not header_kind(symbol,profile):
+                    continue
+                if symbol.origin[0] == str(path) and (symbol.scope,symbol.name) not in relevant_headers:
                     continue
                 content = profile.texts.get(Path(symbol.origin[0]), '')
                 encoded = file_bytes.get(symbol.origin[0],b'')
@@ -268,6 +299,14 @@ class FastChecker:
                     if any(count!=expected and not(count==0 and expected==1) for count in self.call_arities[file][name]):
                         yield f'function macro {name} expects {expected} arguments in {file}'
                 available=aliases.keys()-index.writes[file]-index.macros
+                for name in available & self.parameter_locals[file].keys():
+                    for local in (available & self.parameter_locals[file][name])-{name}:
+                        if aliases[name][0]==aliases[local][0]:
+                            yield f'macros rename parameter {name} and local {local} to one identifier in {file}'
+                for name in available & self.parameter_type_uses[file].keys():
+                    replacement=aliases[name][0]
+                    if replacement in visible_types and replacement in self.parameter_type_uses[file][name]:
+                        yield f'macro {name} hides type {replacement} of a later parameter in {file}'
                 for name in available & self.parameter_names[file].keys():
                     for names in self.parameter_names[file][name]:
                         renamed=[aliases[item][0] for item in names & available]
@@ -277,7 +316,7 @@ class FastChecker:
                     type_name=aliases[name][0]
                     if file!=path and type_name in self.typed_fields[file][name] and type_name in self.declaration_types[path]:
                         yield f'macro {name} hides member type {type_name} needed in {path}'
-                for name in (complex_active.keys() & self.declarations[file])-index.writes[file]-index.macros:
+                for name in (complex_active.keys() & (self.declarations[file] | self.member_calls[file]))-index.writes[file]-index.macros:
                     yield f'object macro {name} from {complex_active[name]} replaces a declaration name in {file}'
                 for name in (aliases.keys() & self.file_calls[file])-index.writes[file]-index.macros:
                     replacement,provider=aliases[name]
