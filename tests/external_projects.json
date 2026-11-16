@@ -1,0 +1,66 @@
+[
+  {
+    "name": "JsonCpp",
+    "directory": "jsoncpp",
+    "repository": "https://github.com/open-source-parsers/jsoncpp.git",
+    "ref": "1.9.6",
+    "commit": "89e2973c754a9c02a49974d839779b151e95afd6",
+    "flags": [
+      "-I{root}/include"
+    ],
+    "sources": [
+      "src/lib_json/json_reader.cpp",
+      "src/lib_json/json_value.cpp",
+      "src/lib_json/json_writer.cpp"
+    ]
+  },
+  {
+    "name": "fmt",
+    "directory": "fmt",
+    "repository": "https://github.com/fmtlib/fmt.git",
+    "ref": "11.1.4",
+    "commit": "123913715afeb8a437e6388b4473fcc4753e1c9a",
+    "flags": [
+      "-I{root}/include"
+    ],
+    "sources": [
+      "src/format.cc",
+      "src/os.cc"
+    ]
+  },
+  {
+    "name": "yaml-cpp",
+    "directory": "yaml-cpp",
+    "repository": "https://github.com/jbeder/yaml-cpp.git",
+    "ref": "0.8.0",
+    "commit": "f7320141120f720aecc4c32be25586e7da9eb978",
+    "flags": [
+      "-I{root}/include",
+      "-I{root}/src",
+      "-DYAML_CPP_STATIC_DEFINE"
+    ],
+    "sources": [
+      "src/scanner.cpp",
+      "src/scantoken.cpp",
+      "src/scanscalar.cpp",
+      "src/regex_yaml.cpp",
+      "src/parser.cpp"
+    ]
+  },
+  {
+    "name": "Ninja",
+    "directory": "ninja",
+    "repository": "https://github.com/ninja-build/ninja.git",
+    "ref": "v1.12.1",
+    "commit": "2daa09ba270b0a43e1929d29b073348aa985dfaa",
+    "flags": [
+      "-I{root}/src"
+    ],
+    "sources": [
+      "src/build_log.cc",
+      "src/deps_log.cc",
+      "src/disk_interface.cc",
+      "src/eval_env.cc"
+    ]
+  }
+]
