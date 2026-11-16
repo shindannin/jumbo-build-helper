@@ -10,6 +10,7 @@ from .checker import Checker, PreparationError
 from .compiler import compile_group
 from .hybrid import HybridChecker
 from .fast import FastChecker
+from .anneal import optimize, VerificationError
 
 
 def main() -> int:
@@ -19,9 +20,16 @@ def main() -> int:
     parser.add_argument("--hybrid", action="store_true", help="resolve unknown groups with frontend analysis (starts compiler)")
     parser.add_argument("--fast", action="store_true", help="compiler-free approximate risk scoring")
     parser.add_argument("--conservative", action="store_true", help="legacy checker with unknown results")
+    parser.add_argument("--optimize", action="store_true", help="anneal group count; verify improvements with configured compiler")
+    parser.add_argument("--seed", type=int, default=0)
+    parser.add_argument("--iterations", type=int, default=20000)
+    parser.add_argument("--search-seconds", type=float, default=30)
+    parser.add_argument("--max-compiles", type=int, default=100)
     args = parser.parse_args()
     if sum([args.fast, args.hybrid, args.conservative]) > 1:
         parser.error("choose one of --fast, --hybrid, --conservative")
+    if args.optimize and (args.hybrid or args.conservative):
+        parser.error("optimization uses the fast checker")
     try:
         config = json.loads(args.config.read_text())
         base = args.config.resolve().parent
@@ -34,6 +42,14 @@ def main() -> int:
         checker.prepare(list(sources.values()))
         hybrid = HybridChecker(checker, config.get("frontend")) if args.hybrid else None
         fast = FastChecker(checker) if not args.hybrid and not args.conservative else None
+        if args.optimize:
+            result = optimize(list(sources.values()), fast, config["compiler"], seed=args.seed,
+                              iterations=args.iterations, seconds=args.search_seconds,
+                              max_compiles=args.max_compiles, compile_timeout=timeout)
+            result["preparation_seconds"] = sum(p.elapsed_seconds for p in checker.profiles.values())
+            result["index_seconds"] = fast.index_seconds
+            print(json.dumps(result, indent=2, ensure_ascii=False))
+            return 0
         results = []
         for group in groups:
             paths = [sources[name] for name in group]
@@ -45,7 +61,7 @@ def main() -> int:
             results.append(row)
         print(json.dumps({"preparation_seconds": sum(p.elapsed_seconds for p in checker.profiles.values()), "index_seconds": fast.index_seconds if fast else 0, "frontend_calls": hybrid.calls if hybrid else 0, "results": results}, indent=2, ensure_ascii=False))
         return 1 if args.compare and any(not r["matches"] for r in results) else 0
-    except (OSError, ValueError, KeyError, PreparationError) as exc:
+    except (OSError, ValueError, KeyError, PreparationError, VerificationError) as exc:
         print(str(exc), file=sys.stderr)
         return 2
 

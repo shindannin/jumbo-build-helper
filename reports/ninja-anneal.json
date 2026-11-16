@@ -1,0 +1,874 @@
+{
+  "project": "Ninja",
+  "repository": "https://github.com/ninja-build/ninja",
+  "revision": "2daa09ba270b0a43e1929d29b073348aa985dfaa",
+  "sources": [
+    "build_log.cc",
+    "deps_log.cc",
+    "disk_interface.cc",
+    "eval_env.cc",
+    "graph.cc",
+    "state.cc",
+    "util.cc",
+    "string_piece_util.cc"
+  ],
+  "analyzer": [
+    "clang++",
+    "-std=c++17",
+    "--gcc-install-dir=/usr/lib/gcc/x86_64-linux-gnu/13",
+    "-O0",
+    "-I/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src"
+  ],
+  "compiler": [
+    "clang++",
+    "-std=c++17",
+    "--gcc-install-dir=/usr/lib/gcc/x86_64-linux-gnu/13",
+    "-O0",
+    "-I/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src",
+    "-c",
+    "{source}",
+    "-o",
+    "{object}"
+  ],
+  "baseline": [
+    {
+      "source": "build_log.cc",
+      "status": "pass",
+      "seconds": 1.5116635319427587,
+      "diagnostics": ""
+    },
+    {
+      "source": "deps_log.cc",
+      "status": "pass",
+      "seconds": 0.9399955769767985,
+      "diagnostics": ""
+    },
+    {
+      "source": "disk_interface.cc",
+      "status": "pass",
+      "seconds": 0.6579427809920162,
+      "diagnostics": ""
+    },
+    {
+      "source": "eval_env.cc",
+      "status": "pass",
+      "seconds": 0.6827326149796136,
+      "diagnostics": ""
+    },
+    {
+      "source": "graph.cc",
+      "status": "pass",
+      "seconds": 0.8788546569994651,
+      "diagnostics": ""
+    },
+    {
+      "source": "state.cc",
+      "status": "pass",
+      "seconds": 0.9888879440259188,
+      "diagnostics": ""
+    },
+    {
+      "source": "util.cc",
+      "status": "pass",
+      "seconds": 0.8428488149656914,
+      "diagnostics": ""
+    },
+    {
+      "source": "string_piece_util.cc",
+      "status": "pass",
+      "seconds": 0.502112495014444,
+      "diagnostics": ""
+    }
+  ],
+  "controls": [
+    {
+      "sources": [
+        "build_log.cc",
+        "deps_log.cc"
+      ],
+      "status": "fail",
+      "seconds": 1.0331319310353138,
+      "diagnostics": "In file included from /tmp/jbh-compile-nlctr0pk/jumbo.cpp:2:\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:171:36: error: reference to 'kFileSignature' is ambiguous\n  171 |   if (!valid_header || strcmp(buf, kFileSignature) != 0 ||\n      |                                    ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:37:12: note: candidate found by name lookup is 'kFileSignature'\n   37 | const char kFileSignature[] = \"# ninjadeps\\n\";\n      |            ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:55:12: note: candidate found by name lookup is '(anonymous namespace)::kFileSignature'\n   55 | const char kFileSignature[] = \"# ninja log v%d\\n\";\n      |            ^\nIn file included from /tmp/jbh-compile-nlctr0pk/jumbo.cpp:2:\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:172:18: error: reference to 'kCurrentVersion' is ambiguous\n  172 |       version != kCurrentVersion) {\n      |                  ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:38:11: note: candidate found by name lookup is 'kCurrentVersion'\n   38 | const int kCurrentVersion = 4;\n      |           ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:57:11: note: candidate found by name lookup is '(anonymous namespace)::kCurrentVersion'\n   57 | const int kCurrentVersion = 6;\n      |           ^\nIn file included from /tmp/jbh-compile-nlctr0pk/jumbo.cpp:2:\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:439:16: error: reference to 'kFileSignature' is ambiguous\n  439 |     if (fwrite(kFileSignature, sizeof(kFileSignature) - 1, 1, file_) < 1) {\n      |                ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:37:12: note: candidate found by name lookup is 'kFileSignature'\n   37 | const char kFileSignature[] = \"# ninjadeps\\n\";\n      |            ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:55:12: note: candidate found by name lookup is '(anonymous namespace)::kFileSignature'\n   55 | const char kFileSignature[] = \"# ninja log v%d\\n\";\n      |            ^\nIn file included from /tmp/jbh-compile-nlctr0pk/jumbo.cpp:2:\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:439:39: error: reference to 'kFileSignature' is ambiguous\n  439 |     if (fwrite(kFileSignature, sizeof(kFileSignature) - 1, 1, file_) < 1) {\n      |                                       ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:37:12: note: candidate found by name lookup is 'kFileSignature'\n   37 | const char kFileSignature[] = \"# ninjadeps\\n\";\n      |            ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:55:12: note: candidate found by name lookup is '(anonymous namespace)::kFileSignature'\n   55 | const char kFileSignature[] = \"# ninja log v%d\\n\";\n      |            ^\nIn file included from /tmp/jbh-compile-nlctr0pk/jumbo.cpp:2:\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:439:39: error: unknown type name 'kFileSignature'\n  439 |     if (fwrite(kFileSignature, sizeof(kFileSignature) - 1, 1, file_) < 1) {\n      |                                       ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:442:17: error: reference to 'kCurrentVersion' is ambiguous\n  442 |     if (fwrite(&kCurrentVersion, 4, 1, file_) < 1) {\n      |                 ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:38:11: note: candidate found by name lookup is 'kCurrentVersion'\n   38 | const int kCurrentVersion = 4;\n      |           ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:57:11: note: candidate found by name lookup is '(anonymous namespace)::kCurrentVersion'\n   57 | const int kCurrentVersion = 6;\n      |           ^\n6 errors generated.\n"
+    },
+    {
+      "sources": [
+        "build_log.cc",
+        "deps_log.cc",
+        "disk_interface.cc",
+        "eval_env.cc",
+        "graph.cc",
+        "state.cc",
+        "util.cc",
+        "string_piece_util.cc"
+      ],
+      "status": "fail",
+      "seconds": 1.5170486660208553,
+      "diagnostics": "In file included from /tmp/jbh-compile-w459mi6n/jumbo.cpp:2:\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:171:36: error: reference to 'kFileSignature' is ambiguous\n  171 |   if (!valid_header || strcmp(buf, kFileSignature) != 0 ||\n      |                                    ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:37:12: note: candidate found by name lookup is 'kFileSignature'\n   37 | const char kFileSignature[] = \"# ninjadeps\\n\";\n      |            ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:55:12: note: candidate found by name lookup is '(anonymous namespace)::kFileSignature'\n   55 | const char kFileSignature[] = \"# ninja log v%d\\n\";\n      |            ^\nIn file included from /tmp/jbh-compile-w459mi6n/jumbo.cpp:2:\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:172:18: error: reference to 'kCurrentVersion' is ambiguous\n  172 |       version != kCurrentVersion) {\n      |                  ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:38:11: note: candidate found by name lookup is 'kCurrentVersion'\n   38 | const int kCurrentVersion = 4;\n      |           ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:57:11: note: candidate found by name lookup is '(anonymous namespace)::kCurrentVersion'\n   57 | const int kCurrentVersion = 6;\n      |           ^\nIn file included from /tmp/jbh-compile-w459mi6n/jumbo.cpp:2:\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:439:16: error: reference to 'kFileSignature' is ambiguous\n  439 |     if (fwrite(kFileSignature, sizeof(kFileSignature) - 1, 1, file_) < 1) {\n      |                ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:37:12: note: candidate found by name lookup is 'kFileSignature'\n   37 | const char kFileSignature[] = \"# ninjadeps\\n\";\n      |            ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:55:12: note: candidate found by name lookup is '(anonymous namespace)::kFileSignature'\n   55 | const char kFileSignature[] = \"# ninja log v%d\\n\";\n      |            ^\nIn file included from /tmp/jbh-compile-w459mi6n/jumbo.cpp:2:\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:439:39: error: reference to 'kFileSignature' is ambiguous\n  439 |     if (fwrite(kFileSignature, sizeof(kFileSignature) - 1, 1, file_) < 1) {\n      |                                       ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:37:12: note: candidate found by name lookup is 'kFileSignature'\n   37 | const char kFileSignature[] = \"# ninjadeps\\n\";\n      |            ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:55:12: note: candidate found by name lookup is '(anonymous namespace)::kFileSignature'\n   55 | const char kFileSignature[] = \"# ninja log v%d\\n\";\n      |            ^\nIn file included from /tmp/jbh-compile-w459mi6n/jumbo.cpp:2:\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:439:39: error: unknown type name 'kFileSignature'\n  439 |     if (fwrite(kFileSignature, sizeof(kFileSignature) - 1, 1, file_) < 1) {\n      |                                       ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:442:17: error: reference to 'kCurrentVersion' is ambiguous\n  442 |     if (fwrite(&kCurrentVersion, 4, 1, file_) < 1) {\n      |                 ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:38:11: note: candidate found by name lookup is 'kCurrentVersion'\n   38 | const int kCurrentVersion = 4;\n      |           ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:57:11: note: candidate found by name lookup is '(anonymous namespace)::kCurrentVersion'\n   57 | const int kCurrentVersion = 6;\n      |           ^\n6 errors generated.\n"
+    }
+  ],
+  "runs": [
+    {
+      "seed": 0,
+      "objective": "group_count_only",
+      "best_group_count": 2,
+      "best_groups": [
+        [
+          "/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc",
+          "/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/state.cc",
+          "/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/graph.cc",
+          "/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/util.cc",
+          "/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/string_piece_util.cc"
+        ],
+        [
+          "/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/eval_env.cc",
+          "/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/disk_interface.cc",
+          "/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc"
+        ]
+      ],
+      "verified": true,
+      "trajectory": [
+        {
+          "iteration": 0,
+          "groups": 8,
+          "seconds": 6.289747413014993
+        },
+        {
+          "iteration": 3,
+          "groups": 7,
+          "operation": "move",
+          "seconds": 7.266238826035988
+        },
+        {
+          "iteration": 4,
+          "groups": 6,
+          "operation": "merge",
+          "seconds": 8.057050800009165
+        },
+        {
+          "iteration": 7,
+          "groups": 5,
+          "operation": "merge",
+          "seconds": 10.172962673997972
+        },
+        {
+          "iteration": 8,
+          "groups": 4,
+          "operation": "merge",
+          "seconds": 11.873339512036182
+        },
+        {
+          "iteration": 9,
+          "groups": 3,
+          "operation": "merge",
+          "seconds": 13.295776867016684
+        },
+        {
+          "iteration": 14,
+          "groups": 2,
+          "operation": "merge",
+          "seconds": 16.168402233044617
+        }
+      ],
+      "stats": {
+        "attempted": 20000,
+        "accepted": 8838,
+        "accepted_worse": 52,
+        "accepted_equal": 8728,
+        "fast_rejected": 7303,
+        "compiler_rejected": 0,
+        "known_failure_rejected": 0,
+        "temperature_rejected": 3857,
+        "no_op": 2,
+        "quick_calls": 11573
+      },
+      "stop_reason": "iterations",
+      "baseline_seconds": 6.289748711045831,
+      "total_seconds": 22.48846715304535,
+      "compile_calls": 16,
+      "compile_seconds": 16.13426090788562,
+      "checks": [
+        {
+          "sources": [
+            "/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc"
+          ],
+          "status": "pass",
+          "seconds": 1.1498245290131308,
+          "diagnostics": ""
+        },
+        {
+          "sources": [
+            "/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc"
+          ],
+          "status": "pass",
+          "seconds": 0.8607248479966074,
+          "diagnostics": ""
+        },
+        {
+          "sources": [
+            "/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/disk_interface.cc"
+          ],
+          "status": "pass",
+          "seconds": 0.5201783019583672,
+          "diagnostics": ""
+        },
+        {
+          "sources": [
+            "/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/eval_env.cc"
+          ],
+          "status": "pass",
+          "seconds": 0.6843374029849656,
+          "diagnostics": ""
+        },
+        {
+          "sources": [
+            "/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/graph.cc"
+          ],
+          "status": "pass",
+          "seconds": 0.8374557010247372,
+          "diagnostics": ""
+        },
+        {
+          "sources": [
+            "/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/state.cc"
+          ],
+          "status": "pass",
+          "seconds": 0.9510935989674181,
+          "diagnostics": ""
+        },
+        {
+          "sources": [
+            "/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/util.cc"
+          ],
+          "status": "pass",
+          "seconds": 0.7893278249539435,
+          "diagnostics": ""
+        },
+        {
+          "sources": [
+            "/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/string_piece_util.cc"
+          ],
+          "status": "pass",
+          "seconds": 0.49450652400264516,
+          "diagnostics": ""
+        },
+        {
+          "sources": [
+            "/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/string_piece_util.cc",
+            "/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/graph.cc"
+          ],
+          "status": "pass",
+          "seconds": 0.9744334979914129,
+          "diagnostics": ""
+        },
+        {
+          "sources": [
+            "/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/eval_env.cc",
+            "/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/disk_interface.cc"
+          ],
+          "status": "pass",
+          "seconds": 0.7893022210337222,
+          "diagnostics": ""
+        },
+        {
+          "sources": [
+            "/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/util.cc",
+            "/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/string_piece_util.cc",
+            "/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/graph.cc"
+          ],
+          "status": "pass",
+          "seconds": 1.3154140929691494,
+          "diagnostics": ""
+        },
+        {
+          "sources": [
+            "/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/disk_interface.cc",
+            "/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/eval_env.cc"
+          ],
+          "status": "pass",
+          "seconds": 0.7945721829892136,
+          "diagnostics": ""
+        },
+        {
+          "sources": [
+            "/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/state.cc",
+            "/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/util.cc",
+            "/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/string_piece_util.cc",
+            "/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/graph.cc"
+          ],
+          "status": "pass",
+          "seconds": 1.696257574018091,
+          "diagnostics": ""
+        },
+        {
+          "sources": [
+            "/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc",
+            "/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/disk_interface.cc",
+            "/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/eval_env.cc"
+          ],
+          "status": "pass",
+          "seconds": 1.41972521902062,
+          "diagnostics": ""
+        },
+        {
+          "sources": [
+            "/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc",
+            "/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/state.cc",
+            "/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/graph.cc",
+            "/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/util.cc",
+            "/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/string_piece_util.cc"
+          ],
+          "status": "pass",
+          "seconds": 1.7671088469796814,
+          "diagnostics": ""
+        },
+        {
+          "sources": [
+            "/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/eval_env.cc",
+            "/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/disk_interface.cc",
+            "/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc"
+          ],
+          "status": "pass",
+          "seconds": 1.0899985419819131,
+          "diagnostics": ""
+        }
+      ],
+      "settings": {
+        "iterations": 20000,
+        "seconds": 30,
+        "start_temperature": 1.442695,
+        "end_temperature": 0.02,
+        "max_compiles": 100
+      },
+      "final_recheck": [
+        {
+          "status": "pass",
+          "seconds": 1.6870358749874867,
+          "diagnostics": ""
+        },
+        {
+          "status": "pass",
+          "seconds": 0.9866265140008181,
+          "diagnostics": ""
+        }
+      ],
+      "index_seconds": 1.0553547450108454
+    },
+    {
+      "seed": 1,
+      "objective": "group_count_only",
+      "best_group_count": 2,
+      "best_groups": [
+        [
+          "/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc",
+          "/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/disk_interface.cc",
+          "/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/string_piece_util.cc",
+          "/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/util.cc",
+          "/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/eval_env.cc"
+        ],
+        [
+          "/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/graph.cc",
+          "/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/state.cc",
+          "/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc"
+        ]
+      ],
+      "verified": true,
+      "trajectory": [
+        {
+          "iteration": 0,
+          "groups": 8,
+          "seconds": 5.917084395012353
+        },
+        {
+          "iteration": 8,
+          "groups": 7,
+          "operation": "move",
+          "seconds": 6.76237636298174
+        },
+        {
+          "iteration": 9,
+          "groups": 6,
+          "operation": "merge",
+          "seconds": 8.17791337397648
+        },
+        {
+          "iteration": 10,
+          "groups": 5,
+          "operation": "move",
+          "seconds": 9.271932512987405
+        },
+        {
+          "iteration": 15,
+          "groups": 4,
+          "operation": "merge",
+          "seconds": 11.76426868897397
+        },
+        {
+          "iteration": 17,
+          "groups": 3,
+          "operation": "merge",
+          "seconds": 12.788255087973084
+        },
+        {
+          "iteration": 20,
+          "groups": 2,
+          "operation": "merge",
+          "seconds": 14.31879775901325
+        }
+      ],
+      "stats": {
+        "attempted": 20000,
+        "accepted": 9115,
+        "accepted_worse": 119,
+        "accepted_equal": 8871,
+        "fast_rejected": 7023,
+        "compiler_rejected": 0,
+        "known_failure_rejected": 0,
+        "temperature_rejected": 3857,
+        "no_op": 5,
+        "quick_calls": 11446
+      },
+      "stop_reason": "iterations",
+      "baseline_seconds": 5.917085754976142,
+      "total_seconds": 20.642701225995552,
+      "compile_calls": 15,
+      "compile_seconds": 14.291675722110085,
+      "checks": [
+        {
+          "sources": [
+            "/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc"
+          ],
+          "status": "pass",
+          "seconds": 0.9659221039619297,
+          "diagnostics": ""
+        },
+        {
+          "sources": [
+            "/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc"
+          ],
+          "status": "pass",
+          "seconds": 0.8032130689825863,
+          "diagnostics": ""
+        },
+        {
+          "sources": [
+            "/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/disk_interface.cc"
+          ],
+          "status": "pass",
+          "seconds": 0.5048359840293415,
+          "diagnostics": ""
+        },
+        {
+          "sources": [
+            "/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/eval_env.cc"
+          ],
+          "status": "pass",
+          "seconds": 0.6556086710188538,
+          "diagnostics": ""
+        },
+        {
+          "sources": [
+            "/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/graph.cc"
+          ],
+          "status": "pass",
+          "seconds": 0.8726555870380253,
+          "diagnostics": ""
+        },
+        {
+          "sources": [
+            "/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/state.cc"
+          ],
+          "status": "pass",
+          "seconds": 0.8813239129958674,
+          "diagnostics": ""
+        },
+        {
+          "sources": [
+            "/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/util.cc"
+          ],
+          "status": "pass",
+          "seconds": 0.7349082820001058,
+          "diagnostics": ""
+        },
+        {
+          "sources": [
+            "/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/string_piece_util.cc"
+          ],
+          "status": "pass",
+          "seconds": 0.49645436502760276,
+          "diagnostics": ""
+        },
+        {
+          "sources": [
+            "/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/string_piece_util.cc",
+            "/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc"
+          ],
+          "status": "pass",
+          "seconds": 0.8435957079636864,
+          "diagnostics": ""
+        },
+        {
+          "sources": [
+            "/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc",
+            "/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/util.cc"
+          ],
+          "status": "pass",
+          "seconds": 1.412827024993021,
+          "diagnostics": ""
+        },
+        {
+          "sources": [
+            "/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/graph.cc",
+            "/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/state.cc"
+          ],
+          "status": "pass",
+          "seconds": 1.0923759920406155,
+          "diagnostics": ""
+        },
+        {
+          "sources": [
+            "/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc",
+            "/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/disk_interface.cc",
+            "/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/string_piece_util.cc",
+            "/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/util.cc"
+          ],
+          "status": "pass",
+          "seconds": 1.3058255900396034,
+          "diagnostics": ""
+        },
+        {
+          "sources": [
+            "/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/state.cc",
+            "/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/graph.cc"
+          ],
+          "status": "pass",
+          "seconds": 1.175664226000663,
+          "diagnostics": ""
+        },
+        {
+          "sources": [
+            "/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/graph.cc",
+            "/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/state.cc",
+            "/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc"
+          ],
+          "status": "pass",
+          "seconds": 1.0203751680091955,
+          "diagnostics": ""
+        },
+        {
+          "sources": [
+            "/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc",
+            "/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/disk_interface.cc",
+            "/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/string_piece_util.cc",
+            "/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/util.cc",
+            "/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/eval_env.cc"
+          ],
+          "status": "pass",
+          "seconds": 1.526090038008988,
+          "diagnostics": ""
+        }
+      ],
+      "settings": {
+        "iterations": 20000,
+        "seconds": 30,
+        "start_temperature": 1.442695,
+        "end_temperature": 0.02,
+        "max_compiles": 100
+      },
+      "final_recheck": [
+        {
+          "status": "pass",
+          "seconds": 1.6307289249962196,
+          "diagnostics": ""
+        },
+        {
+          "status": "pass",
+          "seconds": 1.0785067009855993,
+          "diagnostics": ""
+        }
+      ],
+      "index_seconds": 0.917282389011234
+    },
+    {
+      "seed": 2,
+      "objective": "group_count_only",
+      "best_group_count": 2,
+      "best_groups": [
+        [
+          "/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/state.cc",
+          "/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc",
+          "/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/eval_env.cc",
+          "/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/disk_interface.cc",
+          "/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/util.cc"
+        ],
+        [
+          "/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/graph.cc",
+          "/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc",
+          "/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/string_piece_util.cc"
+        ]
+      ],
+      "verified": true,
+      "trajectory": [
+        {
+          "iteration": 0,
+          "groups": 8,
+          "seconds": 6.292920394975226
+        },
+        {
+          "iteration": 2,
+          "groups": 7,
+          "operation": "merge",
+          "seconds": 7.1336667409632355
+        },
+        {
+          "iteration": 5,
+          "groups": 6,
+          "operation": "move",
+          "seconds": 9.363585954008158
+        },
+        {
+          "iteration": 6,
+          "groups": 5,
+          "operation": "merge",
+          "seconds": 10.424227058014367
+        },
+        {
+          "iteration": 11,
+          "groups": 4,
+          "operation": "merge",
+          "seconds": 13.388926323968917
+        },
+        {
+          "iteration": 24,
+          "groups": 3,
+          "operation": "merge",
+          "seconds": 16.731311971961986
+        },
+        {
+          "iteration": 32,
+          "groups": 2,
+          "operation": "merge",
+          "seconds": 19.40028291399358
+        }
+      ],
+      "stats": {
+        "attempted": 20000,
+        "accepted": 8751,
+        "accepted_worse": 11,
+        "accepted_equal": 8723,
+        "fast_rejected": 7251,
+        "compiler_rejected": 0,
+        "known_failure_rejected": 0,
+        "temperature_rejected": 3998,
+        "no_op": 0,
+        "quick_calls": 11405
+      },
+      "stop_reason": "iterations",
+      "baseline_seconds": 6.292921548010781,
+      "total_seconds": 25.58619791700039,
+      "compile_calls": 20,
+      "compile_seconds": 19.345023054047488,
+      "checks": [
+        {
+          "sources": [
+            "/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc"
+          ],
+          "status": "pass",
+          "seconds": 1.110075415985193,
+          "diagnostics": ""
+        },
+        {
+          "sources": [
+            "/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc"
+          ],
+          "status": "pass",
+          "seconds": 0.7987230709986761,
+          "diagnostics": ""
+        },
+        {
+          "sources": [
+            "/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/disk_interface.cc"
+          ],
+          "status": "pass",
+          "seconds": 0.5773946520057507,
+          "diagnostics": ""
+        },
+        {
+          "sources": [
+            "/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/eval_env.cc"
+          ],
+          "status": "pass",
+          "seconds": 0.7401029270258732,
+          "diagnostics": ""
+        },
+        {
+          "sources": [
+            "/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/graph.cc"
+          ],
+          "status": "pass",
+          "seconds": 0.842687357973773,
+          "diagnostics": ""
+        },
+        {
+          "sources": [
+            "/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/state.cc"
+          ],
+          "status": "pass",
+          "seconds": 0.9812495699734427,
+          "diagnostics": ""
+        },
+        {
+          "sources": [
+            "/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/util.cc"
+          ],
+          "status": "pass",
+          "seconds": 0.7789699850254692,
+          "diagnostics": ""
+        },
+        {
+          "sources": [
+            "/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/string_piece_util.cc"
+          ],
+          "status": "pass",
+          "seconds": 0.4613846729625948,
+          "diagnostics": ""
+        },
+        {
+          "sources": [
+            "/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/graph.cc",
+            "/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/string_piece_util.cc"
+          ],
+          "status": "pass",
+          "seconds": 0.8373458349960856,
+          "diagnostics": ""
+        },
+        {
+          "sources": [
+            "/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/graph.cc",
+            "/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/util.cc"
+          ],
+          "status": "pass",
+          "seconds": 1.221830819034949,
+          "diagnostics": ""
+        },
+        {
+          "sources": [
+            "/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc",
+            "/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/string_piece_util.cc"
+          ],
+          "status": "pass",
+          "seconds": 1.004571268975269,
+          "diagnostics": ""
+        },
+        {
+          "sources": [
+            "/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/eval_env.cc",
+            "/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/state.cc"
+          ],
+          "status": "pass",
+          "seconds": 1.0584281359915622,
+          "diagnostics": ""
+        },
+        {
+          "sources": [
+            "/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/util.cc",
+            "/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc"
+          ],
+          "status": "pass",
+          "seconds": 1.0815268630394712,
+          "diagnostics": ""
+        },
+        {
+          "sources": [
+            "/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc",
+            "/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/eval_env.cc",
+            "/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/state.cc"
+          ],
+          "status": "pass",
+          "seconds": 1.3068467060220428,
+          "diagnostics": ""
+        },
+        {
+          "sources": [
+            "/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/disk_interface.cc",
+            "/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/string_piece_util.cc"
+          ],
+          "status": "pass",
+          "seconds": 0.5673261460033245,
+          "diagnostics": ""
+        },
+        {
+          "sources": [
+            "/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/graph.cc",
+            "/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc",
+            "/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/string_piece_util.cc"
+          ],
+          "status": "pass",
+          "seconds": 0.9045375870191492,
+          "diagnostics": ""
+        },
+        {
+          "sources": [
+            "/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/disk_interface.cc",
+            "/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/eval_env.cc",
+            "/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/state.cc"
+          ],
+          "status": "pass",
+          "seconds": 1.0868038180051371,
+          "diagnostics": ""
+        },
+        {
+          "sources": [
+            "/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc",
+            "/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/util.cc"
+          ],
+          "status": "pass",
+          "seconds": 1.3363456230144948,
+          "diagnostics": ""
+        },
+        {
+          "sources": [
+            "/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/state.cc",
+            "/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc",
+            "/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/eval_env.cc",
+            "/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/disk_interface.cc",
+            "/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/util.cc"
+          ],
+          "status": "pass",
+          "seconds": 1.5746755399741232,
+          "diagnostics": ""
+        },
+        {
+          "sources": [
+            "/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/graph.cc",
+            "/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc",
+            "/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/string_piece_util.cc"
+          ],
+          "status": "pass",
+          "seconds": 1.0741970600211062,
+          "diagnostics": ""
+        }
+      ],
+      "settings": {
+        "iterations": 20000,
+        "seconds": 30,
+        "start_temperature": 1.442695,
+        "end_temperature": 0.02,
+        "max_compiles": 100
+      },
+      "final_recheck": [
+        {
+          "status": "pass",
+          "seconds": 1.515041247010231,
+          "diagnostics": ""
+        },
+        {
+          "status": "pass",
+          "seconds": 1.0209395620040596,
+          "diagnostics": ""
+        }
+      ],
+      "index_seconds": 0.9097518570488319
+    }
+  ],
+  "preparation_seconds": 45.72252720792312
+}
