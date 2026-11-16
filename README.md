@@ -184,3 +184,19 @@ python3 tests/build_html_report.py
 - テストで一致している構文でも、ほかの構文との組み合わせや警告設定などで予測が外れる可能性がある。最良解は実コンパイラで確認する。
 
 実装の参考: [Clang AST](https://clang.llvm.org/docs/IntroductionToTheClangAST.html)、[C++ draft: namespaces](https://eel.is/c++draft/basic.namespace)。
+
+## 実コード向けの追加解析モード
+
+```sh
+python3 -m jumbo_helper --config examples/check.json --hybrid --compare
+```
+
+`--hybrid` は、情報照合の結果が不明の場合に、Clangの `-fsyntax-only` で生成ジャンボの構文・意味解析を実行する。オブジェクト生成と最適化を省くが、コンパイラは起動する。従来のコンパイラを起動しない高速判定とは別モードであり、その判定範囲自体が広がったわけではない。
+
+設定の `frontend` に引数配列を指定すると、追加解析コマンドを外部指定できる。省略時は `analyzer` に `-fsyntax-only` と `{source}` を追加する。対象コンパイラと同じ言語・定義・インクルード設定を指定すること。MSVC等との一致は今回検証していない。
+
+結果の `method` は `profile` または `frontend`、`cache_hit` は同じ順序のグループを再利用したかを示す。`frontend_calls` は追加解析の起動回数。ソース・依存ファイル・設定を固定したセッション内で成功・失敗をキャッシュし、タイムアウトや起動エラーは不明のまま再試行可能にする。
+
+構文・意味解析の成功は、コード生成段階のエラーやリンク・実行の成功を保証しない。最良解の通常コンパイル確認は引き続き必要。元の「有望な候補だけコンパイル」という探索には、情報照合→追加解析→通常コンパイルの3段階として組み込める。焼きなまし探索への統合は未実装。
+
+実コードの再検証は `tests/run_external.py --hybrid` で実行する。その他の環境指定は `tests/EXTERNAL_RESULTS.md` の手順と同じ。

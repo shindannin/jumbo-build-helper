@@ -1,0 +1,2506 @@
+{
+  "analyzer": [
+    "clang++",
+    "-std=c++17",
+    "--gcc-install-dir=/usr/lib/gcc/x86_64-linux-gnu/13"
+  ],
+  "compiler": [
+    "clang++",
+    "-std=c++17",
+    "--gcc-install-dir=/usr/lib/gcc/x86_64-linux-gnu/13",
+    "-c",
+    "{source}",
+    "-o",
+    "{object}"
+  ],
+  "manifest": [
+    {
+      "name": "JsonCpp",
+      "directory": "jsoncpp",
+      "repository": "https://github.com/open-source-parsers/jsoncpp.git",
+      "ref": "1.9.6",
+      "commit": "89e2973c754a9c02a49974d839779b151e95afd6",
+      "flags": [
+        "-I{root}/include"
+      ],
+      "sources": [
+        "src/lib_json/json_reader.cpp",
+        "src/lib_json/json_value.cpp",
+        "src/lib_json/json_writer.cpp"
+      ]
+    },
+    {
+      "name": "fmt",
+      "directory": "fmt",
+      "repository": "https://github.com/fmtlib/fmt.git",
+      "ref": "11.1.4",
+      "commit": "123913715afeb8a437e6388b4473fcc4753e1c9a",
+      "flags": [
+        "-I{root}/include"
+      ],
+      "sources": [
+        "src/format.cc",
+        "src/os.cc"
+      ]
+    },
+    {
+      "name": "yaml-cpp",
+      "directory": "yaml-cpp",
+      "repository": "https://github.com/jbeder/yaml-cpp.git",
+      "ref": "0.8.0",
+      "commit": "f7320141120f720aecc4c32be25586e7da9eb978",
+      "flags": [
+        "-I{root}/include",
+        "-I{root}/src",
+        "-DYAML_CPP_STATIC_DEFINE"
+      ],
+      "sources": [
+        "src/scanner.cpp",
+        "src/scantoken.cpp",
+        "src/scanscalar.cpp",
+        "src/regex_yaml.cpp",
+        "src/parser.cpp"
+      ]
+    },
+    {
+      "name": "Ninja",
+      "directory": "ninja",
+      "repository": "https://github.com/ninja-build/ninja.git",
+      "ref": "v1.12.1",
+      "commit": "2daa09ba270b0a43e1929d29b073348aa985dfaa",
+      "flags": [
+        "-I{root}/src"
+      ],
+      "sources": [
+        "src/build_log.cc",
+        "src/deps_log.cc",
+        "src/disk_interface.cc",
+        "src/eval_env.cc"
+      ]
+    }
+  ],
+  "projects": [
+    {
+      "name": "JsonCpp",
+      "directory": "jsoncpp",
+      "repository": "https://github.com/open-source-parsers/jsoncpp.git",
+      "ref": "1.9.6",
+      "commit": "89e2973c754a9c02a49974d839779b151e95afd6",
+      "flags": [
+        "-I{root}/include"
+      ],
+      "sources": [
+        "src/lib_json/json_reader.cpp",
+        "src/lib_json/json_value.cpp",
+        "src/lib_json/json_writer.cpp"
+      ],
+      "analyzer": [
+        "clang++",
+        "-std=c++17",
+        "--gcc-install-dir=/usr/lib/gcc/x86_64-linux-gnu/13",
+        "-I/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/jsoncpp/include"
+      ],
+      "compiler": [
+        "clang++",
+        "-std=c++17",
+        "--gcc-install-dir=/usr/lib/gcc/x86_64-linux-gnu/13",
+        "-c",
+        "{source}",
+        "-o",
+        "{object}",
+        "-I/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/jsoncpp/include"
+      ],
+      "baselines": [
+        {
+          "source": "src/lib_json/json_reader.cpp",
+          "status": "pass",
+          "seconds": 1.6614888689946383,
+          "diagnostics": ""
+        },
+        {
+          "source": "src/lib_json/json_value.cpp",
+          "status": "pass",
+          "seconds": 1.0626722990418784,
+          "diagnostics": ""
+        },
+        {
+          "source": "src/lib_json/json_writer.cpp",
+          "status": "pass",
+          "seconds": 1.0217906479956582,
+          "diagnostics": ""
+        }
+      ],
+      "profiles": [
+        {
+          "source": "src/lib_json/json_reader.cpp",
+          "seconds": 8.016882096009795,
+          "symbols": 3453,
+          "dependencies": 286,
+          "risks": [
+            "explicit C++ language linkage",
+            "inline namespace lookup",
+            "macro-expanded declaration",
+            "name lookup in expressions may change after merging",
+            "pragma state may cross source boundaries",
+            "return type alias needs canonical type resolution",
+            "unsupported declaration: AbiTagAttr",
+            "unsupported declaration: CXXConstructorDecl",
+            "unsupported declaration: CXXDestructorDecl",
+            "unsupported declaration: CXXMethodDecl",
+            "unsupported declaration: CXXRecordDecl",
+            "unsupported declaration: ClassTemplateDecl",
+            "unsupported declaration: ClassTemplatePartialSpecializationDecl",
+            "unsupported declaration: ClassTemplateSpecializationDecl",
+            "unsupported declaration: EnumDecl",
+            "unsupported declaration: FileScopeAsmDecl",
+            "unsupported declaration: FullComment",
+            "unsupported declaration: FunctionTemplateDecl",
+            "unsupported declaration: TypeAliasTemplateDecl",
+            "unsupported declaration: UsingDecl",
+            "unsupported declaration: UsingDirectiveDecl",
+            "unsupported declaration: VarTemplateDecl",
+            "unsupported declaration: VarTemplatePartialSpecializationDecl",
+            "unsupported declaration: VarTemplateSpecializationDecl",
+            "unsupported declaration: VisibilityAttr"
+          ]
+        },
+        {
+          "source": "src/lib_json/json_value.cpp",
+          "seconds": 8.841132075991482,
+          "symbols": 3454,
+          "dependencies": 277,
+          "risks": [
+            "explicit C++ language linkage",
+            "inline namespace lookup",
+            "macro-expanded declaration",
+            "name lookup in expressions may change after merging",
+            "pragma state may cross source boundaries",
+            "return type alias needs canonical type resolution",
+            "unsupported declaration: AbiTagAttr",
+            "unsupported declaration: CXXConstructorDecl",
+            "unsupported declaration: CXXConversionDecl",
+            "unsupported declaration: CXXDestructorDecl",
+            "unsupported declaration: CXXMethodDecl",
+            "unsupported declaration: CXXRecordDecl",
+            "unsupported declaration: ClassTemplateDecl",
+            "unsupported declaration: ClassTemplatePartialSpecializationDecl",
+            "unsupported declaration: ClassTemplateSpecializationDecl",
+            "unsupported declaration: EnumDecl",
+            "unsupported declaration: FileScopeAsmDecl",
+            "unsupported declaration: FullComment",
+            "unsupported declaration: FunctionTemplateDecl",
+            "unsupported declaration: TypeAliasTemplateDecl",
+            "unsupported declaration: UsingDecl",
+            "unsupported declaration: UsingDirectiveDecl",
+            "unsupported declaration: VarTemplateDecl",
+            "unsupported declaration: VarTemplatePartialSpecializationDecl",
+            "unsupported declaration: VarTemplateSpecializationDecl",
+            "unsupported declaration: VisibilityAttr"
+          ]
+        },
+        {
+          "source": "src/lib_json/json_writer.cpp",
+          "seconds": 8.419129523972515,
+          "symbols": 3521,
+          "dependencies": 289,
+          "risks": [
+            "explicit C++ language linkage",
+            "inline namespace lookup",
+            "macro-expanded declaration",
+            "name lookup in expressions may change after merging",
+            "pragma state may cross source boundaries",
+            "return type alias needs canonical type resolution",
+            "unsupported declaration: AbiTagAttr",
+            "unsupported declaration: CXXConstructorDecl",
+            "unsupported declaration: CXXDestructorDecl",
+            "unsupported declaration: CXXMethodDecl",
+            "unsupported declaration: CXXRecordDecl",
+            "unsupported declaration: ClassTemplateDecl",
+            "unsupported declaration: ClassTemplatePartialSpecializationDecl",
+            "unsupported declaration: ClassTemplateSpecializationDecl",
+            "unsupported declaration: EnumDecl",
+            "unsupported declaration: FullComment",
+            "unsupported declaration: FunctionTemplateDecl",
+            "unsupported declaration: TypeAliasTemplateDecl",
+            "unsupported declaration: UsingDecl",
+            "unsupported declaration: UsingDirectiveDecl",
+            "unsupported declaration: VarTemplateDecl",
+            "unsupported declaration: VarTemplatePartialSpecializationDecl",
+            "unsupported declaration: VarTemplateSpecializationDecl",
+            "unsupported declaration: VisibilityAttr"
+          ]
+        }
+      ],
+      "cases": [
+        {
+          "sources": [
+            "src/lib_json/json_reader.cpp",
+            "src/lib_json/json_value.cpp"
+          ],
+          "prediction": {
+            "status": "pass",
+            "reasons": [
+              "frontend pass"
+            ],
+            "elapsed_seconds": 1.4002381750033237,
+            "method": "frontend",
+            "cache_hit": false,
+            "diagnostics": ""
+          },
+          "compiler": {
+            "status": "pass",
+            "seconds": 1.658489230030682,
+            "diagnostics": ""
+          }
+        },
+        {
+          "sources": [
+            "src/lib_json/json_value.cpp",
+            "src/lib_json/json_reader.cpp"
+          ],
+          "prediction": {
+            "status": "pass",
+            "reasons": [
+              "frontend pass"
+            ],
+            "elapsed_seconds": 1.4010121769970283,
+            "method": "frontend",
+            "cache_hit": false,
+            "diagnostics": ""
+          },
+          "compiler": {
+            "status": "pass",
+            "seconds": 1.653336459014099,
+            "diagnostics": ""
+          }
+        },
+        {
+          "sources": [
+            "src/lib_json/json_reader.cpp",
+            "src/lib_json/json_writer.cpp"
+          ],
+          "prediction": {
+            "status": "pass",
+            "reasons": [
+              "frontend pass"
+            ],
+            "elapsed_seconds": 1.2828659630031325,
+            "method": "frontend",
+            "cache_hit": false,
+            "diagnostics": ""
+          },
+          "compiler": {
+            "status": "pass",
+            "seconds": 1.70452461700188,
+            "diagnostics": ""
+          }
+        },
+        {
+          "sources": [
+            "src/lib_json/json_writer.cpp",
+            "src/lib_json/json_reader.cpp"
+          ],
+          "prediction": {
+            "status": "pass",
+            "reasons": [
+              "frontend pass"
+            ],
+            "elapsed_seconds": 1.2124338140129112,
+            "method": "frontend",
+            "cache_hit": false,
+            "diagnostics": ""
+          },
+          "compiler": {
+            "status": "pass",
+            "seconds": 1.4146358140278608,
+            "diagnostics": ""
+          }
+        },
+        {
+          "sources": [
+            "src/lib_json/json_value.cpp",
+            "src/lib_json/json_writer.cpp"
+          ],
+          "prediction": {
+            "status": "pass",
+            "reasons": [
+              "frontend pass"
+            ],
+            "elapsed_seconds": 1.2202540410216898,
+            "method": "frontend",
+            "cache_hit": false,
+            "diagnostics": ""
+          },
+          "compiler": {
+            "status": "pass",
+            "seconds": 1.5324878300307319,
+            "diagnostics": ""
+          }
+        },
+        {
+          "sources": [
+            "src/lib_json/json_writer.cpp",
+            "src/lib_json/json_value.cpp"
+          ],
+          "prediction": {
+            "status": "pass",
+            "reasons": [
+              "frontend pass"
+            ],
+            "elapsed_seconds": 1.2038857150473632,
+            "method": "frontend",
+            "cache_hit": false,
+            "diagnostics": ""
+          },
+          "compiler": {
+            "status": "pass",
+            "seconds": 1.5819753329851665,
+            "diagnostics": ""
+          }
+        },
+        {
+          "sources": [
+            "src/lib_json/json_reader.cpp",
+            "src/lib_json/json_value.cpp",
+            "src/lib_json/json_writer.cpp"
+          ],
+          "prediction": {
+            "status": "pass",
+            "reasons": [
+              "frontend pass"
+            ],
+            "elapsed_seconds": 1.4367030970170163,
+            "method": "frontend",
+            "cache_hit": false,
+            "diagnostics": ""
+          },
+          "compiler": {
+            "status": "pass",
+            "seconds": 1.9134003270301037,
+            "diagnostics": ""
+          }
+        },
+        {
+          "sources": [
+            "src/lib_json/json_writer.cpp",
+            "src/lib_json/json_value.cpp",
+            "src/lib_json/json_reader.cpp"
+          ],
+          "prediction": {
+            "status": "pass",
+            "reasons": [
+              "frontend pass"
+            ],
+            "elapsed_seconds": 1.4879994619986974,
+            "method": "frontend",
+            "cache_hit": false,
+            "diagnostics": ""
+          },
+          "compiler": {
+            "status": "pass",
+            "seconds": 1.9159547129529528,
+            "diagnostics": ""
+          }
+        }
+      ],
+      "errors": [],
+      "frontend_calls": 8,
+      "summary": {
+        "groups": 8,
+        "actual": {
+          "pass": {
+            "match": 8,
+            "wrong": 0,
+            "unknown": 0,
+            "error": 0,
+            "total": 8
+          },
+          "fail": {
+            "match": 0,
+            "wrong": 0,
+            "unknown": 0,
+            "error": 0,
+            "total": 0
+          }
+        },
+        "infrastructure_errors": 0,
+        "matches": 8,
+        "wrong": 0,
+        "unknown": 0,
+        "checker_seconds": 10.645392444101162,
+        "compiler_seconds": 13.374804323073477
+      }
+    },
+    {
+      "name": "fmt",
+      "directory": "fmt",
+      "repository": "https://github.com/fmtlib/fmt.git",
+      "ref": "11.1.4",
+      "commit": "123913715afeb8a437e6388b4473fcc4753e1c9a",
+      "flags": [
+        "-I{root}/include"
+      ],
+      "sources": [
+        "src/format.cc",
+        "src/os.cc"
+      ],
+      "analyzer": [
+        "clang++",
+        "-std=c++17",
+        "--gcc-install-dir=/usr/lib/gcc/x86_64-linux-gnu/13",
+        "-I/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/fmt/include"
+      ],
+      "compiler": [
+        "clang++",
+        "-std=c++17",
+        "--gcc-install-dir=/usr/lib/gcc/x86_64-linux-gnu/13",
+        "-c",
+        "{source}",
+        "-o",
+        "{object}",
+        "-I/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/fmt/include"
+      ],
+      "baselines": [
+        {
+          "source": "src/format.cc",
+          "status": "pass",
+          "seconds": 1.305807889031712,
+          "diagnostics": ""
+        },
+        {
+          "source": "src/os.cc",
+          "status": "pass",
+          "seconds": 0.7719102709670551,
+          "diagnostics": ""
+        }
+      ],
+      "profiles": [
+        {
+          "source": "src/format.cc",
+          "seconds": 8.753536244970746,
+          "symbols": 3438,
+          "dependencies": 248,
+          "risks": [
+            "explicit C++ language linkage",
+            "inline namespace lookup",
+            "macro-expanded declaration",
+            "name lookup in expressions may change after merging",
+            "pragma state may cross source boundaries",
+            "return type alias needs canonical type resolution",
+            "unsupported declaration: AbiTagAttr",
+            "unsupported declaration: CXXConstructorDecl",
+            "unsupported declaration: CXXDestructorDecl",
+            "unsupported declaration: CXXMethodDecl",
+            "unsupported declaration: CXXRecordDecl",
+            "unsupported declaration: ClassTemplateDecl",
+            "unsupported declaration: ClassTemplatePartialSpecializationDecl",
+            "unsupported declaration: ClassTemplateSpecializationDecl",
+            "unsupported declaration: EnumDecl",
+            "unsupported declaration: FunctionTemplateDecl",
+            "unsupported declaration: StaticAssertDecl",
+            "unsupported declaration: TypeAliasTemplateDecl",
+            "unsupported declaration: UsingDecl",
+            "unsupported declaration: UsingDirectiveDecl",
+            "unsupported declaration: VarTemplateDecl",
+            "unsupported declaration: VarTemplatePartialSpecializationDecl",
+            "unsupported declaration: VarTemplateSpecializationDecl",
+            "unsupported declaration: VisibilityAttr"
+          ]
+        },
+        {
+          "source": "src/os.cc",
+          "seconds": 6.131283106980845,
+          "symbols": 3177,
+          "dependencies": 233,
+          "risks": [
+            "explicit C++ language linkage",
+            "inline namespace lookup",
+            "macro-expanded declaration",
+            "name lookup in expressions may change after merging",
+            "pragma state may cross source boundaries",
+            "return type alias needs canonical type resolution",
+            "unsupported declaration: AbiTagAttr",
+            "unsupported declaration: CXXConstructorDecl",
+            "unsupported declaration: CXXDestructorDecl",
+            "unsupported declaration: CXXMethodDecl",
+            "unsupported declaration: CXXRecordDecl",
+            "unsupported declaration: ClassTemplateDecl",
+            "unsupported declaration: ClassTemplatePartialSpecializationDecl",
+            "unsupported declaration: ClassTemplateSpecializationDecl",
+            "unsupported declaration: EnumDecl",
+            "unsupported declaration: FunctionTemplateDecl",
+            "unsupported declaration: StaticAssertDecl",
+            "unsupported declaration: TypeAliasTemplateDecl",
+            "unsupported declaration: UsingDecl",
+            "unsupported declaration: UsingDirectiveDecl",
+            "unsupported declaration: VarTemplateDecl",
+            "unsupported declaration: VarTemplatePartialSpecializationDecl",
+            "unsupported declaration: VarTemplateSpecializationDecl",
+            "unsupported declaration: VisibilityAttr"
+          ]
+        }
+      ],
+      "cases": [
+        {
+          "sources": [
+            "src/format.cc",
+            "src/os.cc"
+          ],
+          "prediction": {
+            "status": "pass",
+            "reasons": [
+              "frontend pass"
+            ],
+            "elapsed_seconds": 1.0582131030387245,
+            "method": "frontend",
+            "cache_hit": false,
+            "diagnostics": ""
+          },
+          "compiler": {
+            "status": "pass",
+            "seconds": 1.72632022498874,
+            "diagnostics": ""
+          }
+        },
+        {
+          "sources": [
+            "src/os.cc",
+            "src/format.cc"
+          ],
+          "prediction": {
+            "status": "pass",
+            "reasons": [
+              "frontend pass"
+            ],
+            "elapsed_seconds": 1.3154606820316985,
+            "method": "frontend",
+            "cache_hit": false,
+            "diagnostics": ""
+          },
+          "compiler": {
+            "status": "pass",
+            "seconds": 1.5389842329896055,
+            "diagnostics": ""
+          }
+        }
+      ],
+      "errors": [],
+      "frontend_calls": 2,
+      "summary": {
+        "groups": 2,
+        "actual": {
+          "pass": {
+            "match": 2,
+            "wrong": 0,
+            "unknown": 0,
+            "error": 0,
+            "total": 2
+          },
+          "fail": {
+            "match": 0,
+            "wrong": 0,
+            "unknown": 0,
+            "error": 0,
+            "total": 0
+          }
+        },
+        "infrastructure_errors": 0,
+        "matches": 2,
+        "wrong": 0,
+        "unknown": 0,
+        "checker_seconds": 2.373673785070423,
+        "compiler_seconds": 3.2653044579783455
+      }
+    },
+    {
+      "name": "yaml-cpp",
+      "directory": "yaml-cpp",
+      "repository": "https://github.com/jbeder/yaml-cpp.git",
+      "ref": "0.8.0",
+      "commit": "f7320141120f720aecc4c32be25586e7da9eb978",
+      "flags": [
+        "-I{root}/include",
+        "-I{root}/src",
+        "-DYAML_CPP_STATIC_DEFINE"
+      ],
+      "sources": [
+        "src/scanner.cpp",
+        "src/scantoken.cpp",
+        "src/scanscalar.cpp",
+        "src/regex_yaml.cpp",
+        "src/parser.cpp"
+      ],
+      "analyzer": [
+        "clang++",
+        "-std=c++17",
+        "--gcc-install-dir=/usr/lib/gcc/x86_64-linux-gnu/13",
+        "-I/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/yaml-cpp/include",
+        "-I/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/yaml-cpp/src",
+        "-DYAML_CPP_STATIC_DEFINE"
+      ],
+      "compiler": [
+        "clang++",
+        "-std=c++17",
+        "--gcc-install-dir=/usr/lib/gcc/x86_64-linux-gnu/13",
+        "-c",
+        "{source}",
+        "-o",
+        "{object}",
+        "-I/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/yaml-cpp/include",
+        "-I/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/yaml-cpp/src",
+        "-DYAML_CPP_STATIC_DEFINE"
+      ],
+      "baselines": [
+        {
+          "source": "src/scanner.cpp",
+          "status": "pass",
+          "seconds": 1.2049312960007228,
+          "diagnostics": ""
+        },
+        {
+          "source": "src/scantoken.cpp",
+          "status": "pass",
+          "seconds": 1.187875933945179,
+          "diagnostics": ""
+        },
+        {
+          "source": "src/scanscalar.cpp",
+          "status": "pass",
+          "seconds": 1.0111098409979604,
+          "diagnostics": ""
+        },
+        {
+          "source": "src/regex_yaml.cpp",
+          "status": "pass",
+          "seconds": 0.784529662982095,
+          "diagnostics": ""
+        },
+        {
+          "source": "src/parser.cpp",
+          "status": "pass",
+          "seconds": 1.1525254970183596,
+          "diagnostics": ""
+        }
+      ],
+      "profiles": [
+        {
+          "source": "src/scanner.cpp",
+          "seconds": 7.248280066007283,
+          "symbols": 1867,
+          "dependencies": 254,
+          "risks": [
+            "explicit C++ language linkage",
+            "inline namespace lookup",
+            "macro-expanded declaration",
+            "name lookup in expressions may change after merging",
+            "pragma state may cross source boundaries",
+            "return type alias needs canonical type resolution",
+            "unsupported declaration: AbiTagAttr",
+            "unsupported declaration: CXXConstructorDecl",
+            "unsupported declaration: CXXConversionDecl",
+            "unsupported declaration: CXXDestructorDecl",
+            "unsupported declaration: CXXMethodDecl",
+            "unsupported declaration: CXXRecordDecl",
+            "unsupported declaration: ClassTemplateDecl",
+            "unsupported declaration: ClassTemplatePartialSpecializationDecl",
+            "unsupported declaration: ClassTemplateSpecializationDecl",
+            "unsupported declaration: EnumDecl",
+            "unsupported declaration: FileScopeAsmDecl",
+            "unsupported declaration: FullComment",
+            "unsupported declaration: FunctionTemplateDecl",
+            "unsupported declaration: TypeAliasTemplateDecl",
+            "unsupported declaration: UsingDecl",
+            "unsupported declaration: UsingDirectiveDecl",
+            "unsupported declaration: VarTemplateDecl",
+            "unsupported declaration: VarTemplatePartialSpecializationDecl",
+            "unsupported declaration: VarTemplateSpecializationDecl",
+            "unsupported declaration: VisibilityAttr"
+          ]
+        },
+        {
+          "source": "src/scantoken.cpp",
+          "seconds": 7.2720681700157,
+          "symbols": 1887,
+          "dependencies": 255,
+          "risks": [
+            "explicit C++ language linkage",
+            "inline namespace lookup",
+            "macro-expanded declaration",
+            "name lookup in expressions may change after merging",
+            "pragma state may cross source boundaries",
+            "return type alias needs canonical type resolution",
+            "unsupported declaration: AbiTagAttr",
+            "unsupported declaration: CXXConstructorDecl",
+            "unsupported declaration: CXXConversionDecl",
+            "unsupported declaration: CXXDestructorDecl",
+            "unsupported declaration: CXXMethodDecl",
+            "unsupported declaration: CXXRecordDecl",
+            "unsupported declaration: ClassTemplateDecl",
+            "unsupported declaration: ClassTemplatePartialSpecializationDecl",
+            "unsupported declaration: ClassTemplateSpecializationDecl",
+            "unsupported declaration: EnumDecl",
+            "unsupported declaration: FileScopeAsmDecl",
+            "unsupported declaration: FullComment",
+            "unsupported declaration: FunctionTemplateDecl",
+            "unsupported declaration: TypeAliasTemplateDecl",
+            "unsupported declaration: UsingDecl",
+            "unsupported declaration: UsingDirectiveDecl",
+            "unsupported declaration: VarTemplateDecl",
+            "unsupported declaration: VarTemplatePartialSpecializationDecl",
+            "unsupported declaration: VarTemplateSpecializationDecl",
+            "unsupported declaration: VisibilityAttr"
+          ]
+        },
+        {
+          "source": "src/scanscalar.cpp",
+          "seconds": 6.228531807020772,
+          "symbols": 1785,
+          "dependencies": 233,
+          "risks": [
+            "explicit C++ language linkage",
+            "inline namespace lookup",
+            "macro-expanded declaration",
+            "name lookup in expressions may change after merging",
+            "pragma state may cross source boundaries",
+            "return type alias needs canonical type resolution",
+            "unsupported declaration: AbiTagAttr",
+            "unsupported declaration: CXXConstructorDecl",
+            "unsupported declaration: CXXConversionDecl",
+            "unsupported declaration: CXXDestructorDecl",
+            "unsupported declaration: CXXMethodDecl",
+            "unsupported declaration: CXXRecordDecl",
+            "unsupported declaration: ClassTemplateDecl",
+            "unsupported declaration: ClassTemplatePartialSpecializationDecl",
+            "unsupported declaration: ClassTemplateSpecializationDecl",
+            "unsupported declaration: EnumDecl",
+            "unsupported declaration: FileScopeAsmDecl",
+            "unsupported declaration: FullComment",
+            "unsupported declaration: FunctionTemplateDecl",
+            "unsupported declaration: TypeAliasTemplateDecl",
+            "unsupported declaration: UsingDecl",
+            "unsupported declaration: UsingDirectiveDecl",
+            "unsupported declaration: VarTemplateDecl",
+            "unsupported declaration: VarTemplatePartialSpecializationDecl",
+            "unsupported declaration: VarTemplateSpecializationDecl",
+            "unsupported declaration: VisibilityAttr"
+          ]
+        },
+        {
+          "source": "src/regex_yaml.cpp",
+          "seconds": 5.097899983986281,
+          "symbols": 1615,
+          "dependencies": 217,
+          "risks": [
+            "explicit C++ language linkage",
+            "inline namespace lookup",
+            "macro-expanded declaration",
+            "name lookup in expressions may change after merging",
+            "pragma state may cross source boundaries",
+            "return type alias needs canonical type resolution",
+            "unsupported declaration: AbiTagAttr",
+            "unsupported declaration: CXXConstructorDecl",
+            "unsupported declaration: CXXConversionDecl",
+            "unsupported declaration: CXXDestructorDecl",
+            "unsupported declaration: CXXMethodDecl",
+            "unsupported declaration: CXXRecordDecl",
+            "unsupported declaration: ClassTemplateDecl",
+            "unsupported declaration: ClassTemplatePartialSpecializationDecl",
+            "unsupported declaration: ClassTemplateSpecializationDecl",
+            "unsupported declaration: EnumDecl",
+            "unsupported declaration: FileScopeAsmDecl",
+            "unsupported declaration: FunctionTemplateDecl",
+            "unsupported declaration: TypeAliasTemplateDecl",
+            "unsupported declaration: UsingDecl",
+            "unsupported declaration: UsingDirectiveDecl",
+            "unsupported declaration: VarTemplateDecl",
+            "unsupported declaration: VarTemplatePartialSpecializationDecl",
+            "unsupported declaration: VarTemplateSpecializationDecl",
+            "unsupported declaration: VisibilityAttr"
+          ]
+        },
+        {
+          "source": "src/parser.cpp",
+          "seconds": 6.821498661010992,
+          "symbols": 1819,
+          "dependencies": 254,
+          "risks": [
+            "explicit C++ language linkage",
+            "inline namespace lookup",
+            "macro-expanded declaration",
+            "name lookup in expressions may change after merging",
+            "pragma state may cross source boundaries",
+            "return type alias needs canonical type resolution",
+            "unsupported declaration: AbiTagAttr",
+            "unsupported declaration: CXXConstructorDecl",
+            "unsupported declaration: CXXConversionDecl",
+            "unsupported declaration: CXXDestructorDecl",
+            "unsupported declaration: CXXMethodDecl",
+            "unsupported declaration: CXXRecordDecl",
+            "unsupported declaration: ClassTemplateDecl",
+            "unsupported declaration: ClassTemplatePartialSpecializationDecl",
+            "unsupported declaration: ClassTemplateSpecializationDecl",
+            "unsupported declaration: EnumDecl",
+            "unsupported declaration: FileScopeAsmDecl",
+            "unsupported declaration: FunctionTemplateDecl",
+            "unsupported declaration: TypeAliasTemplateDecl",
+            "unsupported declaration: UsingDecl",
+            "unsupported declaration: UsingDirectiveDecl",
+            "unsupported declaration: VarTemplateDecl",
+            "unsupported declaration: VarTemplatePartialSpecializationDecl",
+            "unsupported declaration: VarTemplateSpecializationDecl",
+            "unsupported declaration: VisibilityAttr"
+          ]
+        }
+      ],
+      "cases": [
+        {
+          "sources": [
+            "src/scanner.cpp",
+            "src/scantoken.cpp"
+          ],
+          "prediction": {
+            "status": "pass",
+            "reasons": [
+              "frontend pass"
+            ],
+            "elapsed_seconds": 1.4158671029726975,
+            "method": "frontend",
+            "cache_hit": false,
+            "diagnostics": ""
+          },
+          "compiler": {
+            "status": "pass",
+            "seconds": 1.45035255496623,
+            "diagnostics": ""
+          }
+        },
+        {
+          "sources": [
+            "src/scantoken.cpp",
+            "src/scanner.cpp"
+          ],
+          "prediction": {
+            "status": "pass",
+            "reasons": [
+              "frontend pass"
+            ],
+            "elapsed_seconds": 1.1748207420459948,
+            "method": "frontend",
+            "cache_hit": false,
+            "diagnostics": ""
+          },
+          "compiler": {
+            "status": "pass",
+            "seconds": 1.2683078300324269,
+            "diagnostics": ""
+          }
+        },
+        {
+          "sources": [
+            "src/scanner.cpp",
+            "src/scanscalar.cpp"
+          ],
+          "prediction": {
+            "status": "pass",
+            "reasons": [
+              "frontend pass"
+            ],
+            "elapsed_seconds": 1.1532433360116556,
+            "method": "frontend",
+            "cache_hit": false,
+            "diagnostics": ""
+          },
+          "compiler": {
+            "status": "pass",
+            "seconds": 1.259540603030473,
+            "diagnostics": ""
+          }
+        },
+        {
+          "sources": [
+            "src/scanscalar.cpp",
+            "src/scanner.cpp"
+          ],
+          "prediction": {
+            "status": "pass",
+            "reasons": [
+              "frontend pass"
+            ],
+            "elapsed_seconds": 1.289673769962974,
+            "method": "frontend",
+            "cache_hit": false,
+            "diagnostics": ""
+          },
+          "compiler": {
+            "status": "pass",
+            "seconds": 1.310559403966181,
+            "diagnostics": ""
+          }
+        },
+        {
+          "sources": [
+            "src/scanner.cpp",
+            "src/regex_yaml.cpp"
+          ],
+          "prediction": {
+            "status": "pass",
+            "reasons": [
+              "frontend pass"
+            ],
+            "elapsed_seconds": 1.2353095439611934,
+            "method": "frontend",
+            "cache_hit": false,
+            "diagnostics": ""
+          },
+          "compiler": {
+            "status": "pass",
+            "seconds": 1.306959656008985,
+            "diagnostics": ""
+          }
+        },
+        {
+          "sources": [
+            "src/regex_yaml.cpp",
+            "src/scanner.cpp"
+          ],
+          "prediction": {
+            "status": "pass",
+            "reasons": [
+              "frontend pass"
+            ],
+            "elapsed_seconds": 1.2317819119780324,
+            "method": "frontend",
+            "cache_hit": false,
+            "diagnostics": ""
+          },
+          "compiler": {
+            "status": "pass",
+            "seconds": 1.3586055139894597,
+            "diagnostics": ""
+          }
+        },
+        {
+          "sources": [
+            "src/scanner.cpp",
+            "src/parser.cpp"
+          ],
+          "prediction": {
+            "status": "pass",
+            "reasons": [
+              "frontend pass"
+            ],
+            "elapsed_seconds": 1.2224669210263528,
+            "method": "frontend",
+            "cache_hit": false,
+            "diagnostics": ""
+          },
+          "compiler": {
+            "status": "pass",
+            "seconds": 1.2997413520351984,
+            "diagnostics": ""
+          }
+        },
+        {
+          "sources": [
+            "src/parser.cpp",
+            "src/scanner.cpp"
+          ],
+          "prediction": {
+            "status": "pass",
+            "reasons": [
+              "frontend pass"
+            ],
+            "elapsed_seconds": 1.1618316829553805,
+            "method": "frontend",
+            "cache_hit": false,
+            "diagnostics": ""
+          },
+          "compiler": {
+            "status": "pass",
+            "seconds": 1.2876113950042054,
+            "diagnostics": ""
+          }
+        },
+        {
+          "sources": [
+            "src/scantoken.cpp",
+            "src/scanscalar.cpp"
+          ],
+          "prediction": {
+            "status": "pass",
+            "reasons": [
+              "frontend pass"
+            ],
+            "elapsed_seconds": 1.1212924499996006,
+            "method": "frontend",
+            "cache_hit": false,
+            "diagnostics": ""
+          },
+          "compiler": {
+            "status": "pass",
+            "seconds": 1.364739111973904,
+            "diagnostics": ""
+          }
+        },
+        {
+          "sources": [
+            "src/scanscalar.cpp",
+            "src/scantoken.cpp"
+          ],
+          "prediction": {
+            "status": "pass",
+            "reasons": [
+              "frontend pass"
+            ],
+            "elapsed_seconds": 1.2670035249902867,
+            "method": "frontend",
+            "cache_hit": false,
+            "diagnostics": ""
+          },
+          "compiler": {
+            "status": "pass",
+            "seconds": 1.2916204629582353,
+            "diagnostics": ""
+          }
+        },
+        {
+          "sources": [
+            "src/scantoken.cpp",
+            "src/regex_yaml.cpp"
+          ],
+          "prediction": {
+            "status": "pass",
+            "reasons": [
+              "frontend pass"
+            ],
+            "elapsed_seconds": 1.2867025270243175,
+            "method": "frontend",
+            "cache_hit": false,
+            "diagnostics": ""
+          },
+          "compiler": {
+            "status": "pass",
+            "seconds": 1.2779211710439995,
+            "diagnostics": ""
+          }
+        },
+        {
+          "sources": [
+            "src/regex_yaml.cpp",
+            "src/scantoken.cpp"
+          ],
+          "prediction": {
+            "status": "pass",
+            "reasons": [
+              "frontend pass"
+            ],
+            "elapsed_seconds": 1.2462602889863774,
+            "method": "frontend",
+            "cache_hit": false,
+            "diagnostics": ""
+          },
+          "compiler": {
+            "status": "pass",
+            "seconds": 1.2213339890004136,
+            "diagnostics": ""
+          }
+        },
+        {
+          "sources": [
+            "src/scantoken.cpp",
+            "src/parser.cpp"
+          ],
+          "prediction": {
+            "status": "pass",
+            "reasons": [
+              "frontend pass"
+            ],
+            "elapsed_seconds": 1.1136935719987378,
+            "method": "frontend",
+            "cache_hit": false,
+            "diagnostics": ""
+          },
+          "compiler": {
+            "status": "pass",
+            "seconds": 1.1947924480191432,
+            "diagnostics": ""
+          }
+        },
+        {
+          "sources": [
+            "src/parser.cpp",
+            "src/scantoken.cpp"
+          ],
+          "prediction": {
+            "status": "pass",
+            "reasons": [
+              "frontend pass"
+            ],
+            "elapsed_seconds": 1.085378027986735,
+            "method": "frontend",
+            "cache_hit": false,
+            "diagnostics": ""
+          },
+          "compiler": {
+            "status": "pass",
+            "seconds": 1.2519501950009726,
+            "diagnostics": ""
+          }
+        },
+        {
+          "sources": [
+            "src/scanscalar.cpp",
+            "src/regex_yaml.cpp"
+          ],
+          "prediction": {
+            "status": "pass",
+            "reasons": [
+              "frontend pass"
+            ],
+            "elapsed_seconds": 0.9165019529755227,
+            "method": "frontend",
+            "cache_hit": false,
+            "diagnostics": ""
+          },
+          "compiler": {
+            "status": "pass",
+            "seconds": 0.898005967028439,
+            "diagnostics": ""
+          }
+        },
+        {
+          "sources": [
+            "src/regex_yaml.cpp",
+            "src/scanscalar.cpp"
+          ],
+          "prediction": {
+            "status": "pass",
+            "reasons": [
+              "frontend pass"
+            ],
+            "elapsed_seconds": 0.9163541639572941,
+            "method": "frontend",
+            "cache_hit": false,
+            "diagnostics": ""
+          },
+          "compiler": {
+            "status": "pass",
+            "seconds": 0.9137884039664641,
+            "diagnostics": ""
+          }
+        },
+        {
+          "sources": [
+            "src/scanscalar.cpp",
+            "src/parser.cpp"
+          ],
+          "prediction": {
+            "status": "pass",
+            "reasons": [
+              "frontend pass"
+            ],
+            "elapsed_seconds": 1.111531499947887,
+            "method": "frontend",
+            "cache_hit": false,
+            "diagnostics": ""
+          },
+          "compiler": {
+            "status": "pass",
+            "seconds": 1.1666861069970764,
+            "diagnostics": ""
+          }
+        },
+        {
+          "sources": [
+            "src/parser.cpp",
+            "src/scanscalar.cpp"
+          ],
+          "prediction": {
+            "status": "pass",
+            "reasons": [
+              "frontend pass"
+            ],
+            "elapsed_seconds": 1.2901028849883005,
+            "method": "frontend",
+            "cache_hit": false,
+            "diagnostics": ""
+          },
+          "compiler": {
+            "status": "pass",
+            "seconds": 1.1393509699846618,
+            "diagnostics": ""
+          }
+        },
+        {
+          "sources": [
+            "src/regex_yaml.cpp",
+            "src/parser.cpp"
+          ],
+          "prediction": {
+            "status": "pass",
+            "reasons": [
+              "frontend pass"
+            ],
+            "elapsed_seconds": 1.0645404609967954,
+            "method": "frontend",
+            "cache_hit": false,
+            "diagnostics": ""
+          },
+          "compiler": {
+            "status": "pass",
+            "seconds": 1.3109803250408731,
+            "diagnostics": ""
+          }
+        },
+        {
+          "sources": [
+            "src/parser.cpp",
+            "src/regex_yaml.cpp"
+          ],
+          "prediction": {
+            "status": "pass",
+            "reasons": [
+              "frontend pass"
+            ],
+            "elapsed_seconds": 1.0511428880272433,
+            "method": "frontend",
+            "cache_hit": false,
+            "diagnostics": ""
+          },
+          "compiler": {
+            "status": "pass",
+            "seconds": 1.2407614910043776,
+            "diagnostics": ""
+          }
+        },
+        {
+          "sources": [
+            "src/scanner.cpp",
+            "src/scantoken.cpp",
+            "src/scanscalar.cpp"
+          ],
+          "prediction": {
+            "status": "pass",
+            "reasons": [
+              "frontend pass"
+            ],
+            "elapsed_seconds": 1.1810168839874677,
+            "method": "frontend",
+            "cache_hit": false,
+            "diagnostics": ""
+          },
+          "compiler": {
+            "status": "pass",
+            "seconds": 1.2336404629750177,
+            "diagnostics": ""
+          }
+        },
+        {
+          "sources": [
+            "src/scanscalar.cpp",
+            "src/scantoken.cpp",
+            "src/scanner.cpp"
+          ],
+          "prediction": {
+            "status": "pass",
+            "reasons": [
+              "frontend pass"
+            ],
+            "elapsed_seconds": 1.1189512650016695,
+            "method": "frontend",
+            "cache_hit": false,
+            "diagnostics": ""
+          },
+          "compiler": {
+            "status": "pass",
+            "seconds": 1.295488006027881,
+            "diagnostics": ""
+          }
+        },
+        {
+          "sources": [
+            "src/scanner.cpp",
+            "src/scantoken.cpp",
+            "src/regex_yaml.cpp"
+          ],
+          "prediction": {
+            "status": "pass",
+            "reasons": [
+              "frontend pass"
+            ],
+            "elapsed_seconds": 1.108321301988326,
+            "method": "frontend",
+            "cache_hit": false,
+            "diagnostics": ""
+          },
+          "compiler": {
+            "status": "pass",
+            "seconds": 1.2814844549866393,
+            "diagnostics": ""
+          }
+        },
+        {
+          "sources": [
+            "src/regex_yaml.cpp",
+            "src/scantoken.cpp",
+            "src/scanner.cpp"
+          ],
+          "prediction": {
+            "status": "pass",
+            "reasons": [
+              "frontend pass"
+            ],
+            "elapsed_seconds": 1.2376776929595508,
+            "method": "frontend",
+            "cache_hit": false,
+            "diagnostics": ""
+          },
+          "compiler": {
+            "status": "pass",
+            "seconds": 1.4531425799941644,
+            "diagnostics": ""
+          }
+        },
+        {
+          "sources": [
+            "src/scanner.cpp",
+            "src/scantoken.cpp",
+            "src/parser.cpp"
+          ],
+          "prediction": {
+            "status": "pass",
+            "reasons": [
+              "frontend pass"
+            ],
+            "elapsed_seconds": 1.4033267140039243,
+            "method": "frontend",
+            "cache_hit": false,
+            "diagnostics": ""
+          },
+          "compiler": {
+            "status": "pass",
+            "seconds": 1.5202132349950261,
+            "diagnostics": ""
+          }
+        },
+        {
+          "sources": [
+            "src/parser.cpp",
+            "src/scantoken.cpp",
+            "src/scanner.cpp"
+          ],
+          "prediction": {
+            "status": "pass",
+            "reasons": [
+              "frontend pass"
+            ],
+            "elapsed_seconds": 1.241165466955863,
+            "method": "frontend",
+            "cache_hit": false,
+            "diagnostics": ""
+          },
+          "compiler": {
+            "status": "pass",
+            "seconds": 1.6136309129651636,
+            "diagnostics": ""
+          }
+        },
+        {
+          "sources": [
+            "src/scanner.cpp",
+            "src/scanscalar.cpp",
+            "src/regex_yaml.cpp"
+          ],
+          "prediction": {
+            "status": "pass",
+            "reasons": [
+              "frontend pass"
+            ],
+            "elapsed_seconds": 1.1945009490009397,
+            "method": "frontend",
+            "cache_hit": false,
+            "diagnostics": ""
+          },
+          "compiler": {
+            "status": "pass",
+            "seconds": 1.2975474609993398,
+            "diagnostics": ""
+          }
+        },
+        {
+          "sources": [
+            "src/regex_yaml.cpp",
+            "src/scanscalar.cpp",
+            "src/scanner.cpp"
+          ],
+          "prediction": {
+            "status": "pass",
+            "reasons": [
+              "frontend pass"
+            ],
+            "elapsed_seconds": 1.2182070189737715,
+            "method": "frontend",
+            "cache_hit": false,
+            "diagnostics": ""
+          },
+          "compiler": {
+            "status": "pass",
+            "seconds": 1.1809798629838042,
+            "diagnostics": ""
+          }
+        },
+        {
+          "sources": [
+            "src/scanner.cpp",
+            "src/scanscalar.cpp",
+            "src/parser.cpp"
+          ],
+          "prediction": {
+            "status": "pass",
+            "reasons": [
+              "frontend pass"
+            ],
+            "elapsed_seconds": 1.2418569269939326,
+            "method": "frontend",
+            "cache_hit": false,
+            "diagnostics": ""
+          },
+          "compiler": {
+            "status": "pass",
+            "seconds": 1.3048636530293152,
+            "diagnostics": ""
+          }
+        },
+        {
+          "sources": [
+            "src/parser.cpp",
+            "src/scanscalar.cpp",
+            "src/scanner.cpp"
+          ],
+          "prediction": {
+            "status": "pass",
+            "reasons": [
+              "frontend pass"
+            ],
+            "elapsed_seconds": 1.236462513974402,
+            "method": "frontend",
+            "cache_hit": false,
+            "diagnostics": ""
+          },
+          "compiler": {
+            "status": "pass",
+            "seconds": 1.3853742370265536,
+            "diagnostics": ""
+          }
+        },
+        {
+          "sources": [
+            "src/scanner.cpp",
+            "src/regex_yaml.cpp",
+            "src/parser.cpp"
+          ],
+          "prediction": {
+            "status": "pass",
+            "reasons": [
+              "frontend pass"
+            ],
+            "elapsed_seconds": 1.2818166799843311,
+            "method": "frontend",
+            "cache_hit": false,
+            "diagnostics": ""
+          },
+          "compiler": {
+            "status": "pass",
+            "seconds": 1.2984216239419766,
+            "diagnostics": ""
+          }
+        },
+        {
+          "sources": [
+            "src/parser.cpp",
+            "src/regex_yaml.cpp",
+            "src/scanner.cpp"
+          ],
+          "prediction": {
+            "status": "pass",
+            "reasons": [
+              "frontend pass"
+            ],
+            "elapsed_seconds": 1.1920894109643996,
+            "method": "frontend",
+            "cache_hit": false,
+            "diagnostics": ""
+          },
+          "compiler": {
+            "status": "pass",
+            "seconds": 1.2784599110018462,
+            "diagnostics": ""
+          }
+        },
+        {
+          "sources": [
+            "src/scantoken.cpp",
+            "src/scanscalar.cpp",
+            "src/regex_yaml.cpp"
+          ],
+          "prediction": {
+            "status": "pass",
+            "reasons": [
+              "frontend pass"
+            ],
+            "elapsed_seconds": 1.1584011520026252,
+            "method": "frontend",
+            "cache_hit": false,
+            "diagnostics": ""
+          },
+          "compiler": {
+            "status": "pass",
+            "seconds": 1.23815064097289,
+            "diagnostics": ""
+          }
+        },
+        {
+          "sources": [
+            "src/regex_yaml.cpp",
+            "src/scanscalar.cpp",
+            "src/scantoken.cpp"
+          ],
+          "prediction": {
+            "status": "pass",
+            "reasons": [
+              "frontend pass"
+            ],
+            "elapsed_seconds": 1.1324151079752482,
+            "method": "frontend",
+            "cache_hit": false,
+            "diagnostics": ""
+          },
+          "compiler": {
+            "status": "pass",
+            "seconds": 1.3373962829937227,
+            "diagnostics": ""
+          }
+        },
+        {
+          "sources": [
+            "src/scantoken.cpp",
+            "src/scanscalar.cpp",
+            "src/parser.cpp"
+          ],
+          "prediction": {
+            "status": "pass",
+            "reasons": [
+              "frontend pass"
+            ],
+            "elapsed_seconds": 1.2170440999907441,
+            "method": "frontend",
+            "cache_hit": false,
+            "diagnostics": ""
+          },
+          "compiler": {
+            "status": "pass",
+            "seconds": 1.2836835670168512,
+            "diagnostics": ""
+          }
+        },
+        {
+          "sources": [
+            "src/parser.cpp",
+            "src/scanscalar.cpp",
+            "src/scantoken.cpp"
+          ],
+          "prediction": {
+            "status": "pass",
+            "reasons": [
+              "frontend pass"
+            ],
+            "elapsed_seconds": 1.2819685150170699,
+            "method": "frontend",
+            "cache_hit": false,
+            "diagnostics": ""
+          },
+          "compiler": {
+            "status": "pass",
+            "seconds": 1.4366957189631648,
+            "diagnostics": ""
+          }
+        },
+        {
+          "sources": [
+            "src/scantoken.cpp",
+            "src/regex_yaml.cpp",
+            "src/parser.cpp"
+          ],
+          "prediction": {
+            "status": "pass",
+            "reasons": [
+              "frontend pass"
+            ],
+            "elapsed_seconds": 1.20581003499683,
+            "method": "frontend",
+            "cache_hit": false,
+            "diagnostics": ""
+          },
+          "compiler": {
+            "status": "pass",
+            "seconds": 1.5269734369940124,
+            "diagnostics": ""
+          }
+        },
+        {
+          "sources": [
+            "src/parser.cpp",
+            "src/regex_yaml.cpp",
+            "src/scantoken.cpp"
+          ],
+          "prediction": {
+            "status": "pass",
+            "reasons": [
+              "frontend pass"
+            ],
+            "elapsed_seconds": 1.1172518500243314,
+            "method": "frontend",
+            "cache_hit": false,
+            "diagnostics": ""
+          },
+          "compiler": {
+            "status": "pass",
+            "seconds": 1.374140694970265,
+            "diagnostics": ""
+          }
+        },
+        {
+          "sources": [
+            "src/scanscalar.cpp",
+            "src/regex_yaml.cpp",
+            "src/parser.cpp"
+          ],
+          "prediction": {
+            "status": "pass",
+            "reasons": [
+              "frontend pass"
+            ],
+            "elapsed_seconds": 1.1173257740447298,
+            "method": "frontend",
+            "cache_hit": false,
+            "diagnostics": ""
+          },
+          "compiler": {
+            "status": "pass",
+            "seconds": 1.1900798729620874,
+            "diagnostics": ""
+          }
+        },
+        {
+          "sources": [
+            "src/parser.cpp",
+            "src/regex_yaml.cpp",
+            "src/scanscalar.cpp"
+          ],
+          "prediction": {
+            "status": "pass",
+            "reasons": [
+              "frontend pass"
+            ],
+            "elapsed_seconds": 1.1246033600182272,
+            "method": "frontend",
+            "cache_hit": false,
+            "diagnostics": ""
+          },
+          "compiler": {
+            "status": "pass",
+            "seconds": 1.2738735710154288,
+            "diagnostics": ""
+          }
+        },
+        {
+          "sources": [
+            "src/scanner.cpp",
+            "src/scantoken.cpp",
+            "src/scanscalar.cpp",
+            "src/regex_yaml.cpp",
+            "src/parser.cpp"
+          ],
+          "prediction": {
+            "status": "pass",
+            "reasons": [
+              "frontend pass"
+            ],
+            "elapsed_seconds": 1.5154398410231806,
+            "method": "frontend",
+            "cache_hit": false,
+            "diagnostics": ""
+          },
+          "compiler": {
+            "status": "pass",
+            "seconds": 1.520889872976113,
+            "diagnostics": ""
+          }
+        },
+        {
+          "sources": [
+            "src/parser.cpp",
+            "src/regex_yaml.cpp",
+            "src/scanscalar.cpp",
+            "src/scantoken.cpp",
+            "src/scanner.cpp"
+          ],
+          "prediction": {
+            "status": "pass",
+            "reasons": [
+              "frontend pass"
+            ],
+            "elapsed_seconds": 1.3745346469804645,
+            "method": "frontend",
+            "cache_hit": false,
+            "diagnostics": ""
+          },
+          "compiler": {
+            "status": "pass",
+            "seconds": 1.5517763649695553,
+            "diagnostics": ""
+          }
+        }
+      ],
+      "errors": [],
+      "frontend_calls": 42,
+      "summary": {
+        "groups": 42,
+        "actual": {
+          "pass": {
+            "match": 42,
+            "wrong": 0,
+            "unknown": 0,
+            "error": 0,
+            "total": 42
+          },
+          "fail": {
+            "match": 0,
+            "wrong": 0,
+            "unknown": 0,
+            "error": 0,
+            "total": 0
+          }
+        },
+        "infrastructure_errors": 0,
+        "matches": 42,
+        "wrong": 0,
+        "unknown": 0,
+        "checker_seconds": 50.25568645965541,
+        "compiler_seconds": 54.69051537581254
+      }
+    },
+    {
+      "name": "Ninja",
+      "directory": "ninja",
+      "repository": "https://github.com/ninja-build/ninja.git",
+      "ref": "v1.12.1",
+      "commit": "2daa09ba270b0a43e1929d29b073348aa985dfaa",
+      "flags": [
+        "-I{root}/src"
+      ],
+      "sources": [
+        "src/build_log.cc",
+        "src/deps_log.cc",
+        "src/disk_interface.cc",
+        "src/eval_env.cc"
+      ],
+      "analyzer": [
+        "clang++",
+        "-std=c++17",
+        "--gcc-install-dir=/usr/lib/gcc/x86_64-linux-gnu/13",
+        "-I/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src"
+      ],
+      "compiler": [
+        "clang++",
+        "-std=c++17",
+        "--gcc-install-dir=/usr/lib/gcc/x86_64-linux-gnu/13",
+        "-c",
+        "{source}",
+        "-o",
+        "{object}",
+        "-I/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src"
+      ],
+      "baselines": [
+        {
+          "source": "src/build_log.cc",
+          "status": "pass",
+          "seconds": 0.9029551569838077,
+          "diagnostics": ""
+        },
+        {
+          "source": "src/deps_log.cc",
+          "status": "pass",
+          "seconds": 0.7545025259605609,
+          "diagnostics": ""
+        },
+        {
+          "source": "src/disk_interface.cc",
+          "status": "pass",
+          "seconds": 0.6080622739973478,
+          "diagnostics": ""
+        },
+        {
+          "source": "src/eval_env.cc",
+          "status": "pass",
+          "seconds": 0.7673943749978207,
+          "diagnostics": ""
+        }
+      ],
+      "profiles": [
+        {
+          "source": "src/build_log.cc",
+          "seconds": 6.75999029900413,
+          "symbols": 1821,
+          "dependencies": 254,
+          "risks": [
+            "explicit C++ language linkage",
+            "inline namespace lookup",
+            "macro-expanded declaration",
+            "name lookup in expressions may change after merging",
+            "pragma state may cross source boundaries",
+            "return type alias needs canonical type resolution",
+            "unsupported declaration: AbiTagAttr",
+            "unsupported declaration: CXXConstructorDecl",
+            "unsupported declaration: CXXDestructorDecl",
+            "unsupported declaration: CXXMethodDecl",
+            "unsupported declaration: CXXRecordDecl",
+            "unsupported declaration: ClassTemplateDecl",
+            "unsupported declaration: ClassTemplatePartialSpecializationDecl",
+            "unsupported declaration: ClassTemplateSpecializationDecl",
+            "unsupported declaration: EnumDecl",
+            "unsupported declaration: FunctionTemplateDecl",
+            "unsupported declaration: TypeAliasTemplateDecl",
+            "unsupported declaration: UsingDecl",
+            "unsupported declaration: UsingDirectiveDecl",
+            "unsupported declaration: VarTemplateDecl",
+            "unsupported declaration: VarTemplatePartialSpecializationDecl",
+            "unsupported declaration: VarTemplateSpecializationDecl",
+            "unsupported declaration: VisibilityAttr"
+          ]
+        },
+        {
+          "source": "src/deps_log.cc",
+          "seconds": 6.31890613498399,
+          "symbols": 1448,
+          "dependencies": 212,
+          "risks": [
+            "explicit C++ language linkage",
+            "inline namespace lookup",
+            "macro-expanded declaration",
+            "name lookup in expressions may change after merging",
+            "pragma state may cross source boundaries",
+            "return type alias needs canonical type resolution",
+            "unsupported declaration: AbiTagAttr",
+            "unsupported declaration: CXXConstructorDecl",
+            "unsupported declaration: CXXDestructorDecl",
+            "unsupported declaration: CXXMethodDecl",
+            "unsupported declaration: CXXRecordDecl",
+            "unsupported declaration: ClassTemplateDecl",
+            "unsupported declaration: ClassTemplatePartialSpecializationDecl",
+            "unsupported declaration: ClassTemplateSpecializationDecl",
+            "unsupported declaration: EnumDecl",
+            "unsupported declaration: FunctionTemplateDecl",
+            "unsupported declaration: TypeAliasTemplateDecl",
+            "unsupported declaration: UsingDecl",
+            "unsupported declaration: UsingDirectiveDecl",
+            "unsupported declaration: VarTemplateDecl",
+            "unsupported declaration: VarTemplatePartialSpecializationDecl",
+            "unsupported declaration: VarTemplateSpecializationDecl",
+            "unsupported declaration: VisibilityAttr"
+          ]
+        },
+        {
+          "source": "src/disk_interface.cc",
+          "seconds": 4.0014639889704995,
+          "symbols": 1457,
+          "dependencies": 210,
+          "risks": [
+            "explicit C++ language linkage",
+            "inline namespace lookup",
+            "macro-expanded declaration",
+            "name lookup in expressions may change after merging",
+            "pragma state may cross source boundaries",
+            "return type alias needs canonical type resolution",
+            "unsupported declaration: AbiTagAttr",
+            "unsupported declaration: CXXConstructorDecl",
+            "unsupported declaration: CXXMethodDecl",
+            "unsupported declaration: CXXRecordDecl",
+            "unsupported declaration: ClassTemplateDecl",
+            "unsupported declaration: ClassTemplatePartialSpecializationDecl",
+            "unsupported declaration: ClassTemplateSpecializationDecl",
+            "unsupported declaration: EnumDecl",
+            "unsupported declaration: FunctionTemplateDecl",
+            "unsupported declaration: TypeAliasTemplateDecl",
+            "unsupported declaration: UsingDecl",
+            "unsupported declaration: UsingDirectiveDecl",
+            "unsupported declaration: VarTemplateDecl",
+            "unsupported declaration: VarTemplatePartialSpecializationDecl",
+            "unsupported declaration: VarTemplateSpecializationDecl",
+            "unsupported declaration: VisibilityAttr"
+          ]
+        },
+        {
+          "source": "src/eval_env.cc",
+          "seconds": 4.212861665000673,
+          "symbols": 1155,
+          "dependencies": 164,
+          "risks": [
+            "explicit C++ language linkage",
+            "inline namespace lookup",
+            "macro-expanded declaration",
+            "name lookup in expressions may change after merging",
+            "pragma state may cross source boundaries",
+            "return type alias needs canonical type resolution",
+            "unsupported declaration: AbiTagAttr",
+            "unsupported declaration: CXXMethodDecl",
+            "unsupported declaration: CXXRecordDecl",
+            "unsupported declaration: ClassTemplateDecl",
+            "unsupported declaration: ClassTemplatePartialSpecializationDecl",
+            "unsupported declaration: ClassTemplateSpecializationDecl",
+            "unsupported declaration: EnumDecl",
+            "unsupported declaration: FunctionTemplateDecl",
+            "unsupported declaration: TypeAliasTemplateDecl",
+            "unsupported declaration: UsingDecl",
+            "unsupported declaration: UsingDirectiveDecl",
+            "unsupported declaration: VarTemplateDecl",
+            "unsupported declaration: VarTemplatePartialSpecializationDecl",
+            "unsupported declaration: VarTemplateSpecializationDecl",
+            "unsupported declaration: VisibilityAttr"
+          ]
+        }
+      ],
+      "cases": [
+        {
+          "sources": [
+            "src/build_log.cc",
+            "src/deps_log.cc"
+          ],
+          "prediction": {
+            "status": "fail",
+            "reasons": [
+              "frontend fail"
+            ],
+            "elapsed_seconds": 1.0897096159751527,
+            "method": "frontend",
+            "cache_hit": false,
+            "diagnostics": "In file included from /tmp/jbh-compile-ebpp6_wz/jumbo.cpp:2:\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:171:36: error: reference to 'kFileSignature' is ambiguous\n  171 |   if (!valid_header || strcmp(buf, kFileSignature) != 0 ||\n      |                                    ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:37:12: note: candidate found by name lookup is 'kFileSignature'\n   37 | const char kFileSignature[] = \"# ninjadeps\\n\";\n      |            ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:55:12: note: candidate found by name lookup is '(anonymous namespace)::kFileSignature'\n   55 | const char kFileSignature[] = \"# ninja log v%d\\n\";\n      |            ^\nIn file included from /tmp/jbh-compile-ebpp6_wz/jumbo.cpp:2:\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:172:18: error: reference to 'kCurrentVersion' is ambiguous\n  172 |       version != kCurrentVersion) {\n      |                  ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:38:11: note: candidate found by name lookup is 'kCurrentVersion'\n   38 | const int kCurrentVersion = 4;\n      |           ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:57:11: note: candidate found by name lookup is '(anonymous namespace)::kCurrentVersion'\n   57 | const int kCurrentVersion = 6;\n      |           ^\nIn file included from /tmp/jbh-compile-ebpp6_wz/jumbo.cpp:2:\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:439:16: error: reference to 'kFileSignature' is ambiguous\n  439 |     if (fwrite(kFileSignature, sizeof(kFileSignature) - 1, 1, file_) < 1) {\n      |                ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:37:12: note: candidate found by name lookup is 'kFileSignature'\n   37 | const char kFileSignature[] = \"# ninjadeps\\n\";\n      |            ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:55:12: note: candidate found by name lookup is '(anonymous namespace)::kFileSignature'\n   55 | const char kFileSignature[] = \"# ninja log v%d\\n\";\n      |            ^\nIn file included from /tmp/jbh-compile-ebpp6_wz/jumbo.cpp:2:\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:439:39: error: reference to 'kFileSignature' is ambiguous\n  439 |     if (fwrite(kFileSignature, sizeof(kFileSignature) - 1, 1, file_) < 1) {\n      |                                       ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:37:12: note: candidate found by name lookup is 'kFileSignature'\n   37 | const char kFileSignature[] = \"# ninjadeps\\n\";\n      |            ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:55:12: note: candidate found by name lookup is '(anonymous namespace)::kFileSignature'\n   55 | const char kFileSignature[] = \"# ninja log v%d\\n\";\n      |            ^\nIn file included from /tmp/jbh-compile-ebpp6_wz/jumbo.cpp:2:\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:439:39: error: unknown type name 'kFileSignature'\n  439 |     if (fwrite(kFileSignature, sizeof(kFileSignature) - 1, 1, file_) < 1) {\n      |                                       ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:442:17: error: reference to 'kCurrentVersion' is ambiguous\n  442 |     if (fwrite(&kCurrentVersion, 4, 1, file_) < 1) {\n      |                 ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:38:11: note: candidate found by name lookup is 'kCurrentVersion'\n   38 | const int kCurrentVersion = 4;\n      |           ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:57:11: note: candidate found by name lookup is '(anonymous namespace)::kCurrentVersion'\n   57 | const int kCurrentVersion = 6;\n      |           ^\n6 errors generated.\n"
+          },
+          "compiler": {
+            "status": "fail",
+            "seconds": 1.0879786150180735,
+            "diagnostics": "In file included from /tmp/jbh-compile-1xl_ymg4/jumbo.cpp:2:\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:171:36: error: reference to 'kFileSignature' is ambiguous\n  171 |   if (!valid_header || strcmp(buf, kFileSignature) != 0 ||\n      |                                    ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:37:12: note: candidate found by name lookup is 'kFileSignature'\n   37 | const char kFileSignature[] = \"# ninjadeps\\n\";\n      |            ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:55:12: note: candidate found by name lookup is '(anonymous namespace)::kFileSignature'\n   55 | const char kFileSignature[] = \"# ninja log v%d\\n\";\n      |            ^\nIn file included from /tmp/jbh-compile-1xl_ymg4/jumbo.cpp:2:\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:172:18: error: reference to 'kCurrentVersion' is ambiguous\n  172 |       version != kCurrentVersion) {\n      |                  ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:38:11: note: candidate found by name lookup is 'kCurrentVersion'\n   38 | const int kCurrentVersion = 4;\n      |           ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:57:11: note: candidate found by name lookup is '(anonymous namespace)::kCurrentVersion'\n   57 | const int kCurrentVersion = 6;\n      |           ^\nIn file included from /tmp/jbh-compile-1xl_ymg4/jumbo.cpp:2:\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:439:16: error: reference to 'kFileSignature' is ambiguous\n  439 |     if (fwrite(kFileSignature, sizeof(kFileSignature) - 1, 1, file_) < 1) {\n      |                ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:37:12: note: candidate found by name lookup is 'kFileSignature'\n   37 | const char kFileSignature[] = \"# ninjadeps\\n\";\n      |            ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:55:12: note: candidate found by name lookup is '(anonymous namespace)::kFileSignature'\n   55 | const char kFileSignature[] = \"# ninja log v%d\\n\";\n      |            ^\nIn file included from /tmp/jbh-compile-1xl_ymg4/jumbo.cpp:2:\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:439:39: error: reference to 'kFileSignature' is ambiguous\n  439 |     if (fwrite(kFileSignature, sizeof(kFileSignature) - 1, 1, file_) < 1) {\n      |                                       ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:37:12: note: candidate found by name lookup is 'kFileSignature'\n   37 | const char kFileSignature[] = \"# ninjadeps\\n\";\n      |            ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:55:12: note: candidate found by name lookup is '(anonymous namespace)::kFileSignature'\n   55 | const char kFileSignature[] = \"# ninja log v%d\\n\";\n      |            ^\nIn file included from /tmp/jbh-compile-1xl_ymg4/jumbo.cpp:2:\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:439:39: error: unknown type name 'kFileSignature'\n  439 |     if (fwrite(kFileSignature, sizeof(kFileSignature) - 1, 1, file_) < 1) {\n      |                                       ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:442:17: error: reference to 'kCurrentVersion' is ambiguous\n  442 |     if (fwrite(&kCurrentVersion, 4, 1, file_) < 1) {\n      |                 ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:38:11: note: candidate found by name lookup is 'kCurrentVersion'\n   38 | const int kCurrentVersion = 4;\n      |           ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:57:11: note: candidate found by name lookup is '(anonymous namespace)::kCurrentVersion'\n   57 | const int kCurrentVersion = 6;\n      |           ^\n6 errors generated.\n"
+          }
+        },
+        {
+          "sources": [
+            "src/deps_log.cc",
+            "src/build_log.cc"
+          ],
+          "prediction": {
+            "status": "fail",
+            "reasons": [
+              "frontend fail"
+            ],
+            "elapsed_seconds": 1.290402676037047,
+            "method": "frontend",
+            "cache_hit": false,
+            "diagnostics": "In file included from /tmp/jbh-compile-4jjdu289/jumbo.cpp:2:\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:203:28: error: reference to 'kFileSignature' is ambiguous\n  203 |     if (fprintf(log_file_, kFileSignature, kCurrentVersion) < 0) {\n      |                            ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:37:12: note: candidate found by name lookup is 'kFileSignature'\n   37 | const char kFileSignature[] = \"# ninjadeps\\n\";\n      |            ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:55:12: note: candidate found by name lookup is '(anonymous namespace)::kFileSignature'\n   55 | const char kFileSignature[] = \"# ninja log v%d\\n\";\n      |            ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:203:44: error: reference to 'kCurrentVersion' is ambiguous\n  203 |     if (fprintf(log_file_, kFileSignature, kCurrentVersion) < 0) {\n      |                                            ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:38:11: note: candidate found by name lookup is 'kCurrentVersion'\n   38 | const int kCurrentVersion = 4;\n      |           ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:57:11: note: candidate found by name lookup is '(anonymous namespace)::kCurrentVersion'\n   57 | const int kCurrentVersion = 6;\n      |           ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:280:26: error: reference to 'kFileSignature' is ambiguous\n  280 |       sscanf(line_start, kFileSignature, &log_version);\n      |                          ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:37:12: note: candidate found by name lookup is 'kFileSignature'\n   37 | const char kFileSignature[] = \"# ninjadeps\\n\";\n      |            ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:55:12: note: candidate found by name lookup is '(anonymous namespace)::kFileSignature'\n   55 | const char kFileSignature[] = \"# ninja log v%d\\n\";\n      |            ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:287:32: error: reference to 'kCurrentVersion' is ambiguous\n  287 |       } else if (log_version > kCurrentVersion) {\n      |                                ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:38:11: note: candidate found by name lookup is 'kCurrentVersion'\n   38 | const int kCurrentVersion = 4;\n      |           ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:57:11: note: candidate found by name lookup is '(anonymous namespace)::kCurrentVersion'\n   57 | const int kCurrentVersion = 6;\n      |           ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:369:21: error: reference to 'kCurrentVersion' is ambiguous\n  369 |   if (log_version < kCurrentVersion) {\n      |                     ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:38:11: note: candidate found by name lookup is 'kCurrentVersion'\n   38 | const int kCurrentVersion = 4;\n      |           ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:57:11: note: candidate found by name lookup is '(anonymous namespace)::kCurrentVersion'\n   57 | const int kCurrentVersion = 6;\n      |           ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:369:21: error: reference to 'kCurrentVersion' is ambiguous\n  369 |   if (log_version < kCurrentVersion) {\n      |                     ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:38:11: note: candidate found by name lookup is 'kCurrentVersion'\n   38 | const int kCurrentVersion = 4;\n      |           ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:57:11: note: candidate found by name lookup is '(anonymous namespace)::kCurrentVersion'\n   57 | const int kCurrentVersion = 6;\n      |           ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:404:18: error: reference to 'kFileSignature' is ambiguous\n  404 |   if (fprintf(f, kFileSignature, kCurrentVersion) < 0) {\n      |                  ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:37:12: note: candidate found by name lookup is 'kFileSignature'\n   37 | const char kFileSignature[] = \"# ninjadeps\\n\";\n      |            ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:55:12: note: candidate found by name lookup is '(anonymous namespace)::kFileSignature'\n   55 | const char kFileSignature[] = \"# ninja log v%d\\n\";\n      |            ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:404:34: error: reference to 'kCurrentVersion' is ambiguous\n  404 |   if (fprintf(f, kFileSignature, kCurrentVersion) < 0) {\n      |                                  ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:38:11: note: candidate found by name lookup is 'kCurrentVersion'\n   38 | const int kCurrentVersion = 4;\n      |           ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:57:11: note: candidate found by name lookup is '(anonymous namespace)::kCurrentVersion'\n   57 | const int kCurrentVersion = 6;\n      |           ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:455:18: error: reference to 'kFileSignature' is ambiguous\n  455 |   if (fprintf(f, kFileSignature, kCurrentVersion) < 0) {\n      |                  ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:37:12: note: candidate found by name lookup is 'kFileSignature'\n   37 | const char kFileSignature[] = \"# ninjadeps\\n\";\n      |            ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:55:12: note: candidate found by name lookup is '(anonymous namespace)::kFileSignature'\n   55 | const char kFileSignature[] = \"# ninja log v%d\\n\";\n      |            ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:455:34: error: reference to 'kCurrentVersion' is ambiguous\n  455 |   if (fprintf(f, kFileSignature, kCurrentVersion) < 0) {\n      |                                  ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:38:11: note: candidate found by name lookup is 'kCurrentVersion'\n   38 | const int kCurrentVersion = 4;\n      |           ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:57:11: note: candidate found by name lookup is '(anonymous namespace)::kCurrentVersion'\n   57 | const int kCurrentVersion = 6;\n      |           ^\n10 errors generated.\n"
+          },
+          "compiler": {
+            "status": "fail",
+            "seconds": 1.0645729810348712,
+            "diagnostics": "In file included from /tmp/jbh-compile-hck6iltn/jumbo.cpp:2:\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:203:28: error: reference to 'kFileSignature' is ambiguous\n  203 |     if (fprintf(log_file_, kFileSignature, kCurrentVersion) < 0) {\n      |                            ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:37:12: note: candidate found by name lookup is 'kFileSignature'\n   37 | const char kFileSignature[] = \"# ninjadeps\\n\";\n      |            ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:55:12: note: candidate found by name lookup is '(anonymous namespace)::kFileSignature'\n   55 | const char kFileSignature[] = \"# ninja log v%d\\n\";\n      |            ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:203:44: error: reference to 'kCurrentVersion' is ambiguous\n  203 |     if (fprintf(log_file_, kFileSignature, kCurrentVersion) < 0) {\n      |                                            ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:38:11: note: candidate found by name lookup is 'kCurrentVersion'\n   38 | const int kCurrentVersion = 4;\n      |           ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:57:11: note: candidate found by name lookup is '(anonymous namespace)::kCurrentVersion'\n   57 | const int kCurrentVersion = 6;\n      |           ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:280:26: error: reference to 'kFileSignature' is ambiguous\n  280 |       sscanf(line_start, kFileSignature, &log_version);\n      |                          ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:37:12: note: candidate found by name lookup is 'kFileSignature'\n   37 | const char kFileSignature[] = \"# ninjadeps\\n\";\n      |            ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:55:12: note: candidate found by name lookup is '(anonymous namespace)::kFileSignature'\n   55 | const char kFileSignature[] = \"# ninja log v%d\\n\";\n      |            ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:287:32: error: reference to 'kCurrentVersion' is ambiguous\n  287 |       } else if (log_version > kCurrentVersion) {\n      |                                ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:38:11: note: candidate found by name lookup is 'kCurrentVersion'\n   38 | const int kCurrentVersion = 4;\n      |           ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:57:11: note: candidate found by name lookup is '(anonymous namespace)::kCurrentVersion'\n   57 | const int kCurrentVersion = 6;\n      |           ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:369:21: error: reference to 'kCurrentVersion' is ambiguous\n  369 |   if (log_version < kCurrentVersion) {\n      |                     ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:38:11: note: candidate found by name lookup is 'kCurrentVersion'\n   38 | const int kCurrentVersion = 4;\n      |           ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:57:11: note: candidate found by name lookup is '(anonymous namespace)::kCurrentVersion'\n   57 | const int kCurrentVersion = 6;\n      |           ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:369:21: error: reference to 'kCurrentVersion' is ambiguous\n  369 |   if (log_version < kCurrentVersion) {\n      |                     ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:38:11: note: candidate found by name lookup is 'kCurrentVersion'\n   38 | const int kCurrentVersion = 4;\n      |           ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:57:11: note: candidate found by name lookup is '(anonymous namespace)::kCurrentVersion'\n   57 | const int kCurrentVersion = 6;\n      |           ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:404:18: error: reference to 'kFileSignature' is ambiguous\n  404 |   if (fprintf(f, kFileSignature, kCurrentVersion) < 0) {\n      |                  ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:37:12: note: candidate found by name lookup is 'kFileSignature'\n   37 | const char kFileSignature[] = \"# ninjadeps\\n\";\n      |            ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:55:12: note: candidate found by name lookup is '(anonymous namespace)::kFileSignature'\n   55 | const char kFileSignature[] = \"# ninja log v%d\\n\";\n      |            ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:404:34: error: reference to 'kCurrentVersion' is ambiguous\n  404 |   if (fprintf(f, kFileSignature, kCurrentVersion) < 0) {\n      |                                  ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:38:11: note: candidate found by name lookup is 'kCurrentVersion'\n   38 | const int kCurrentVersion = 4;\n      |           ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:57:11: note: candidate found by name lookup is '(anonymous namespace)::kCurrentVersion'\n   57 | const int kCurrentVersion = 6;\n      |           ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:455:18: error: reference to 'kFileSignature' is ambiguous\n  455 |   if (fprintf(f, kFileSignature, kCurrentVersion) < 0) {\n      |                  ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:37:12: note: candidate found by name lookup is 'kFileSignature'\n   37 | const char kFileSignature[] = \"# ninjadeps\\n\";\n      |            ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:55:12: note: candidate found by name lookup is '(anonymous namespace)::kFileSignature'\n   55 | const char kFileSignature[] = \"# ninja log v%d\\n\";\n      |            ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:455:34: error: reference to 'kCurrentVersion' is ambiguous\n  455 |   if (fprintf(f, kFileSignature, kCurrentVersion) < 0) {\n      |                                  ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:38:11: note: candidate found by name lookup is 'kCurrentVersion'\n   38 | const int kCurrentVersion = 4;\n      |           ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:57:11: note: candidate found by name lookup is '(anonymous namespace)::kCurrentVersion'\n   57 | const int kCurrentVersion = 6;\n      |           ^\n10 errors generated.\n"
+          }
+        },
+        {
+          "sources": [
+            "src/build_log.cc",
+            "src/disk_interface.cc"
+          ],
+          "prediction": {
+            "status": "pass",
+            "reasons": [
+              "frontend pass"
+            ],
+            "elapsed_seconds": 0.936755663016811,
+            "method": "frontend",
+            "cache_hit": false,
+            "diagnostics": ""
+          },
+          "compiler": {
+            "status": "pass",
+            "seconds": 0.9345942210056819,
+            "diagnostics": ""
+          }
+        },
+        {
+          "sources": [
+            "src/disk_interface.cc",
+            "src/build_log.cc"
+          ],
+          "prediction": {
+            "status": "pass",
+            "reasons": [
+              "frontend pass"
+            ],
+            "elapsed_seconds": 0.9720003780093975,
+            "method": "frontend",
+            "cache_hit": false,
+            "diagnostics": ""
+          },
+          "compiler": {
+            "status": "pass",
+            "seconds": 0.9469085879973136,
+            "diagnostics": ""
+          }
+        },
+        {
+          "sources": [
+            "src/build_log.cc",
+            "src/eval_env.cc"
+          ],
+          "prediction": {
+            "status": "pass",
+            "reasons": [
+              "frontend pass"
+            ],
+            "elapsed_seconds": 1.1635786530096084,
+            "method": "frontend",
+            "cache_hit": false,
+            "diagnostics": ""
+          },
+          "compiler": {
+            "status": "pass",
+            "seconds": 1.3225128080230206,
+            "diagnostics": ""
+          }
+        },
+        {
+          "sources": [
+            "src/eval_env.cc",
+            "src/build_log.cc"
+          ],
+          "prediction": {
+            "status": "pass",
+            "reasons": [
+              "frontend pass"
+            ],
+            "elapsed_seconds": 1.1020469409995712,
+            "method": "frontend",
+            "cache_hit": false,
+            "diagnostics": ""
+          },
+          "compiler": {
+            "status": "pass",
+            "seconds": 1.0446293670102023,
+            "diagnostics": ""
+          }
+        },
+        {
+          "sources": [
+            "src/deps_log.cc",
+            "src/disk_interface.cc"
+          ],
+          "prediction": {
+            "status": "pass",
+            "reasons": [
+              "frontend pass"
+            ],
+            "elapsed_seconds": 0.7607553210109472,
+            "method": "frontend",
+            "cache_hit": false,
+            "diagnostics": ""
+          },
+          "compiler": {
+            "status": "pass",
+            "seconds": 0.7818486669566482,
+            "diagnostics": ""
+          }
+        },
+        {
+          "sources": [
+            "src/disk_interface.cc",
+            "src/deps_log.cc"
+          ],
+          "prediction": {
+            "status": "pass",
+            "reasons": [
+              "frontend pass"
+            ],
+            "elapsed_seconds": 0.7776006589992903,
+            "method": "frontend",
+            "cache_hit": false,
+            "diagnostics": ""
+          },
+          "compiler": {
+            "status": "pass",
+            "seconds": 0.7881428370019421,
+            "diagnostics": ""
+          }
+        },
+        {
+          "sources": [
+            "src/deps_log.cc",
+            "src/eval_env.cc"
+          ],
+          "prediction": {
+            "status": "pass",
+            "reasons": [
+              "frontend pass"
+            ],
+            "elapsed_seconds": 0.9927093400037847,
+            "method": "frontend",
+            "cache_hit": false,
+            "diagnostics": ""
+          },
+          "compiler": {
+            "status": "pass",
+            "seconds": 1.0659998210030608,
+            "diagnostics": ""
+          }
+        },
+        {
+          "sources": [
+            "src/eval_env.cc",
+            "src/deps_log.cc"
+          ],
+          "prediction": {
+            "status": "pass",
+            "reasons": [
+              "frontend pass"
+            ],
+            "elapsed_seconds": 1.0133064860128798,
+            "method": "frontend",
+            "cache_hit": false,
+            "diagnostics": ""
+          },
+          "compiler": {
+            "status": "pass",
+            "seconds": 1.178114567999728,
+            "diagnostics": ""
+          }
+        },
+        {
+          "sources": [
+            "src/disk_interface.cc",
+            "src/eval_env.cc"
+          ],
+          "prediction": {
+            "status": "pass",
+            "reasons": [
+              "frontend pass"
+            ],
+            "elapsed_seconds": 0.7491210130392574,
+            "method": "frontend",
+            "cache_hit": false,
+            "diagnostics": ""
+          },
+          "compiler": {
+            "status": "pass",
+            "seconds": 0.7520239299628884,
+            "diagnostics": ""
+          }
+        },
+        {
+          "sources": [
+            "src/eval_env.cc",
+            "src/disk_interface.cc"
+          ],
+          "prediction": {
+            "status": "pass",
+            "reasons": [
+              "frontend pass"
+            ],
+            "elapsed_seconds": 0.7745017469860613,
+            "method": "frontend",
+            "cache_hit": false,
+            "diagnostics": ""
+          },
+          "compiler": {
+            "status": "pass",
+            "seconds": 0.731578104023356,
+            "diagnostics": ""
+          }
+        },
+        {
+          "sources": [
+            "src/build_log.cc",
+            "src/deps_log.cc",
+            "src/disk_interface.cc"
+          ],
+          "prediction": {
+            "status": "fail",
+            "reasons": [
+              "frontend fail"
+            ],
+            "elapsed_seconds": 1.0230372350197285,
+            "method": "frontend",
+            "cache_hit": false,
+            "diagnostics": "In file included from /tmp/jbh-compile-qa5v79zc/jumbo.cpp:2:\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:171:36: error: reference to 'kFileSignature' is ambiguous\n  171 |   if (!valid_header || strcmp(buf, kFileSignature) != 0 ||\n      |                                    ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:37:12: note: candidate found by name lookup is 'kFileSignature'\n   37 | const char kFileSignature[] = \"# ninjadeps\\n\";\n      |            ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:55:12: note: candidate found by name lookup is '(anonymous namespace)::kFileSignature'\n   55 | const char kFileSignature[] = \"# ninja log v%d\\n\";\n      |            ^\nIn file included from /tmp/jbh-compile-qa5v79zc/jumbo.cpp:2:\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:172:18: error: reference to 'kCurrentVersion' is ambiguous\n  172 |       version != kCurrentVersion) {\n      |                  ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:38:11: note: candidate found by name lookup is 'kCurrentVersion'\n   38 | const int kCurrentVersion = 4;\n      |           ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:57:11: note: candidate found by name lookup is '(anonymous namespace)::kCurrentVersion'\n   57 | const int kCurrentVersion = 6;\n      |           ^\nIn file included from /tmp/jbh-compile-qa5v79zc/jumbo.cpp:2:\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:439:16: error: reference to 'kFileSignature' is ambiguous\n  439 |     if (fwrite(kFileSignature, sizeof(kFileSignature) - 1, 1, file_) < 1) {\n      |                ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:37:12: note: candidate found by name lookup is 'kFileSignature'\n   37 | const char kFileSignature[] = \"# ninjadeps\\n\";\n      |            ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:55:12: note: candidate found by name lookup is '(anonymous namespace)::kFileSignature'\n   55 | const char kFileSignature[] = \"# ninja log v%d\\n\";\n      |            ^\nIn file included from /tmp/jbh-compile-qa5v79zc/jumbo.cpp:2:\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:439:39: error: reference to 'kFileSignature' is ambiguous\n  439 |     if (fwrite(kFileSignature, sizeof(kFileSignature) - 1, 1, file_) < 1) {\n      |                                       ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:37:12: note: candidate found by name lookup is 'kFileSignature'\n   37 | const char kFileSignature[] = \"# ninjadeps\\n\";\n      |            ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:55:12: note: candidate found by name lookup is '(anonymous namespace)::kFileSignature'\n   55 | const char kFileSignature[] = \"# ninja log v%d\\n\";\n      |            ^\nIn file included from /tmp/jbh-compile-qa5v79zc/jumbo.cpp:2:\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:439:39: error: unknown type name 'kFileSignature'\n  439 |     if (fwrite(kFileSignature, sizeof(kFileSignature) - 1, 1, file_) < 1) {\n      |                                       ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:442:17: error: reference to 'kCurrentVersion' is ambiguous\n  442 |     if (fwrite(&kCurrentVersion, 4, 1, file_) < 1) {\n      |                 ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:38:11: note: candidate found by name lookup is 'kCurrentVersion'\n   38 | const int kCurrentVersion = 4;\n      |           ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:57:11: note: candidate found by name lookup is '(anonymous namespace)::kCurrentVersion'\n   57 | const int kCurrentVersion = 6;\n      |           ^\n6 errors generated.\n"
+          },
+          "compiler": {
+            "status": "fail",
+            "seconds": 0.899403468996752,
+            "diagnostics": "In file included from /tmp/jbh-compile-2_4c2lvn/jumbo.cpp:2:\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:171:36: error: reference to 'kFileSignature' is ambiguous\n  171 |   if (!valid_header || strcmp(buf, kFileSignature) != 0 ||\n      |                                    ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:37:12: note: candidate found by name lookup is 'kFileSignature'\n   37 | const char kFileSignature[] = \"# ninjadeps\\n\";\n      |            ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:55:12: note: candidate found by name lookup is '(anonymous namespace)::kFileSignature'\n   55 | const char kFileSignature[] = \"# ninja log v%d\\n\";\n      |            ^\nIn file included from /tmp/jbh-compile-2_4c2lvn/jumbo.cpp:2:\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:172:18: error: reference to 'kCurrentVersion' is ambiguous\n  172 |       version != kCurrentVersion) {\n      |                  ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:38:11: note: candidate found by name lookup is 'kCurrentVersion'\n   38 | const int kCurrentVersion = 4;\n      |           ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:57:11: note: candidate found by name lookup is '(anonymous namespace)::kCurrentVersion'\n   57 | const int kCurrentVersion = 6;\n      |           ^\nIn file included from /tmp/jbh-compile-2_4c2lvn/jumbo.cpp:2:\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:439:16: error: reference to 'kFileSignature' is ambiguous\n  439 |     if (fwrite(kFileSignature, sizeof(kFileSignature) - 1, 1, file_) < 1) {\n      |                ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:37:12: note: candidate found by name lookup is 'kFileSignature'\n   37 | const char kFileSignature[] = \"# ninjadeps\\n\";\n      |            ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:55:12: note: candidate found by name lookup is '(anonymous namespace)::kFileSignature'\n   55 | const char kFileSignature[] = \"# ninja log v%d\\n\";\n      |            ^\nIn file included from /tmp/jbh-compile-2_4c2lvn/jumbo.cpp:2:\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:439:39: error: reference to 'kFileSignature' is ambiguous\n  439 |     if (fwrite(kFileSignature, sizeof(kFileSignature) - 1, 1, file_) < 1) {\n      |                                       ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:37:12: note: candidate found by name lookup is 'kFileSignature'\n   37 | const char kFileSignature[] = \"# ninjadeps\\n\";\n      |            ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:55:12: note: candidate found by name lookup is '(anonymous namespace)::kFileSignature'\n   55 | const char kFileSignature[] = \"# ninja log v%d\\n\";\n      |            ^\nIn file included from /tmp/jbh-compile-2_4c2lvn/jumbo.cpp:2:\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:439:39: error: unknown type name 'kFileSignature'\n  439 |     if (fwrite(kFileSignature, sizeof(kFileSignature) - 1, 1, file_) < 1) {\n      |                                       ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:442:17: error: reference to 'kCurrentVersion' is ambiguous\n  442 |     if (fwrite(&kCurrentVersion, 4, 1, file_) < 1) {\n      |                 ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:38:11: note: candidate found by name lookup is 'kCurrentVersion'\n   38 | const int kCurrentVersion = 4;\n      |           ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:57:11: note: candidate found by name lookup is '(anonymous namespace)::kCurrentVersion'\n   57 | const int kCurrentVersion = 6;\n      |           ^\n6 errors generated.\n"
+          }
+        },
+        {
+          "sources": [
+            "src/disk_interface.cc",
+            "src/deps_log.cc",
+            "src/build_log.cc"
+          ],
+          "prediction": {
+            "status": "fail",
+            "reasons": [
+              "frontend fail"
+            ],
+            "elapsed_seconds": 0.9569989569718018,
+            "method": "frontend",
+            "cache_hit": false,
+            "diagnostics": "In file included from /tmp/jbh-compile-gatxlk1w/jumbo.cpp:3:\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:203:28: error: reference to 'kFileSignature' is ambiguous\n  203 |     if (fprintf(log_file_, kFileSignature, kCurrentVersion) < 0) {\n      |                            ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:37:12: note: candidate found by name lookup is 'kFileSignature'\n   37 | const char kFileSignature[] = \"# ninjadeps\\n\";\n      |            ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:55:12: note: candidate found by name lookup is '(anonymous namespace)::kFileSignature'\n   55 | const char kFileSignature[] = \"# ninja log v%d\\n\";\n      |            ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:203:44: error: reference to 'kCurrentVersion' is ambiguous\n  203 |     if (fprintf(log_file_, kFileSignature, kCurrentVersion) < 0) {\n      |                                            ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:38:11: note: candidate found by name lookup is 'kCurrentVersion'\n   38 | const int kCurrentVersion = 4;\n      |           ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:57:11: note: candidate found by name lookup is '(anonymous namespace)::kCurrentVersion'\n   57 | const int kCurrentVersion = 6;\n      |           ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:280:26: error: reference to 'kFileSignature' is ambiguous\n  280 |       sscanf(line_start, kFileSignature, &log_version);\n      |                          ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:37:12: note: candidate found by name lookup is 'kFileSignature'\n   37 | const char kFileSignature[] = \"# ninjadeps\\n\";\n      |            ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:55:12: note: candidate found by name lookup is '(anonymous namespace)::kFileSignature'\n   55 | const char kFileSignature[] = \"# ninja log v%d\\n\";\n      |            ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:287:32: error: reference to 'kCurrentVersion' is ambiguous\n  287 |       } else if (log_version > kCurrentVersion) {\n      |                                ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:38:11: note: candidate found by name lookup is 'kCurrentVersion'\n   38 | const int kCurrentVersion = 4;\n      |           ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:57:11: note: candidate found by name lookup is '(anonymous namespace)::kCurrentVersion'\n   57 | const int kCurrentVersion = 6;\n      |           ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:369:21: error: reference to 'kCurrentVersion' is ambiguous\n  369 |   if (log_version < kCurrentVersion) {\n      |                     ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:38:11: note: candidate found by name lookup is 'kCurrentVersion'\n   38 | const int kCurrentVersion = 4;\n      |           ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:57:11: note: candidate found by name lookup is '(anonymous namespace)::kCurrentVersion'\n   57 | const int kCurrentVersion = 6;\n      |           ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:369:21: error: reference to 'kCurrentVersion' is ambiguous\n  369 |   if (log_version < kCurrentVersion) {\n      |                     ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:38:11: note: candidate found by name lookup is 'kCurrentVersion'\n   38 | const int kCurrentVersion = 4;\n      |           ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:57:11: note: candidate found by name lookup is '(anonymous namespace)::kCurrentVersion'\n   57 | const int kCurrentVersion = 6;\n      |           ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:404:18: error: reference to 'kFileSignature' is ambiguous\n  404 |   if (fprintf(f, kFileSignature, kCurrentVersion) < 0) {\n      |                  ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:37:12: note: candidate found by name lookup is 'kFileSignature'\n   37 | const char kFileSignature[] = \"# ninjadeps\\n\";\n      |            ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:55:12: note: candidate found by name lookup is '(anonymous namespace)::kFileSignature'\n   55 | const char kFileSignature[] = \"# ninja log v%d\\n\";\n      |            ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:404:34: error: reference to 'kCurrentVersion' is ambiguous\n  404 |   if (fprintf(f, kFileSignature, kCurrentVersion) < 0) {\n      |                                  ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:38:11: note: candidate found by name lookup is 'kCurrentVersion'\n   38 | const int kCurrentVersion = 4;\n      |           ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:57:11: note: candidate found by name lookup is '(anonymous namespace)::kCurrentVersion'\n   57 | const int kCurrentVersion = 6;\n      |           ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:455:18: error: reference to 'kFileSignature' is ambiguous\n  455 |   if (fprintf(f, kFileSignature, kCurrentVersion) < 0) {\n      |                  ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:37:12: note: candidate found by name lookup is 'kFileSignature'\n   37 | const char kFileSignature[] = \"# ninjadeps\\n\";\n      |            ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:55:12: note: candidate found by name lookup is '(anonymous namespace)::kFileSignature'\n   55 | const char kFileSignature[] = \"# ninja log v%d\\n\";\n      |            ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:455:34: error: reference to 'kCurrentVersion' is ambiguous\n  455 |   if (fprintf(f, kFileSignature, kCurrentVersion) < 0) {\n      |                                  ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:38:11: note: candidate found by name lookup is 'kCurrentVersion'\n   38 | const int kCurrentVersion = 4;\n      |           ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:57:11: note: candidate found by name lookup is '(anonymous namespace)::kCurrentVersion'\n   57 | const int kCurrentVersion = 6;\n      |           ^\n10 errors generated.\n"
+          },
+          "compiler": {
+            "status": "fail",
+            "seconds": 1.0750265420065261,
+            "diagnostics": "In file included from /tmp/jbh-compile-98056rv6/jumbo.cpp:3:\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:203:28: error: reference to 'kFileSignature' is ambiguous\n  203 |     if (fprintf(log_file_, kFileSignature, kCurrentVersion) < 0) {\n      |                            ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:37:12: note: candidate found by name lookup is 'kFileSignature'\n   37 | const char kFileSignature[] = \"# ninjadeps\\n\";\n      |            ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:55:12: note: candidate found by name lookup is '(anonymous namespace)::kFileSignature'\n   55 | const char kFileSignature[] = \"# ninja log v%d\\n\";\n      |            ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:203:44: error: reference to 'kCurrentVersion' is ambiguous\n  203 |     if (fprintf(log_file_, kFileSignature, kCurrentVersion) < 0) {\n      |                                            ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:38:11: note: candidate found by name lookup is 'kCurrentVersion'\n   38 | const int kCurrentVersion = 4;\n      |           ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:57:11: note: candidate found by name lookup is '(anonymous namespace)::kCurrentVersion'\n   57 | const int kCurrentVersion = 6;\n      |           ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:280:26: error: reference to 'kFileSignature' is ambiguous\n  280 |       sscanf(line_start, kFileSignature, &log_version);\n      |                          ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:37:12: note: candidate found by name lookup is 'kFileSignature'\n   37 | const char kFileSignature[] = \"# ninjadeps\\n\";\n      |            ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:55:12: note: candidate found by name lookup is '(anonymous namespace)::kFileSignature'\n   55 | const char kFileSignature[] = \"# ninja log v%d\\n\";\n      |            ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:287:32: error: reference to 'kCurrentVersion' is ambiguous\n  287 |       } else if (log_version > kCurrentVersion) {\n      |                                ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:38:11: note: candidate found by name lookup is 'kCurrentVersion'\n   38 | const int kCurrentVersion = 4;\n      |           ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:57:11: note: candidate found by name lookup is '(anonymous namespace)::kCurrentVersion'\n   57 | const int kCurrentVersion = 6;\n      |           ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:369:21: error: reference to 'kCurrentVersion' is ambiguous\n  369 |   if (log_version < kCurrentVersion) {\n      |                     ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:38:11: note: candidate found by name lookup is 'kCurrentVersion'\n   38 | const int kCurrentVersion = 4;\n      |           ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:57:11: note: candidate found by name lookup is '(anonymous namespace)::kCurrentVersion'\n   57 | const int kCurrentVersion = 6;\n      |           ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:369:21: error: reference to 'kCurrentVersion' is ambiguous\n  369 |   if (log_version < kCurrentVersion) {\n      |                     ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:38:11: note: candidate found by name lookup is 'kCurrentVersion'\n   38 | const int kCurrentVersion = 4;\n      |           ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:57:11: note: candidate found by name lookup is '(anonymous namespace)::kCurrentVersion'\n   57 | const int kCurrentVersion = 6;\n      |           ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:404:18: error: reference to 'kFileSignature' is ambiguous\n  404 |   if (fprintf(f, kFileSignature, kCurrentVersion) < 0) {\n      |                  ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:37:12: note: candidate found by name lookup is 'kFileSignature'\n   37 | const char kFileSignature[] = \"# ninjadeps\\n\";\n      |            ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:55:12: note: candidate found by name lookup is '(anonymous namespace)::kFileSignature'\n   55 | const char kFileSignature[] = \"# ninja log v%d\\n\";\n      |            ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:404:34: error: reference to 'kCurrentVersion' is ambiguous\n  404 |   if (fprintf(f, kFileSignature, kCurrentVersion) < 0) {\n      |                                  ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:38:11: note: candidate found by name lookup is 'kCurrentVersion'\n   38 | const int kCurrentVersion = 4;\n      |           ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:57:11: note: candidate found by name lookup is '(anonymous namespace)::kCurrentVersion'\n   57 | const int kCurrentVersion = 6;\n      |           ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:455:18: error: reference to 'kFileSignature' is ambiguous\n  455 |   if (fprintf(f, kFileSignature, kCurrentVersion) < 0) {\n      |                  ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:37:12: note: candidate found by name lookup is 'kFileSignature'\n   37 | const char kFileSignature[] = \"# ninjadeps\\n\";\n      |            ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:55:12: note: candidate found by name lookup is '(anonymous namespace)::kFileSignature'\n   55 | const char kFileSignature[] = \"# ninja log v%d\\n\";\n      |            ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:455:34: error: reference to 'kCurrentVersion' is ambiguous\n  455 |   if (fprintf(f, kFileSignature, kCurrentVersion) < 0) {\n      |                                  ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:38:11: note: candidate found by name lookup is 'kCurrentVersion'\n   38 | const int kCurrentVersion = 4;\n      |           ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:57:11: note: candidate found by name lookup is '(anonymous namespace)::kCurrentVersion'\n   57 | const int kCurrentVersion = 6;\n      |           ^\n10 errors generated.\n"
+          }
+        },
+        {
+          "sources": [
+            "src/build_log.cc",
+            "src/deps_log.cc",
+            "src/eval_env.cc"
+          ],
+          "prediction": {
+            "status": "fail",
+            "reasons": [
+              "frontend fail"
+            ],
+            "elapsed_seconds": 1.237274127022829,
+            "method": "frontend",
+            "cache_hit": false,
+            "diagnostics": "In file included from /tmp/jbh-compile-d17iu9ks/jumbo.cpp:2:\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:171:36: error: reference to 'kFileSignature' is ambiguous\n  171 |   if (!valid_header || strcmp(buf, kFileSignature) != 0 ||\n      |                                    ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:37:12: note: candidate found by name lookup is 'kFileSignature'\n   37 | const char kFileSignature[] = \"# ninjadeps\\n\";\n      |            ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:55:12: note: candidate found by name lookup is '(anonymous namespace)::kFileSignature'\n   55 | const char kFileSignature[] = \"# ninja log v%d\\n\";\n      |            ^\nIn file included from /tmp/jbh-compile-d17iu9ks/jumbo.cpp:2:\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:172:18: error: reference to 'kCurrentVersion' is ambiguous\n  172 |       version != kCurrentVersion) {\n      |                  ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:38:11: note: candidate found by name lookup is 'kCurrentVersion'\n   38 | const int kCurrentVersion = 4;\n      |           ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:57:11: note: candidate found by name lookup is '(anonymous namespace)::kCurrentVersion'\n   57 | const int kCurrentVersion = 6;\n      |           ^\nIn file included from /tmp/jbh-compile-d17iu9ks/jumbo.cpp:2:\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:439:16: error: reference to 'kFileSignature' is ambiguous\n  439 |     if (fwrite(kFileSignature, sizeof(kFileSignature) - 1, 1, file_) < 1) {\n      |                ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:37:12: note: candidate found by name lookup is 'kFileSignature'\n   37 | const char kFileSignature[] = \"# ninjadeps\\n\";\n      |            ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:55:12: note: candidate found by name lookup is '(anonymous namespace)::kFileSignature'\n   55 | const char kFileSignature[] = \"# ninja log v%d\\n\";\n      |            ^\nIn file included from /tmp/jbh-compile-d17iu9ks/jumbo.cpp:2:\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:439:39: error: reference to 'kFileSignature' is ambiguous\n  439 |     if (fwrite(kFileSignature, sizeof(kFileSignature) - 1, 1, file_) < 1) {\n      |                                       ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:37:12: note: candidate found by name lookup is 'kFileSignature'\n   37 | const char kFileSignature[] = \"# ninjadeps\\n\";\n      |            ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:55:12: note: candidate found by name lookup is '(anonymous namespace)::kFileSignature'\n   55 | const char kFileSignature[] = \"# ninja log v%d\\n\";\n      |            ^\nIn file included from /tmp/jbh-compile-d17iu9ks/jumbo.cpp:2:\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:439:39: error: unknown type name 'kFileSignature'\n  439 |     if (fwrite(kFileSignature, sizeof(kFileSignature) - 1, 1, file_) < 1) {\n      |                                       ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:442:17: error: reference to 'kCurrentVersion' is ambiguous\n  442 |     if (fwrite(&kCurrentVersion, 4, 1, file_) < 1) {\n      |                 ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:38:11: note: candidate found by name lookup is 'kCurrentVersion'\n   38 | const int kCurrentVersion = 4;\n      |           ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:57:11: note: candidate found by name lookup is '(anonymous namespace)::kCurrentVersion'\n   57 | const int kCurrentVersion = 6;\n      |           ^\n6 errors generated.\n"
+          },
+          "compiler": {
+            "status": "fail",
+            "seconds": 1.164112024998758,
+            "diagnostics": "In file included from /tmp/jbh-compile-jk8k4nf2/jumbo.cpp:2:\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:171:36: error: reference to 'kFileSignature' is ambiguous\n  171 |   if (!valid_header || strcmp(buf, kFileSignature) != 0 ||\n      |                                    ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:37:12: note: candidate found by name lookup is 'kFileSignature'\n   37 | const char kFileSignature[] = \"# ninjadeps\\n\";\n      |            ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:55:12: note: candidate found by name lookup is '(anonymous namespace)::kFileSignature'\n   55 | const char kFileSignature[] = \"# ninja log v%d\\n\";\n      |            ^\nIn file included from /tmp/jbh-compile-jk8k4nf2/jumbo.cpp:2:\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:172:18: error: reference to 'kCurrentVersion' is ambiguous\n  172 |       version != kCurrentVersion) {\n      |                  ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:38:11: note: candidate found by name lookup is 'kCurrentVersion'\n   38 | const int kCurrentVersion = 4;\n      |           ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:57:11: note: candidate found by name lookup is '(anonymous namespace)::kCurrentVersion'\n   57 | const int kCurrentVersion = 6;\n      |           ^\nIn file included from /tmp/jbh-compile-jk8k4nf2/jumbo.cpp:2:\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:439:16: error: reference to 'kFileSignature' is ambiguous\n  439 |     if (fwrite(kFileSignature, sizeof(kFileSignature) - 1, 1, file_) < 1) {\n      |                ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:37:12: note: candidate found by name lookup is 'kFileSignature'\n   37 | const char kFileSignature[] = \"# ninjadeps\\n\";\n      |            ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:55:12: note: candidate found by name lookup is '(anonymous namespace)::kFileSignature'\n   55 | const char kFileSignature[] = \"# ninja log v%d\\n\";\n      |            ^\nIn file included from /tmp/jbh-compile-jk8k4nf2/jumbo.cpp:2:\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:439:39: error: reference to 'kFileSignature' is ambiguous\n  439 |     if (fwrite(kFileSignature, sizeof(kFileSignature) - 1, 1, file_) < 1) {\n      |                                       ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:37:12: note: candidate found by name lookup is 'kFileSignature'\n   37 | const char kFileSignature[] = \"# ninjadeps\\n\";\n      |            ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:55:12: note: candidate found by name lookup is '(anonymous namespace)::kFileSignature'\n   55 | const char kFileSignature[] = \"# ninja log v%d\\n\";\n      |            ^\nIn file included from /tmp/jbh-compile-jk8k4nf2/jumbo.cpp:2:\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:439:39: error: unknown type name 'kFileSignature'\n  439 |     if (fwrite(kFileSignature, sizeof(kFileSignature) - 1, 1, file_) < 1) {\n      |                                       ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:442:17: error: reference to 'kCurrentVersion' is ambiguous\n  442 |     if (fwrite(&kCurrentVersion, 4, 1, file_) < 1) {\n      |                 ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:38:11: note: candidate found by name lookup is 'kCurrentVersion'\n   38 | const int kCurrentVersion = 4;\n      |           ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:57:11: note: candidate found by name lookup is '(anonymous namespace)::kCurrentVersion'\n   57 | const int kCurrentVersion = 6;\n      |           ^\n6 errors generated.\n"
+          }
+        },
+        {
+          "sources": [
+            "src/eval_env.cc",
+            "src/deps_log.cc",
+            "src/build_log.cc"
+          ],
+          "prediction": {
+            "status": "fail",
+            "reasons": [
+              "frontend fail"
+            ],
+            "elapsed_seconds": 1.4194633799488656,
+            "method": "frontend",
+            "cache_hit": false,
+            "diagnostics": "In file included from /tmp/jbh-compile-qkdgbk56/jumbo.cpp:3:\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:203:28: error: reference to 'kFileSignature' is ambiguous\n  203 |     if (fprintf(log_file_, kFileSignature, kCurrentVersion) < 0) {\n      |                            ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:37:12: note: candidate found by name lookup is 'kFileSignature'\n   37 | const char kFileSignature[] = \"# ninjadeps\\n\";\n      |            ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:55:12: note: candidate found by name lookup is '(anonymous namespace)::kFileSignature'\n   55 | const char kFileSignature[] = \"# ninja log v%d\\n\";\n      |            ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:203:44: error: reference to 'kCurrentVersion' is ambiguous\n  203 |     if (fprintf(log_file_, kFileSignature, kCurrentVersion) < 0) {\n      |                                            ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:38:11: note: candidate found by name lookup is 'kCurrentVersion'\n   38 | const int kCurrentVersion = 4;\n      |           ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:57:11: note: candidate found by name lookup is '(anonymous namespace)::kCurrentVersion'\n   57 | const int kCurrentVersion = 6;\n      |           ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:280:26: error: reference to 'kFileSignature' is ambiguous\n  280 |       sscanf(line_start, kFileSignature, &log_version);\n      |                          ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:37:12: note: candidate found by name lookup is 'kFileSignature'\n   37 | const char kFileSignature[] = \"# ninjadeps\\n\";\n      |            ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:55:12: note: candidate found by name lookup is '(anonymous namespace)::kFileSignature'\n   55 | const char kFileSignature[] = \"# ninja log v%d\\n\";\n      |            ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:287:32: error: reference to 'kCurrentVersion' is ambiguous\n  287 |       } else if (log_version > kCurrentVersion) {\n      |                                ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:38:11: note: candidate found by name lookup is 'kCurrentVersion'\n   38 | const int kCurrentVersion = 4;\n      |           ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:57:11: note: candidate found by name lookup is '(anonymous namespace)::kCurrentVersion'\n   57 | const int kCurrentVersion = 6;\n      |           ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:369:21: error: reference to 'kCurrentVersion' is ambiguous\n  369 |   if (log_version < kCurrentVersion) {\n      |                     ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:38:11: note: candidate found by name lookup is 'kCurrentVersion'\n   38 | const int kCurrentVersion = 4;\n      |           ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:57:11: note: candidate found by name lookup is '(anonymous namespace)::kCurrentVersion'\n   57 | const int kCurrentVersion = 6;\n      |           ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:369:21: error: reference to 'kCurrentVersion' is ambiguous\n  369 |   if (log_version < kCurrentVersion) {\n      |                     ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:38:11: note: candidate found by name lookup is 'kCurrentVersion'\n   38 | const int kCurrentVersion = 4;\n      |           ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:57:11: note: candidate found by name lookup is '(anonymous namespace)::kCurrentVersion'\n   57 | const int kCurrentVersion = 6;\n      |           ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:404:18: error: reference to 'kFileSignature' is ambiguous\n  404 |   if (fprintf(f, kFileSignature, kCurrentVersion) < 0) {\n      |                  ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:37:12: note: candidate found by name lookup is 'kFileSignature'\n   37 | const char kFileSignature[] = \"# ninjadeps\\n\";\n      |            ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:55:12: note: candidate found by name lookup is '(anonymous namespace)::kFileSignature'\n   55 | const char kFileSignature[] = \"# ninja log v%d\\n\";\n      |            ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:404:34: error: reference to 'kCurrentVersion' is ambiguous\n  404 |   if (fprintf(f, kFileSignature, kCurrentVersion) < 0) {\n      |                                  ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:38:11: note: candidate found by name lookup is 'kCurrentVersion'\n   38 | const int kCurrentVersion = 4;\n      |           ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:57:11: note: candidate found by name lookup is '(anonymous namespace)::kCurrentVersion'\n   57 | const int kCurrentVersion = 6;\n      |           ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:455:18: error: reference to 'kFileSignature' is ambiguous\n  455 |   if (fprintf(f, kFileSignature, kCurrentVersion) < 0) {\n      |                  ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:37:12: note: candidate found by name lookup is 'kFileSignature'\n   37 | const char kFileSignature[] = \"# ninjadeps\\n\";\n      |            ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:55:12: note: candidate found by name lookup is '(anonymous namespace)::kFileSignature'\n   55 | const char kFileSignature[] = \"# ninja log v%d\\n\";\n      |            ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:455:34: error: reference to 'kCurrentVersion' is ambiguous\n  455 |   if (fprintf(f, kFileSignature, kCurrentVersion) < 0) {\n      |                                  ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:38:11: note: candidate found by name lookup is 'kCurrentVersion'\n   38 | const int kCurrentVersion = 4;\n      |           ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:57:11: note: candidate found by name lookup is '(anonymous namespace)::kCurrentVersion'\n   57 | const int kCurrentVersion = 6;\n      |           ^\n10 errors generated.\n"
+          },
+          "compiler": {
+            "status": "fail",
+            "seconds": 1.3108301620231941,
+            "diagnostics": "In file included from /tmp/jbh-compile-uk2krnk3/jumbo.cpp:3:\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:203:28: error: reference to 'kFileSignature' is ambiguous\n  203 |     if (fprintf(log_file_, kFileSignature, kCurrentVersion) < 0) {\n      |                            ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:37:12: note: candidate found by name lookup is 'kFileSignature'\n   37 | const char kFileSignature[] = \"# ninjadeps\\n\";\n      |            ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:55:12: note: candidate found by name lookup is '(anonymous namespace)::kFileSignature'\n   55 | const char kFileSignature[] = \"# ninja log v%d\\n\";\n      |            ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:203:44: error: reference to 'kCurrentVersion' is ambiguous\n  203 |     if (fprintf(log_file_, kFileSignature, kCurrentVersion) < 0) {\n      |                                            ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:38:11: note: candidate found by name lookup is 'kCurrentVersion'\n   38 | const int kCurrentVersion = 4;\n      |           ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:57:11: note: candidate found by name lookup is '(anonymous namespace)::kCurrentVersion'\n   57 | const int kCurrentVersion = 6;\n      |           ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:280:26: error: reference to 'kFileSignature' is ambiguous\n  280 |       sscanf(line_start, kFileSignature, &log_version);\n      |                          ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:37:12: note: candidate found by name lookup is 'kFileSignature'\n   37 | const char kFileSignature[] = \"# ninjadeps\\n\";\n      |            ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:55:12: note: candidate found by name lookup is '(anonymous namespace)::kFileSignature'\n   55 | const char kFileSignature[] = \"# ninja log v%d\\n\";\n      |            ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:287:32: error: reference to 'kCurrentVersion' is ambiguous\n  287 |       } else if (log_version > kCurrentVersion) {\n      |                                ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:38:11: note: candidate found by name lookup is 'kCurrentVersion'\n   38 | const int kCurrentVersion = 4;\n      |           ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:57:11: note: candidate found by name lookup is '(anonymous namespace)::kCurrentVersion'\n   57 | const int kCurrentVersion = 6;\n      |           ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:369:21: error: reference to 'kCurrentVersion' is ambiguous\n  369 |   if (log_version < kCurrentVersion) {\n      |                     ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:38:11: note: candidate found by name lookup is 'kCurrentVersion'\n   38 | const int kCurrentVersion = 4;\n      |           ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:57:11: note: candidate found by name lookup is '(anonymous namespace)::kCurrentVersion'\n   57 | const int kCurrentVersion = 6;\n      |           ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:369:21: error: reference to 'kCurrentVersion' is ambiguous\n  369 |   if (log_version < kCurrentVersion) {\n      |                     ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:38:11: note: candidate found by name lookup is 'kCurrentVersion'\n   38 | const int kCurrentVersion = 4;\n      |           ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:57:11: note: candidate found by name lookup is '(anonymous namespace)::kCurrentVersion'\n   57 | const int kCurrentVersion = 6;\n      |           ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:404:18: error: reference to 'kFileSignature' is ambiguous\n  404 |   if (fprintf(f, kFileSignature, kCurrentVersion) < 0) {\n      |                  ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:37:12: note: candidate found by name lookup is 'kFileSignature'\n   37 | const char kFileSignature[] = \"# ninjadeps\\n\";\n      |            ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:55:12: note: candidate found by name lookup is '(anonymous namespace)::kFileSignature'\n   55 | const char kFileSignature[] = \"# ninja log v%d\\n\";\n      |            ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:404:34: error: reference to 'kCurrentVersion' is ambiguous\n  404 |   if (fprintf(f, kFileSignature, kCurrentVersion) < 0) {\n      |                                  ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:38:11: note: candidate found by name lookup is 'kCurrentVersion'\n   38 | const int kCurrentVersion = 4;\n      |           ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:57:11: note: candidate found by name lookup is '(anonymous namespace)::kCurrentVersion'\n   57 | const int kCurrentVersion = 6;\n      |           ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:455:18: error: reference to 'kFileSignature' is ambiguous\n  455 |   if (fprintf(f, kFileSignature, kCurrentVersion) < 0) {\n      |                  ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:37:12: note: candidate found by name lookup is 'kFileSignature'\n   37 | const char kFileSignature[] = \"# ninjadeps\\n\";\n      |            ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:55:12: note: candidate found by name lookup is '(anonymous namespace)::kFileSignature'\n   55 | const char kFileSignature[] = \"# ninja log v%d\\n\";\n      |            ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:455:34: error: reference to 'kCurrentVersion' is ambiguous\n  455 |   if (fprintf(f, kFileSignature, kCurrentVersion) < 0) {\n      |                                  ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:38:11: note: candidate found by name lookup is 'kCurrentVersion'\n   38 | const int kCurrentVersion = 4;\n      |           ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:57:11: note: candidate found by name lookup is '(anonymous namespace)::kCurrentVersion'\n   57 | const int kCurrentVersion = 6;\n      |           ^\n10 errors generated.\n"
+          }
+        },
+        {
+          "sources": [
+            "src/build_log.cc",
+            "src/disk_interface.cc",
+            "src/eval_env.cc"
+          ],
+          "prediction": {
+            "status": "pass",
+            "reasons": [
+              "frontend pass"
+            ],
+            "elapsed_seconds": 1.034902298997622,
+            "method": "frontend",
+            "cache_hit": false,
+            "diagnostics": ""
+          },
+          "compiler": {
+            "status": "pass",
+            "seconds": 1.1866441669990309,
+            "diagnostics": ""
+          }
+        },
+        {
+          "sources": [
+            "src/eval_env.cc",
+            "src/disk_interface.cc",
+            "src/build_log.cc"
+          ],
+          "prediction": {
+            "status": "pass",
+            "reasons": [
+              "frontend pass"
+            ],
+            "elapsed_seconds": 1.1205639849649742,
+            "method": "frontend",
+            "cache_hit": false,
+            "diagnostics": ""
+          },
+          "compiler": {
+            "status": "pass",
+            "seconds": 1.4011580650112592,
+            "diagnostics": ""
+          }
+        },
+        {
+          "sources": [
+            "src/deps_log.cc",
+            "src/disk_interface.cc",
+            "src/eval_env.cc"
+          ],
+          "prediction": {
+            "status": "pass",
+            "reasons": [
+              "frontend pass"
+            ],
+            "elapsed_seconds": 1.1295017630327493,
+            "method": "frontend",
+            "cache_hit": false,
+            "diagnostics": ""
+          },
+          "compiler": {
+            "status": "pass",
+            "seconds": 1.0751904670032673,
+            "diagnostics": ""
+          }
+        },
+        {
+          "sources": [
+            "src/eval_env.cc",
+            "src/disk_interface.cc",
+            "src/deps_log.cc"
+          ],
+          "prediction": {
+            "status": "pass",
+            "reasons": [
+              "frontend pass"
+            ],
+            "elapsed_seconds": 0.9689799930201843,
+            "method": "frontend",
+            "cache_hit": false,
+            "diagnostics": ""
+          },
+          "compiler": {
+            "status": "pass",
+            "seconds": 1.0447459219722077,
+            "diagnostics": ""
+          }
+        },
+        {
+          "sources": [
+            "src/build_log.cc",
+            "src/deps_log.cc",
+            "src/disk_interface.cc",
+            "src/eval_env.cc"
+          ],
+          "prediction": {
+            "status": "fail",
+            "reasons": [
+              "frontend fail"
+            ],
+            "elapsed_seconds": 1.4441844450193457,
+            "method": "frontend",
+            "cache_hit": false,
+            "diagnostics": "In file included from /tmp/jbh-compile-ip1o8602/jumbo.cpp:2:\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:171:36: error: reference to 'kFileSignature' is ambiguous\n  171 |   if (!valid_header || strcmp(buf, kFileSignature) != 0 ||\n      |                                    ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:37:12: note: candidate found by name lookup is 'kFileSignature'\n   37 | const char kFileSignature[] = \"# ninjadeps\\n\";\n      |            ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:55:12: note: candidate found by name lookup is '(anonymous namespace)::kFileSignature'\n   55 | const char kFileSignature[] = \"# ninja log v%d\\n\";\n      |            ^\nIn file included from /tmp/jbh-compile-ip1o8602/jumbo.cpp:2:\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:172:18: error: reference to 'kCurrentVersion' is ambiguous\n  172 |       version != kCurrentVersion) {\n      |                  ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:38:11: note: candidate found by name lookup is 'kCurrentVersion'\n   38 | const int kCurrentVersion = 4;\n      |           ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:57:11: note: candidate found by name lookup is '(anonymous namespace)::kCurrentVersion'\n   57 | const int kCurrentVersion = 6;\n      |           ^\nIn file included from /tmp/jbh-compile-ip1o8602/jumbo.cpp:2:\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:439:16: error: reference to 'kFileSignature' is ambiguous\n  439 |     if (fwrite(kFileSignature, sizeof(kFileSignature) - 1, 1, file_) < 1) {\n      |                ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:37:12: note: candidate found by name lookup is 'kFileSignature'\n   37 | const char kFileSignature[] = \"# ninjadeps\\n\";\n      |            ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:55:12: note: candidate found by name lookup is '(anonymous namespace)::kFileSignature'\n   55 | const char kFileSignature[] = \"# ninja log v%d\\n\";\n      |            ^\nIn file included from /tmp/jbh-compile-ip1o8602/jumbo.cpp:2:\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:439:39: error: reference to 'kFileSignature' is ambiguous\n  439 |     if (fwrite(kFileSignature, sizeof(kFileSignature) - 1, 1, file_) < 1) {\n      |                                       ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:37:12: note: candidate found by name lookup is 'kFileSignature'\n   37 | const char kFileSignature[] = \"# ninjadeps\\n\";\n      |            ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:55:12: note: candidate found by name lookup is '(anonymous namespace)::kFileSignature'\n   55 | const char kFileSignature[] = \"# ninja log v%d\\n\";\n      |            ^\nIn file included from /tmp/jbh-compile-ip1o8602/jumbo.cpp:2:\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:439:39: error: unknown type name 'kFileSignature'\n  439 |     if (fwrite(kFileSignature, sizeof(kFileSignature) - 1, 1, file_) < 1) {\n      |                                       ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:442:17: error: reference to 'kCurrentVersion' is ambiguous\n  442 |     if (fwrite(&kCurrentVersion, 4, 1, file_) < 1) {\n      |                 ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:38:11: note: candidate found by name lookup is 'kCurrentVersion'\n   38 | const int kCurrentVersion = 4;\n      |           ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:57:11: note: candidate found by name lookup is '(anonymous namespace)::kCurrentVersion'\n   57 | const int kCurrentVersion = 6;\n      |           ^\n6 errors generated.\n"
+          },
+          "compiler": {
+            "status": "fail",
+            "seconds": 1.5798183379811235,
+            "diagnostics": "In file included from /tmp/jbh-compile-locu9cqm/jumbo.cpp:2:\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:171:36: error: reference to 'kFileSignature' is ambiguous\n  171 |   if (!valid_header || strcmp(buf, kFileSignature) != 0 ||\n      |                                    ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:37:12: note: candidate found by name lookup is 'kFileSignature'\n   37 | const char kFileSignature[] = \"# ninjadeps\\n\";\n      |            ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:55:12: note: candidate found by name lookup is '(anonymous namespace)::kFileSignature'\n   55 | const char kFileSignature[] = \"# ninja log v%d\\n\";\n      |            ^\nIn file included from /tmp/jbh-compile-locu9cqm/jumbo.cpp:2:\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:172:18: error: reference to 'kCurrentVersion' is ambiguous\n  172 |       version != kCurrentVersion) {\n      |                  ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:38:11: note: candidate found by name lookup is 'kCurrentVersion'\n   38 | const int kCurrentVersion = 4;\n      |           ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:57:11: note: candidate found by name lookup is '(anonymous namespace)::kCurrentVersion'\n   57 | const int kCurrentVersion = 6;\n      |           ^\nIn file included from /tmp/jbh-compile-locu9cqm/jumbo.cpp:2:\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:439:16: error: reference to 'kFileSignature' is ambiguous\n  439 |     if (fwrite(kFileSignature, sizeof(kFileSignature) - 1, 1, file_) < 1) {\n      |                ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:37:12: note: candidate found by name lookup is 'kFileSignature'\n   37 | const char kFileSignature[] = \"# ninjadeps\\n\";\n      |            ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:55:12: note: candidate found by name lookup is '(anonymous namespace)::kFileSignature'\n   55 | const char kFileSignature[] = \"# ninja log v%d\\n\";\n      |            ^\nIn file included from /tmp/jbh-compile-locu9cqm/jumbo.cpp:2:\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:439:39: error: reference to 'kFileSignature' is ambiguous\n  439 |     if (fwrite(kFileSignature, sizeof(kFileSignature) - 1, 1, file_) < 1) {\n      |                                       ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:37:12: note: candidate found by name lookup is 'kFileSignature'\n   37 | const char kFileSignature[] = \"# ninjadeps\\n\";\n      |            ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:55:12: note: candidate found by name lookup is '(anonymous namespace)::kFileSignature'\n   55 | const char kFileSignature[] = \"# ninja log v%d\\n\";\n      |            ^\nIn file included from /tmp/jbh-compile-locu9cqm/jumbo.cpp:2:\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:439:39: error: unknown type name 'kFileSignature'\n  439 |     if (fwrite(kFileSignature, sizeof(kFileSignature) - 1, 1, file_) < 1) {\n      |                                       ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:442:17: error: reference to 'kCurrentVersion' is ambiguous\n  442 |     if (fwrite(&kCurrentVersion, 4, 1, file_) < 1) {\n      |                 ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:38:11: note: candidate found by name lookup is 'kCurrentVersion'\n   38 | const int kCurrentVersion = 4;\n      |           ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:57:11: note: candidate found by name lookup is '(anonymous namespace)::kCurrentVersion'\n   57 | const int kCurrentVersion = 6;\n      |           ^\n6 errors generated.\n"
+          }
+        },
+        {
+          "sources": [
+            "src/eval_env.cc",
+            "src/disk_interface.cc",
+            "src/deps_log.cc",
+            "src/build_log.cc"
+          ],
+          "prediction": {
+            "status": "fail",
+            "reasons": [
+              "frontend fail"
+            ],
+            "elapsed_seconds": 1.440756894997321,
+            "method": "frontend",
+            "cache_hit": false,
+            "diagnostics": "In file included from /tmp/jbh-compile-1qhvkn2w/jumbo.cpp:4:\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:203:28: error: reference to 'kFileSignature' is ambiguous\n  203 |     if (fprintf(log_file_, kFileSignature, kCurrentVersion) < 0) {\n      |                            ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:37:12: note: candidate found by name lookup is 'kFileSignature'\n   37 | const char kFileSignature[] = \"# ninjadeps\\n\";\n      |            ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:55:12: note: candidate found by name lookup is '(anonymous namespace)::kFileSignature'\n   55 | const char kFileSignature[] = \"# ninja log v%d\\n\";\n      |            ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:203:44: error: reference to 'kCurrentVersion' is ambiguous\n  203 |     if (fprintf(log_file_, kFileSignature, kCurrentVersion) < 0) {\n      |                                            ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:38:11: note: candidate found by name lookup is 'kCurrentVersion'\n   38 | const int kCurrentVersion = 4;\n      |           ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:57:11: note: candidate found by name lookup is '(anonymous namespace)::kCurrentVersion'\n   57 | const int kCurrentVersion = 6;\n      |           ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:280:26: error: reference to 'kFileSignature' is ambiguous\n  280 |       sscanf(line_start, kFileSignature, &log_version);\n      |                          ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:37:12: note: candidate found by name lookup is 'kFileSignature'\n   37 | const char kFileSignature[] = \"# ninjadeps\\n\";\n      |            ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:55:12: note: candidate found by name lookup is '(anonymous namespace)::kFileSignature'\n   55 | const char kFileSignature[] = \"# ninja log v%d\\n\";\n      |            ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:287:32: error: reference to 'kCurrentVersion' is ambiguous\n  287 |       } else if (log_version > kCurrentVersion) {\n      |                                ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:38:11: note: candidate found by name lookup is 'kCurrentVersion'\n   38 | const int kCurrentVersion = 4;\n      |           ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:57:11: note: candidate found by name lookup is '(anonymous namespace)::kCurrentVersion'\n   57 | const int kCurrentVersion = 6;\n      |           ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:369:21: error: reference to 'kCurrentVersion' is ambiguous\n  369 |   if (log_version < kCurrentVersion) {\n      |                     ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:38:11: note: candidate found by name lookup is 'kCurrentVersion'\n   38 | const int kCurrentVersion = 4;\n      |           ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:57:11: note: candidate found by name lookup is '(anonymous namespace)::kCurrentVersion'\n   57 | const int kCurrentVersion = 6;\n      |           ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:369:21: error: reference to 'kCurrentVersion' is ambiguous\n  369 |   if (log_version < kCurrentVersion) {\n      |                     ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:38:11: note: candidate found by name lookup is 'kCurrentVersion'\n   38 | const int kCurrentVersion = 4;\n      |           ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:57:11: note: candidate found by name lookup is '(anonymous namespace)::kCurrentVersion'\n   57 | const int kCurrentVersion = 6;\n      |           ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:404:18: error: reference to 'kFileSignature' is ambiguous\n  404 |   if (fprintf(f, kFileSignature, kCurrentVersion) < 0) {\n      |                  ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:37:12: note: candidate found by name lookup is 'kFileSignature'\n   37 | const char kFileSignature[] = \"# ninjadeps\\n\";\n      |            ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:55:12: note: candidate found by name lookup is '(anonymous namespace)::kFileSignature'\n   55 | const char kFileSignature[] = \"# ninja log v%d\\n\";\n      |            ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:404:34: error: reference to 'kCurrentVersion' is ambiguous\n  404 |   if (fprintf(f, kFileSignature, kCurrentVersion) < 0) {\n      |                                  ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:38:11: note: candidate found by name lookup is 'kCurrentVersion'\n   38 | const int kCurrentVersion = 4;\n      |           ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:57:11: note: candidate found by name lookup is '(anonymous namespace)::kCurrentVersion'\n   57 | const int kCurrentVersion = 6;\n      |           ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:455:18: error: reference to 'kFileSignature' is ambiguous\n  455 |   if (fprintf(f, kFileSignature, kCurrentVersion) < 0) {\n      |                  ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:37:12: note: candidate found by name lookup is 'kFileSignature'\n   37 | const char kFileSignature[] = \"# ninjadeps\\n\";\n      |            ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:55:12: note: candidate found by name lookup is '(anonymous namespace)::kFileSignature'\n   55 | const char kFileSignature[] = \"# ninja log v%d\\n\";\n      |            ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:455:34: error: reference to 'kCurrentVersion' is ambiguous\n  455 |   if (fprintf(f, kFileSignature, kCurrentVersion) < 0) {\n      |                                  ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:38:11: note: candidate found by name lookup is 'kCurrentVersion'\n   38 | const int kCurrentVersion = 4;\n      |           ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:57:11: note: candidate found by name lookup is '(anonymous namespace)::kCurrentVersion'\n   57 | const int kCurrentVersion = 6;\n      |           ^\n10 errors generated.\n"
+          },
+          "compiler": {
+            "status": "fail",
+            "seconds": 1.2346471240161918,
+            "diagnostics": "In file included from /tmp/jbh-compile-kbqkjapl/jumbo.cpp:4:\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:203:28: error: reference to 'kFileSignature' is ambiguous\n  203 |     if (fprintf(log_file_, kFileSignature, kCurrentVersion) < 0) {\n      |                            ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:37:12: note: candidate found by name lookup is 'kFileSignature'\n   37 | const char kFileSignature[] = \"# ninjadeps\\n\";\n      |            ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:55:12: note: candidate found by name lookup is '(anonymous namespace)::kFileSignature'\n   55 | const char kFileSignature[] = \"# ninja log v%d\\n\";\n      |            ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:203:44: error: reference to 'kCurrentVersion' is ambiguous\n  203 |     if (fprintf(log_file_, kFileSignature, kCurrentVersion) < 0) {\n      |                                            ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:38:11: note: candidate found by name lookup is 'kCurrentVersion'\n   38 | const int kCurrentVersion = 4;\n      |           ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:57:11: note: candidate found by name lookup is '(anonymous namespace)::kCurrentVersion'\n   57 | const int kCurrentVersion = 6;\n      |           ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:280:26: error: reference to 'kFileSignature' is ambiguous\n  280 |       sscanf(line_start, kFileSignature, &log_version);\n      |                          ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:37:12: note: candidate found by name lookup is 'kFileSignature'\n   37 | const char kFileSignature[] = \"# ninjadeps\\n\";\n      |            ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:55:12: note: candidate found by name lookup is '(anonymous namespace)::kFileSignature'\n   55 | const char kFileSignature[] = \"# ninja log v%d\\n\";\n      |            ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:287:32: error: reference to 'kCurrentVersion' is ambiguous\n  287 |       } else if (log_version > kCurrentVersion) {\n      |                                ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:38:11: note: candidate found by name lookup is 'kCurrentVersion'\n   38 | const int kCurrentVersion = 4;\n      |           ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:57:11: note: candidate found by name lookup is '(anonymous namespace)::kCurrentVersion'\n   57 | const int kCurrentVersion = 6;\n      |           ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:369:21: error: reference to 'kCurrentVersion' is ambiguous\n  369 |   if (log_version < kCurrentVersion) {\n      |                     ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:38:11: note: candidate found by name lookup is 'kCurrentVersion'\n   38 | const int kCurrentVersion = 4;\n      |           ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:57:11: note: candidate found by name lookup is '(anonymous namespace)::kCurrentVersion'\n   57 | const int kCurrentVersion = 6;\n      |           ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:369:21: error: reference to 'kCurrentVersion' is ambiguous\n  369 |   if (log_version < kCurrentVersion) {\n      |                     ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:38:11: note: candidate found by name lookup is 'kCurrentVersion'\n   38 | const int kCurrentVersion = 4;\n      |           ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:57:11: note: candidate found by name lookup is '(anonymous namespace)::kCurrentVersion'\n   57 | const int kCurrentVersion = 6;\n      |           ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:404:18: error: reference to 'kFileSignature' is ambiguous\n  404 |   if (fprintf(f, kFileSignature, kCurrentVersion) < 0) {\n      |                  ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:37:12: note: candidate found by name lookup is 'kFileSignature'\n   37 | const char kFileSignature[] = \"# ninjadeps\\n\";\n      |            ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:55:12: note: candidate found by name lookup is '(anonymous namespace)::kFileSignature'\n   55 | const char kFileSignature[] = \"# ninja log v%d\\n\";\n      |            ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:404:34: error: reference to 'kCurrentVersion' is ambiguous\n  404 |   if (fprintf(f, kFileSignature, kCurrentVersion) < 0) {\n      |                                  ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:38:11: note: candidate found by name lookup is 'kCurrentVersion'\n   38 | const int kCurrentVersion = 4;\n      |           ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:57:11: note: candidate found by name lookup is '(anonymous namespace)::kCurrentVersion'\n   57 | const int kCurrentVersion = 6;\n      |           ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:455:18: error: reference to 'kFileSignature' is ambiguous\n  455 |   if (fprintf(f, kFileSignature, kCurrentVersion) < 0) {\n      |                  ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:37:12: note: candidate found by name lookup is 'kFileSignature'\n   37 | const char kFileSignature[] = \"# ninjadeps\\n\";\n      |            ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:55:12: note: candidate found by name lookup is '(anonymous namespace)::kFileSignature'\n   55 | const char kFileSignature[] = \"# ninja log v%d\\n\";\n      |            ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:455:34: error: reference to 'kCurrentVersion' is ambiguous\n  455 |   if (fprintf(f, kFileSignature, kCurrentVersion) < 0) {\n      |                                  ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/deps_log.cc:38:11: note: candidate found by name lookup is 'kCurrentVersion'\n   38 | const int kCurrentVersion = 4;\n      |           ^\n/mnt/c/Users/NobuMiu/Documents/github/jumbo_build_helper/.tmp/external/ninja/src/build_log.cc:57:11: note: candidate found by name lookup is '(anonymous namespace)::kCurrentVersion'\n   57 | const int kCurrentVersion = 6;\n      |           ^\n10 errors generated.\n"
+          }
+        }
+      ],
+      "errors": [],
+      "frontend_calls": 22,
+      "summary": {
+        "groups": 22,
+        "actual": {
+          "pass": {
+            "match": 14,
+            "wrong": 0,
+            "unknown": 0,
+            "error": 0,
+            "total": 14
+          },
+          "fail": {
+            "match": 8,
+            "wrong": 0,
+            "unknown": 0,
+            "error": 0,
+            "total": 8
+          }
+        },
+        "infrastructure_errors": 0,
+        "matches": 22,
+        "wrong": 0,
+        "unknown": 0,
+        "checker_seconds": 23.39815157209523,
+        "compiler_seconds": 23.670480788045097
+      }
+    }
+  ],
+  "errors": [],
+  "summary": {
+    "groups": 74,
+    "actual": {
+      "pass": {
+        "match": 66,
+        "wrong": 0,
+        "unknown": 0,
+        "error": 0,
+        "total": 66
+      },
+      "fail": {
+        "match": 8,
+        "wrong": 0,
+        "unknown": 0,
+        "error": 0,
+        "total": 8
+      }
+    },
+    "infrastructure_errors": 0,
+    "matches": 74,
+    "wrong": 0,
+    "unknown": 0,
+    "checker_seconds": 86.67290426092222,
+    "compiler_seconds": 95.00110494490946
+  },
+  "mode": "hybrid",
+  "note": "Hybrid frontend fallback; all 74 groups invoked Clang syntax/semantic analysis. Not compiler-free."
+}
