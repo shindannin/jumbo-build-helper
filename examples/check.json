@@ -1,0 +1,7 @@
+{
+  "analyzer": ["clang++", "-std=c++17"],
+  "compiler": ["clang++", "-std=c++17", "-c", "{source}", "-o", "{object}"],
+  "sources": ["a.cpp", "b.cpp", "c.cpp"],
+  "groups": [["a.cpp", "b.cpp"], ["a.cpp", "c.cpp"]],
+  "timeout_seconds": 60
+}

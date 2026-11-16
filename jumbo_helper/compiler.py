@@ -1,0 +1,43 @@
+"""External compile commands. Never execute through a shell."""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from pathlib import Path
+import subprocess
+import tempfile
+import time
+
+
+@dataclass(frozen=True)
+class Compilation:
+    status: str  # pass / fail / timeout / error
+    seconds: float
+    diagnostics: str
+
+
+def _invoke(source: Path, obj: Path, command: list[str], timeout: float, started: float) -> Compilation:
+    if not any("{source}" in arg for arg in command):
+        raise ValueError("compiler command must contain {source}")
+    argv = [arg.replace("{source}", str(source)).replace("{object}", str(obj)) for arg in command]
+    try:
+        result = subprocess.run(argv, capture_output=True, text=True, timeout=timeout)
+    except subprocess.TimeoutExpired:
+        return Compilation("timeout", time.perf_counter() - started, "compile timed out")
+    except OSError as exc:
+        return Compilation("error", time.perf_counter() - started, str(exc))
+    return Compilation("pass" if result.returncode == 0 else "fail", time.perf_counter() - started, result.stdout + result.stderr)
+
+
+def compile_source(path: Path, command: list[str], timeout: float = 60) -> Compilation:
+    """Compile the original main file (include depth zero), for fixture baselines."""
+    started = time.perf_counter()
+    with tempfile.TemporaryDirectory(prefix="jbh-baseline-") as tmp:
+        return _invoke(path.resolve(), Path(tmp) / "source.o", command, timeout, started)
+
+
+def compile_group(paths: list[Path], command: list[str], timeout: float = 60) -> Compilation:
+    started = time.perf_counter()
+    with tempfile.TemporaryDirectory(prefix="jbh-compile-") as tmp:
+        source = Path(tmp) / "jumbo.cpp"
+        source.write_text("".join('#include "' + p.resolve().as_posix().replace('"', '\\"') + '"\n' for p in paths))
+        return _invoke(source, Path(tmp) / "jumbo.o", command, timeout, started)
