@@ -24,15 +24,25 @@ def optimize_async(paths,fast,compiler,*,seed=0,iterations=100000,seconds=90,
     quick_seconds=0.0
     check_status=getattr(fast, 'check_status', lambda group: fast.check(group).status)
     iteration=0
+    processed_checks=0
     def settle():
-        nonlocal pending,best,current,history
+        nonlocal pending,best,current,history,processed_checks
         failed=verifier.poll()
         stats['compiler_failed_groups']+=len(failed)
-        if any(verifier.actual.get(g)=='fail' for g in current):current=best
+        # A failed candidate is invalid, but its independently verified groups
+        # remain useful. Construct a different, fully verified partition by
+        # expanding every other group back to the verified singleton baseline.
+        repaired=[]
+        if len(verifier.checks)!=processed_checks:
+            processed_checks=len(verifier.checks)
+            for state,offered_at in history:
+                partition=tuple(part for group in state for part in
+                    ((group,) if verifier.actual.get(group)=='pass' else tuple((p,) for p in group)))
+                if len(partition)<len(best):repaired.append((partition,offered_at))
         # Superseding a pending candidate must not discard a completed valid
         # improvement. Retain a bounded set of early and small candidates.
         history=[h for h in history if len(h[0])<len(best) and not any(verifier.actual.get(g)=='fail' for g in h[0])]
-        completed=[h for h in history if all(verifier.actual.get(g)=='pass' for g in h[0])]
+        completed=repaired+[h for h in history if all(verifier.actual.get(g)=='pass' for g in h[0])]
         if completed:
             state,offered_at=min(completed,key=lambda h:len(h[0]))
             best=state
@@ -40,6 +50,7 @@ def optimize_async(paths,fast,compiler,*,seed=0,iterations=100000,seconds=90,
             events.append(event)
             if on_improvement:on_improvement(event)
             history=[h for h in history if len(h[0])<len(best)]
+        if any(verifier.actual.get(g)=='fail' for g in current):current=best
         if pending and (len(pending[0])>=len(best) or any(verifier.actual.get(g)=='fail' for g in pending[0])):
             pending=None
         if pending is None and history:

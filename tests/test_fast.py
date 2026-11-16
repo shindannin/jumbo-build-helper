@@ -7,6 +7,22 @@ from jumbo_helper.fast import FastChecker
 
 
 class FastTests(unittest.TestCase):
+    def test_macro_type_reference_parameter_name_is_replaced(self):
+        from jumbo_helper.compiler import compile_group
+        fast,p=self.prepare(['#define Item Type(int)\nint apple;',
+            '#define Type(T) T\nvoid f(const Type(int)& Item);'])
+        for group,expected in [(p,'fail'),(list(reversed(p)),'pass')]:
+            self.assertEqual(fast.check_status(group),expected)
+            self.assertEqual(compile_group(group,['clang++','-std=c++17','-c','{source}','-o','{object}']).status,expected)
+
+    def test_renamed_method_hides_type_in_template_argument(self):
+        from jumbo_helper.compiler import compile_group
+        fast,p=self.prepare(['#define Value Type\nint apple;',
+            'struct Type {}; template<class T> struct Box {}; struct Object {void Value(); Box<Type> field;};'])
+        for group,expected in [(p,'fail'),(list(reversed(p)),'pass')]:
+            self.assertEqual(fast.check_status(group),expected)
+            self.assertEqual(compile_group(group,['clang++','-std=c++17','-c','{source}','-o','{object}']).status,expected)
+
     def test_object_call_macro_corrupts_template_parameter(self):
         from jumbo_helper.compiler import compile_group
         fast,p=self.prepare(['template<class T> struct Box {};\n#define Handle(T) Box<T>\n#define Item Handle(int)\n', 'template<class Item> struct List {};'])

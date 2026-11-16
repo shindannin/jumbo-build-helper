@@ -118,7 +118,7 @@ class FastChecker:
                     self.declaration_types[str(file)] = frozenset(m.group(1) for m in declarations
                         if m.group(1) not in blocked and not re.search(r'\b(?:class|struct|enum)\s+$',code[max(0,m.start()-32):m.start()]))
                     self.declarations[str(file)] |= frozenset(re.findall(r'\b(?:class|typename)\s+(\w+)\s*[,>]',code))
-                    self.declarations[str(file)] |= frozenset(re.findall(r'\b\w+\s*\([^;{}\n]*\)\s+(\w+)\s*[,);=]',code))
+                    self.declarations[str(file)] |= frozenset(re.findall(r'\b\w+\s*\([^;{}\n]*?\)\s*[*&]*\s+(\w+)\s*[,);=(]',code))
                     self.member_calls[str(file)] = frozenset(re.findall(r'(?:\.|->|::)\s*(\w+)\s*\(',code))
                     self.file_calls[str(file)] = frozenset(re.findall(r'\b(\w+)\s*\(',code))
                     undefined=set(re.findall(r'^\s*#\s*undef\s+(\w+)',clean,re.M))
@@ -229,7 +229,7 @@ class FastChecker:
                 for name in (aliases.keys() & self.file_calls[file])-index.writes[file]-index.macros:
                     replacement,provider=aliases[name]
                     if replacement in visible_types and (name in self.member_calls[file] or
-                        (name in self.file_calls[file] and replacement in self.declaration_types[file])):
+                        (name in self.file_calls[file] and replacement in index.reads[file])):
                         yield f'macro {name} from {provider} replaces a member or function name with type {replacement} in {file}'
             for name in shadowed.keys() & self.type_names[path] & (self.declaration_types[path] | self.call_names[path]):
                 yield f'global variable from {shadowed[name]} hides type {name} used in {path}'
