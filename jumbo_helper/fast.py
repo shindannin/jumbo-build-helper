@@ -58,6 +58,10 @@ class FastChecker:
         self.declarations = {}
         self.declaration_types = {}
         self.global_variables = {}
+        self.global_aliases = {}
+        self.member_calls = {}
+        self.file_calls = {}
+        self.complex_macros = {}
         self.macro_effects = {}
         self.macro_aliases = {}
         self.type_names = {}
@@ -66,6 +70,7 @@ class FastChecker:
         self.include_graph = {}
         guard_spans = {}
         file_tokens = {}
+        header_numeric = {}
         file_bytes, first_barrier = {}, {}
         started = time.perf_counter()
         header_names = defaultdict(set)
@@ -112,12 +117,30 @@ class FastChecker:
                     self.declarations[str(file)] = frozenset(m.group(2) for m in declarations if m.group(1) not in blocked)
                     self.declaration_types[str(file)] = frozenset(m.group(1) for m in declarations
                         if m.group(1) not in blocked and not re.search(r'\b(?:class|struct|enum)\s+$',code[max(0,m.start()-32):m.start()]))
+                    self.declarations[str(file)] |= frozenset(re.findall(r'\b(?:class|typename)\s+(\w+)\s*[,>]',code))
+                    self.declarations[str(file)] |= frozenset(re.findall(r'\b\w+\s*\([^;{}\n]*\)\s+(\w+)\s*[,);=]',code))
+                    self.member_calls[str(file)] = frozenset(re.findall(r'(?:\.|->|::)\s*(\w+)\s*\(',code))
+                    self.file_calls[str(file)] = frozenset(re.findall(r'\b(\w+)\s*\(',code))
+                    undefined=set(re.findall(r'^\s*#\s*undef\s+(\w+)',clean,re.M))
+                    header_numeric[str(file)] = frozenset(name for name,tail in re.findall(r'^\s*#\s*define\s+(\w+)([^\n]*)',clean,re.M)
+                        if name not in undefined and re.match(r'\s+\(*\s*[+-]?(?:\d|\.\d)',tail))
                 reads[str(file)], writes[str(file)] = file_tokens[token_key]
             effects = {}
             alias_effects = {}
+            complex_effects = {}
             for directive,name,tail in re.findall(r'^\s*#\s*(define|undef)\s+([A-Za-z_]\w*)([^\n]*)',_clean(profile.texts[path]),re.M):
                 effects[name] = directive=='define' and not tail.startswith('(') and bool(re.match(r'\s*\(*\s*[+-]?(?:\d|\.\d)',tail))
                 alias_effects[name] = tail.strip() if directive=='define' and re.fullmatch(r'\s+[A-Za-z_]\w*\s*',tail) else None
+                complex_effects[name] = directive=='define' and not tail.startswith('(') and bool(re.fullmatch(r'\s+\w+\s*\([^\n]*\)\s*',tail))
+            # Numeric constants left behind by included implementation headers.
+            # Ignore names explicitly undefined anywhere in that header.
+            for file in profile.texts:
+                if file == path: continue
+                for name in header_numeric[str(file)]:
+                    if name not in effects:
+                        effects[name]=True
+                        alias_effects[name]=None
+            self.complex_macros[key(path)] = complex_effects
             self.macro_effects[key(path)] = effects
             self.macro_aliases[key(path)] = alias_effects
             self.type_names[key(path)] = frozenset(s.name for s in profile.symbols if s.kind=='tag' and not s.scope)
@@ -125,6 +148,7 @@ class FastChecker:
             self.index[key(path)] = Index(dict(symbols), dict(visible), profile.references,
                 set(writes[str(path)]), frozenset(str(f) for f in profile.texts), frozenset(profile.guarded), reads, writes)
             self.global_variables[key(path)] = frozenset(s.name for group in symbols.values() for s in group if s.kind=='variable' and not s.scope)
+            self.global_aliases[key(path)] = {s.name:s.type for group in symbols.values() for s in group if s.kind=='alias' and not s.scope}
             self.header_guards[key(path)] = frozenset(g for g in profile.guard_names.values() if g != '<pragma-once>')
             functions = []
             for symbol in profile.symbols:
@@ -194,8 +218,19 @@ class FastChecker:
 
     def _macro_conflicts(self, ordered):
         active, aliases, seen, shadowed = {}, {}, set(), {}
+        complex_active = {}
+        visible_types = set()
         for path in ordered:
             index = self.index[path]
+            visible_types.update(self.type_names[path])
+            for file in (index.files-seen)|{path}:
+                for name in (complex_active.keys() & self.declarations[file])-index.writes[file]-index.macros:
+                    yield f'object macro {name} from {complex_active[name]} replaces a declaration name in {file}'
+                for name in (aliases.keys() & self.file_calls[file])-index.writes[file]-index.macros:
+                    replacement,provider=aliases[name]
+                    if replacement in visible_types and (name in self.member_calls[file] or
+                        (name in self.file_calls[file] and replacement in self.declaration_types[file])):
+                        yield f'macro {name} from {provider} replaces a member or function name with type {replacement} in {file}'
             for name in shadowed.keys() & self.type_names[path] & (self.declaration_types[path] | self.call_names[path]):
                 yield f'global variable from {shadowed[name]} hides type {name} used in {path}'
             if active:
@@ -203,6 +238,9 @@ class FastChecker:
                     for name in (active.keys() & self.declarations[file])-index.writes[file]:
                         yield f'numeric macro {name} from {active[name]} replaces a declaration name in {file}'
             for name,(replacement,provider) in aliases.items():
+                target = self.global_aliases[path].get(name)
+                if target is not None and name not in index.writes[path] and replacement in visible_types and target != replacement:
+                    yield f'macro {name} from {provider} renames alias of {target} to existing type {replacement}'
                 if name in self.declarations[path]-index.writes[path] and replacement in self.type_names[path] & self.call_names[path]:
                     yield f'macro {name} from {provider} renames a declaration to constructed type {replacement}'
             for name in self.global_variables[path]:
@@ -214,6 +252,9 @@ class FastChecker:
                 aliases.pop(name,None)
                 replacement=self.macro_aliases[path][name]
                 if replacement:aliases[name]=(replacement,path)
+            for name,enabled in self.complex_macros[path].items():
+                complex_active.pop(name,None)
+                if enabled:complex_active[name]=path
             seen.update(index.files)
 
     def _header_conflicts(self, ordered):

@@ -3,6 +3,7 @@ import argparse
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict
 import json
+import gzip
 from pathlib import Path
 import subprocess
 import sys
@@ -26,6 +27,7 @@ def main():
     parser.add_argument('--seconds', type=float, default=180)
     parser.add_argument('--seed', type=int, default=0)
     parser.add_argument('--jobs', type=int, default=8)
+    parser.add_argument('--recorded-cases', nargs='*', type=Path, default=[])
     args = parser.parse_args()
     source = args.source.resolve()
     assert subprocess.check_output(['git','-C',str(source),'rev-parse','HEAD'],text=True).strip() == REVISION
@@ -55,11 +57,15 @@ def main():
     total = time.perf_counter()
     checker = Checker(analyzer,180)
     cache = ProfileCache(source.parent/'jbh-occt-profiles',analyzer)
-    for path in paths:
+    cache_start = time.perf_counter()
+    for number, path in enumerate(paths, 1):
         profile = cache.load(path)
         if profile:
             checker.profiles[path] = profile
             report['cache_hits'] += 1
+        if number % 100 == 0:
+            print('cache inspected', number, '/', len(paths), flush=True)
+    report['cache_load_seconds'] = time.perf_counter()-cache_start
     print('cache hits',report['cache_hits'],flush=True)
     count = report['cache_hits']
     def prepared(profile):
@@ -76,6 +82,19 @@ def main():
     save()
     assert not report['singleton_prediction_failures'], 'false singleton collisions; inspect checker before searching'
     print('prepared all; index',fast.index_seconds,flush=True)
+    if args.recorded_cases:
+        report['recorded_predictions'] = []
+        for logfile in args.recorded_cases:
+            opener = gzip.open if logfile.suffix == '.gz' else open
+            with opener(logfile, 'rt') as records:
+                for line in records:
+                    record = json.loads(line)
+                    group = [Path(p) for p in record['sources']]
+                    report['recorded_predictions'].append({'sources':record['sources'],
+                        'prediction':fast.check_status(group), 'recorded_actual':record['actual']['status']})
+        save()
+        print('recorded misses',sum(r['prediction'] != r['recorded_actual'] for r in report['recorded_predictions']),
+              '/',len(report['recorded_predictions']),flush=True)
     positive=[paths[i] for i in [0,20,50,80,120,150,180,210,240,270,300,338]]
     report['positive_control']={'sources':[str(p) for p in positive],
         'prediction':fast.check_status(positive),'compiler':asdict(compile_group(positive,compiler,180))}

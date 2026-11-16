@@ -91,7 +91,7 @@ python3 tests/replay_false_passes.py out/false-passes.jsonl
 - [Bullet 97ファイル・8並列](reports/bullet-async.html): 97→1グループ、最終再コンパイル成功。初回解析は約90秒。元の順序で1グループの成功解が既知の規模試験だが、探索中には順序依存の衝突も発生した。
 - [Bulletの見逃し修正](tests/BULLET_FALSE_PASS_FIX.md): 保存した5件を実コンパイルで再現し、判定規則の修正後は5件とも検出できた。
 - [Ninjaの衝突を含む8ソース](reports/ninja-anneal.html): 3seedとも8→2グループ、最終再コンパイル成功。
-- [簡易判定の回帰評価](tests/CHECKER_REGRESSION_RESULTS.md): 人工268ケースは一致243、見逃し25、誤った失敗予測0。実コードの保存済み38件は規則追加後に検出できた。
+- [簡易判定の回帰評価](tests/CHECKER_REGRESSION_RESULTS.md): 人工268ケースは一致244、見逃し24、誤った失敗予測0。実コードの保存済み282件は規則追加後の再判定で検出できた（保存済みコンパイル結果との照合）。
 - [OCCT大規模実験の再現手順](tests/OCCT_REPRODUCTION.md): 約300・約1,000ファイルを既存ターゲット単位で選択する。
 
 実験スクリプトは通常のオブジェクト生成で確認する。最終分割を別途再コンパイルし、未確認の分割を成功結果として報告しない。

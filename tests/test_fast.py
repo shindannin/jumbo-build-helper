@@ -7,6 +7,48 @@ from jumbo_helper.fast import FastChecker
 
 
 class FastTests(unittest.TestCase):
+    def test_object_call_macro_corrupts_template_parameter(self):
+        from jumbo_helper.compiler import compile_group
+        fast,p=self.prepare(['template<class T> struct Box {};\n#define Handle(T) Box<T>\n#define Item Handle(int)\n', 'template<class Item> struct List {};'])
+        for group,expected in [(p,'fail'),(list(reversed(p)),'pass')]:
+            self.assertEqual(fast.check_status(group),expected)
+            self.assertEqual(compile_group(group,['clang++','-std=c++17','-c','{source}','-o','{object}']).status,expected)
+
+    def test_type_alias_macro_corrupts_member_call(self):
+        from jumbo_helper.compiler import compile_group
+        with tempfile.TemporaryDirectory() as directory:
+            root=Path(directory)
+            (root/'types.h').write_text('#pragma once\nstruct Type {}; struct Object {int Value();};\n')
+            a,b=root/'a.cpp',root/'b.cpp'
+            a.write_text('#include "types.h"\n#define Value Type\n')
+            b.write_text('#include "types.h"\nint f(Object& o){return o.Value();}\n')
+            checker=Checker();checker.prepare([a,b]);fast=FastChecker(checker)
+            for group,expected in [([a,b],'fail'),([b,a],'pass')]:
+                self.assertEqual(fast.check_status(group),expected)
+                self.assertEqual(compile_group(group,['clang++','-std=c++17','-c','{source}','-o','{object}']).status,expected)
+
+    def test_numeric_macro_leaks_from_header(self):
+        from jumbo_helper.compiler import compile_group
+        with tempfile.TemporaryDirectory() as directory:
+            root=Path(directory)
+            (root/'constants.h').write_text('#pragma once\n#define OFFSET 7\n')
+            a,b=root/'a.cpp',root/'b.cpp'
+            a.write_text('#include "constants.h"\n')
+            b.write_text('int OFFSET;\n')
+            checker=Checker();checker.prepare([a,b]);fast=FastChecker(checker)
+            for group,expected in [([a,b],'fail'),([b,a],'pass')]:
+                self.assertEqual(fast.check_status(group),expected)
+                self.assertEqual(compile_group(group,['clang++','-std=c++17','-c','{source}','-o','{object}']).status,expected)
+
+    def test_macro_renames_typedef_to_another_existing_tag(self):
+        from jumbo_helper.compiler import compile_group
+        for target, expected in [('Other', 'fail'), ('Surface', 'pass')]:
+            fast,p=self.prepare(['struct Surface {};\n#define Placeholder Surface\n',
+                                 f'struct Other {{}}; typedef {target} Placeholder;' if target=='Other' else
+                                 'struct Surface; typedef Surface Placeholder;'])
+            self.assertEqual(fast.check_status(p), expected)
+            self.assertEqual(compile_group(p,['clang++','-std=c++17','-c','{source}','-o','{object}']).status,expected)
+
     def test_macro_renamed_global_variable_hides_type_in_later_source(self):
         from jumbo_helper.compiler import compile_group
         fast,p=self.prepare(['#define Point Vec\nint apple;', 'static int Point[1]={0};',
