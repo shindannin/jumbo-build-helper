@@ -18,6 +18,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from jumbo_helper import Checker, PreparationError
 from jumbo_helper.hybrid import HybridChecker
+from jumbo_helper.fast import FastChecker
 from jumbo_helper.compiler import compile_group, compile_source
 
 
@@ -61,11 +62,14 @@ def main() -> int:
     parser.add_argument('--compiler', default='["clang++", "-std=c++17", "-c", "{source}", "-o", "{object}"]', help='JSON argv template; project flags appended')
     parser.add_argument('--timeout', type=float, default=120)
     parser.add_argument("--hybrid", action="store_true", help="resolve unknowns with syntax/semantic frontend")
+    parser.add_argument("--fast", action="store_true", help="compiler-free heuristic scoring")
     args = parser.parse_args()
+    if args.fast and args.hybrid:
+        parser.error("choose --fast or --hybrid")
     manifest = json.loads(args.manifest.read_text())
     analyzer = json.loads(args.analyzer)
     compiler = json.loads(args.compiler)
-    report = {'mode': 'hybrid' if args.hybrid else 'profile', 'analyzer': analyzer, 'compiler': compiler, 'manifest': manifest, 'projects': [], 'errors': []}
+    report = {'mode': 'fast' if args.fast else 'hybrid' if args.hybrid else 'profile', 'analyzer': analyzer, 'compiler': compiler, 'manifest': manifest, 'projects': [], 'errors': []}
     args.report.parent.mkdir(parents=True, exist_ok=True)
     def save():
         report['summary'] = summarize([row for project in report['projects'] for row in project['cases']])
@@ -113,12 +117,14 @@ def main() -> int:
             save()
         if info['errors']:
             continue
+        fast = FastChecker(checker) if args.fast else None
+        info["index_seconds"] = fast.index_seconds if fast else 0
         hybrid = HybridChecker(checker) if args.hybrid else None
         for names in groups(project['sources']):
             paths = [root / name for name in names]
             # Assert that the purportedly cheap phase cannot start a compiler.
             with patch('subprocess.run', side_effect=AssertionError('process in quick checker')):
-                predicted = checker.check(paths)
+                predicted = fast.check(paths) if fast else checker.check(paths)
             profile_prediction = asdict(predicted)
             if hybrid:
                 predicted = hybrid.check(paths)
@@ -127,6 +133,7 @@ def main() -> int:
             info['cases'].append(row)
             print(f'[{project["name"]}] {" + ".join(names)}: {predicted.status} / {actual.status}', flush=True)
             save()
+        info['pair_evaluations'] = fast.pair_evaluations if fast else 0
         info['frontend_calls'] = hybrid.calls if hybrid else 0
         info['summary'] = summarize(info['cases'])
         del checker

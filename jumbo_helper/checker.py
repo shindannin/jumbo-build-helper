@@ -49,6 +49,7 @@ class Profile:
     risks: set[str]
     fingerprints: dict[Path, str]
     elapsed_seconds: float
+    references: frozenset[str] = frozenset()
 
 
 def _clean(text: str) -> str:
@@ -234,7 +235,21 @@ def prepare(path: Path, analyzer: list[str], timeout: float) -> Profile:
             risks.add("pragma state may cross source boundaries")
         if re.search(r'^\s*#\s*include\s+[^<"\s]', text, re.M):
             risks.add("macro-based include")
-    return Profile(path, symbols, texts, guarded, guard_names, writes, reads, risks, fingerprints, time.perf_counter() - started)
+    references: set[str] = set()
+    main_text = texts[path].encode("utf-8")
+    def collect_references(node):
+        if node.get("kind") == "DeclRefExpr" and node.get("_origin", (None,))[0] == str(path):
+            name = node.get("referencedDecl", {}).get("name", "")
+            bounds = node.get("range", {})
+            begin, end = bounds.get("begin", {}), bounds.get("end", {})
+            if name and "offset" in begin and "offset" in end:
+                spelling = main_text[begin["offset"]:end["offset"] + end.get("tokLen", 0)]
+                if spelling == name.encode("utf-8"):
+                    references.add(name)
+        for child in node.get("inner", []):
+            collect_references(child)
+    collect_references(ast)
+    return Profile(path, symbols, texts, guarded, guard_names, writes, reads, risks, fingerprints, time.perf_counter() - started, frozenset(references))
 
 
 def _parameter_type(t: str) -> str:

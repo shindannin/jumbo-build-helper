@@ -4,6 +4,8 @@ C++ のソースファイルを複数のジャンボファイル（Unity Build �
 
 `easy_jumbo` とは独立したプロジェクトとして開発する。
 
+**現在のCLI既定は探索向け高速近似モード**。候補ごとのコンパイラ起動は行わず、衝突数と干渉リスクを返す。旧保守モードは `--conservative`、追加解析モードは `--hybrid`。下記の3値判定の説明と従来HTMLは旧保守モードの結果。最新の評価は [高速モードの測定](tests/FAST_RESULTS.md) を参照。
+
 ## 目的
 
 例えば `a.cpp`、`b.cpp`、`c.cpp`、`d.cpp` があるとき、組み合わせによるコンパイルエラーを避けながら、できるだけ少ない数のジャンボファイルにまとめる分割案を探索する。
@@ -200,3 +202,43 @@ python3 -m jumbo_helper --config examples/check.json --hybrid --compare
 構文・意味解析の成功は、コード生成段階のエラーやリンク・実行の成功を保証しない。最良解の通常コンパイル確認は引き続き必要。元の「有望な候補だけコンパイル」という探索には、情報照合→追加解析→通常コンパイルの3段階として組み込める。焼きなまし探索への統合は未実装。
 
 実コードの再検証は `tests/run_external.py --hybrid` で実行する。その他の環境指定は `tests/EXTERNAL_RESULTS.md` の手順と同じ。
+
+## 探索向け高速モード（現在のCLI既定）
+
+```sh
+python3 -m jumbo_helper --config examples/check.json --fast --compare
+```
+
+既定のCLIは `FastChecker` による近似判定を使用する。従来の保守的な判定は `--conservative`、コンパイラを追加起動する方式は `--hybrid` で明示的に選択できる。
+
+高速モードでは、初回のClang解析後にソース固有の宣言・非修飾名の参照・ファイルごとのマクロ定義と識別子を索引化する。候補評価はプロセス起動・ファイル読み込み・パスの実体確認を行わず、順序付きのペア情報を照合する。各ペアの初回照合結果をセッション内で再利用する。
+
+- `status=fail`：再定義や名前探索の曖昧さなどを近似ルールで検出。
+- `status=pass`：衝突ルールに該当しなかった成功候補。リスクが残っていても返す。
+- `conflicts`：検出した衝突数。厳密なC++のエラー証明ではない。
+- `risks`：マクロ・オーバーロード・未認識の共有ヘッダーガードなどの具体的な干渉候補数。
+- `score`：探索用ペナルティ `1000 * conflicts + risks`。ジャンボ数とは別の値で、最適化時の重み付けは呼び出し側が行う。
+
+テンプレートや関数呼び出しがあるだけでファイル全体を不明にはしない。その代わり、成功・失敗の誤予測を許容した探索用モデルである。特に、ソース外のヘッダー宣言同士の衝突、複雑なマクロ、テンプレート、完全な名前探索には未対応。未認識の共有ガードはリスクとして残す。失敗候補を永久に除外する根拠にはせず、最良解は実コンパイラで確認する。
+
+`FastChecker.group_score()` で順序付きグループの加算型スコアを準備し、`move()` で1ファイルを移動すると、移動したファイルに接するペアだけ更新する。候補全体の照合はO(n²)のペア集計、移動は移動元・移動先のファイル数に比例する。全ペアの事前生成は強制しない。
+
+`record_failure()` は実コンパイルで失敗したグループと順序を記録する。グループの失敗を全ペアの失敗に一般化しない。この記録は `check()` で参照し、加算型の `group_score()` には混ぜない。
+
+ソースや設定が変わったら、初回解析と `FastChecker` を作り直す。`Checker` を準備した後に作成し、その後ソースを追加する場合も作り直す。
+
+```python
+from pathlib import Path
+from jumbo_helper import Checker, FastChecker
+
+paths = [Path('examples/a.cpp'), Path('examples/b.cpp'), Path('examples/c.cpp')]
+prepared = Checker(['clang++', '-std=c++17'])
+prepared.prepare(paths)
+fast = FastChecker(prepared)
+print(fast.check(paths))
+left = fast.group_score(paths[:2])
+right = fast.group_score(paths[2:])
+left, right = fast.move(left, right, paths[0], position=0)
+```
+
+検証：`tests/run_external.py --fast`、`tests/run_differential.py --fast`。高速モードの差分テストは誤判定をそのまま数え、不一致があれば非ゼロ終了する。不明で隠さない。

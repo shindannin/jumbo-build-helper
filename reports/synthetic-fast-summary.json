@@ -1,0 +1,628 @@
+{
+  "summary": {
+    "cases": 268,
+    "matches": 239,
+    "false_pass": 27,
+    "false_fail": 2,
+    "unknown": 0,
+    "errors": 0,
+    "preparation_seconds": 8.72240535914898,
+    "checker_seconds": 0.01494265766814351,
+    "compiler_seconds": 8.950655367283616
+  },
+  "mismatches": [
+    {
+      "name": "unguarded_header_type",
+      "direction": "forward",
+      "expected_success": false,
+      "prediction": {
+        "status": "pass",
+        "reasons": [
+          "/tmp/jbh case n257srux/a.cpp -> /tmp/jbh case n257srux/b.cpp: shared header without recognized guard: /tmp/jbh case n257srux/shared.h"
+        ],
+        "elapsed_seconds": 4.129402805119753e-05,
+        "conflicts": 0,
+        "risks": 1,
+        "score": 1,
+        "method": "indexed-heuristic"
+      },
+      "compiler": {
+        "status": "fail",
+        "seconds": 0.07583462301408872,
+        "diagnostics": "In file included from /tmp/jbh-compile-bz8ttmje/jumbo.cpp:2:\nIn file included from /tmp/jbh case n257srux/b.cpp:1:\n/tmp/jbh case n257srux/shared.h:1:8: error: redefinition of 'Item'\n    1 | struct Item{};\n      |        ^\n/tmp/jbh case n257srux/a.cpp:1:10: note: '/tmp/jbh case n257srux/shared.h' included multiple times, additional include site here\n    1 | #include \"shared.h\"\n      |          ^\n/tmp/jbh case n257srux/b.cpp:1:10: note: '/tmp/jbh case n257srux/shared.h' included multiple times, additional include site here\n    1 | #include \"shared.h\"\n      |          ^\n/tmp/jbh case n257srux/shared.h:1:8: note: unguarded header; consider using #ifdef guards or #pragma once\n    1 | struct Item{};\n      |        ^\n1 error generated.\n"
+      },
+      "preparation_seconds": 0.07416264206403866
+    },
+    {
+      "name": "unguarded_header_type",
+      "direction": "reverse",
+      "expected_success": null,
+      "prediction": {
+        "status": "pass",
+        "reasons": [
+          "/tmp/jbh case n257srux/b.cpp -> /tmp/jbh case n257srux/a.cpp: shared header without recognized guard: /tmp/jbh case n257srux/shared.h"
+        ],
+        "elapsed_seconds": 5.129596684128046e-05,
+        "conflicts": 0,
+        "risks": 1,
+        "score": 1,
+        "method": "indexed-heuristic"
+      },
+      "compiler": {
+        "status": "fail",
+        "seconds": 0.03181575296912342,
+        "diagnostics": "In file included from /tmp/jbh-compile-y5w8cv2a/jumbo.cpp:2:\nIn file included from /tmp/jbh case n257srux/a.cpp:1:\n/tmp/jbh case n257srux/shared.h:1:8: error: redefinition of 'Item'\n    1 | struct Item{};\n      |        ^\n/tmp/jbh case n257srux/b.cpp:1:10: note: '/tmp/jbh case n257srux/shared.h' included multiple times, additional include site here\n    1 | #include \"shared.h\"\n      |          ^\n/tmp/jbh case n257srux/a.cpp:1:10: note: '/tmp/jbh case n257srux/shared.h' included multiple times, additional include site here\n    1 | #include \"shared.h\"\n      |          ^\n/tmp/jbh case n257srux/shared.h:1:8: note: unguarded header; consider using #ifdef guards or #pragma once\n    1 | struct Item{};\n      |        ^\n1 error generated.\n"
+      },
+      "preparation_seconds": 0
+    },
+    {
+      "name": "macro_renames_later_definition",
+      "direction": "forward",
+      "expected_success": false,
+      "prediction": {
+        "status": "pass",
+        "reasons": [
+          "/tmp/jbh case h8q7yl7r/a.cpp -> /tmp/jbh case h8q7yl7r/b.cpp: macro interaction: value"
+        ],
+        "elapsed_seconds": 4.551501478999853e-05,
+        "conflicts": 0,
+        "risks": 1,
+        "score": 1,
+        "method": "indexed-heuristic"
+      },
+      "compiler": {
+        "status": "fail",
+        "seconds": 0.03612341801635921,
+        "diagnostics": "In file included from /tmp/jbh-compile-6i0981x8/jumbo.cpp:2:\n/tmp/jbh case h8q7yl7r/b.cpp:1:12: error: redefinition of 'renamed'\n    1 | static int value;\n      |            ^\n/tmp/jbh case h8q7yl7r/a.cpp:1:15: note: expanded from macro 'value'\n    1 | #define value renamed\n      |               ^\n/tmp/jbh case h8q7yl7r/a.cpp:2:12: note: previous definition is here\n    2 | static int value;\n      |            ^\n/tmp/jbh case h8q7yl7r/a.cpp:1:15: note: expanded from macro 'value'\n    1 | #define value renamed\n      |               ^\n1 error generated.\n"
+      },
+      "preparation_seconds": 0.0752607190515846
+    },
+    {
+      "name": "macro_causes_type_error",
+      "direction": "forward",
+      "expected_success": false,
+      "prediction": {
+        "status": "pass",
+        "reasons": [
+          "/tmp/jbh case n2x2qbg6/a.cpp -> /tmp/jbh case n2x2qbg6/b.cpp: macro interaction: VALUE"
+        ],
+        "elapsed_seconds": 2.9847025871276855e-05,
+        "conflicts": 0,
+        "risks": 1,
+        "score": 1,
+        "method": "indexed-heuristic"
+      },
+      "compiler": {
+        "status": "fail",
+        "seconds": 0.04497983295004815,
+        "diagnostics": "In file included from /tmp/jbh-compile-sgq8sn8s/jumbo.cpp:2:\n/tmp/jbh case n2x2qbg6/b.cpp:1:5: error: cannot combine with previous 'int' declaration specifier\n    1 | int VALUE;\n      |     ^\n/tmp/jbh case n2x2qbg6/a.cpp:1:15: note: expanded from macro 'VALUE'\n    1 | #define VALUE void\n      |               ^\nIn file included from /tmp/jbh-compile-sgq8sn8s/jumbo.cpp:2:\n/tmp/jbh case n2x2qbg6/b.cpp:1:1: warning: declaration does not declare anything [-Wmissing-declarations]\n    1 | int VALUE;\n      | ^~~~~~~~~\n1 warning and 1 error generated.\n"
+      },
+      "preparation_seconds": 0.06503359298221767
+    },
+    {
+      "name": "function_like_macro_leak",
+      "direction": "forward",
+      "expected_success": false,
+      "prediction": {
+        "status": "pass",
+        "reasons": [
+          "/tmp/jbh case mjed7u2w/a.cpp -> /tmp/jbh case mjed7u2w/b.cpp: macro interaction: f"
+        ],
+        "elapsed_seconds": 2.641597529873252e-05,
+        "conflicts": 0,
+        "risks": 1,
+        "score": 1,
+        "method": "indexed-heuristic"
+      },
+      "compiler": {
+        "status": "fail",
+        "seconds": 0.029621565015986562,
+        "diagnostics": "In file included from /tmp/jbh-compile-252u7vnh/jumbo.cpp:2:\n/tmp/jbh case mjed7u2w/b.cpp:1:7: error: expected unqualified-id\n    1 | int f(int x){return x;}\n      |       ^\n/tmp/jbh case mjed7u2w/b.cpp:1:7: error: expected ')'\n/tmp/jbh case mjed7u2w/b.cpp:1:5: note: to match this '('\n    1 | int f(int x){return x;}\n      |     ^\n/tmp/jbh case mjed7u2w/a.cpp:1:15: note: expanded from macro 'f'\n    1 | #define f(x) ((x)+1)\n      |               ^\nIn file included from /tmp/jbh-compile-252u7vnh/jumbo.cpp:2:\n/tmp/jbh case mjed7u2w/b.cpp:1:5: error: expected ')'\n    1 | int f(int x){return x;}\n      |     ^\n/tmp/jbh case mjed7u2w/a.cpp:1:18: note: expanded from macro 'f'\n    1 | #define f(x) ((x)+1)\n      |                  ^\n/tmp/jbh case mjed7u2w/b.cpp:1:5: note: to match this '('\n/tmp/jbh case mjed7u2w/a.cpp:1:14: note: expanded from macro 'f'\n    1 | #define f(x) ((x)+1)\n      |              ^\n3 errors generated.\n"
+      },
+      "preparation_seconds": 0.055768351012375206
+    },
+    {
+      "name": "include_guard_poisoning",
+      "direction": "forward",
+      "expected_success": false,
+      "prediction": {
+        "status": "pass",
+        "reasons": [
+          "/tmp/jbh case m5uhiy82/a.cpp -> /tmp/jbh case m5uhiy82/b.cpp: macro interaction: SHARED_H"
+        ],
+        "elapsed_seconds": 2.779002534225583e-05,
+        "conflicts": 0,
+        "risks": 1,
+        "score": 1,
+        "method": "indexed-heuristic"
+      },
+      "compiler": {
+        "status": "fail",
+        "seconds": 0.027437569049652666,
+        "diagnostics": "In file included from /tmp/jbh-compile-qt0gk1fc/jumbo.cpp:2:\n/tmp/jbh case m5uhiy82/b.cpp:2:1: error: unknown type name 'Item'\n    2 | Item orange;\n      | ^\n1 error generated.\n"
+      },
+      "preparation_seconds": 0.05472908902447671
+    },
+    {
+      "name": "different_headers_same_guard",
+      "direction": "forward",
+      "expected_success": false,
+      "prediction": {
+        "status": "pass",
+        "reasons": [
+          "/tmp/jbh case _70w0czu/a.cpp -> /tmp/jbh case _70w0czu/b.cpp: macro interaction: COMMON_H"
+        ],
+        "elapsed_seconds": 2.745899837464094e-05,
+        "conflicts": 0,
+        "risks": 1,
+        "score": 1,
+        "method": "indexed-heuristic"
+      },
+      "compiler": {
+        "status": "fail",
+        "seconds": 0.026928759005386382,
+        "diagnostics": "In file included from /tmp/jbh-compile-uz6c7but/jumbo.cpp:2:\n/tmp/jbh case _70w0czu/b.cpp:2:1: error: unknown type name 'Orange'\n    2 | Orange orange;\n      | ^\n1 error generated.\n"
+      },
+      "preparation_seconds": 0.05691821995424107
+    },
+    {
+      "name": "different_headers_same_guard",
+      "direction": "reverse",
+      "expected_success": null,
+      "prediction": {
+        "status": "pass",
+        "reasons": [
+          "/tmp/jbh case _70w0czu/b.cpp -> /tmp/jbh case _70w0czu/a.cpp: macro interaction: COMMON_H"
+        ],
+        "elapsed_seconds": 4.003697540611029e-05,
+        "conflicts": 0,
+        "risks": 1,
+        "score": 1,
+        "method": "indexed-heuristic"
+      },
+      "compiler": {
+        "status": "fail",
+        "seconds": 0.02697576698847115,
+        "diagnostics": "In file included from /tmp/jbh-compile-_y1zijtf/jumbo.cpp:2:\n/tmp/jbh case _70w0czu/a.cpp:2:1: error: unknown type name 'Apple'\n    2 | Apple apple;\n      | ^\n1 error generated.\n"
+      },
+      "preparation_seconds": 0
+    },
+    {
+      "name": "template_redefinition",
+      "direction": "forward",
+      "expected_success": false,
+      "prediction": {
+        "status": "pass",
+        "reasons": [],
+        "elapsed_seconds": 2.4679000489413738e-05,
+        "conflicts": 0,
+        "risks": 0,
+        "score": 0,
+        "method": "indexed-heuristic"
+      },
+      "compiler": {
+        "status": "fail",
+        "seconds": 0.028346969978883862,
+        "diagnostics": "In file included from /tmp/jbh-compile-ydjb20di/jumbo.cpp:2:\n/tmp/jbh case p64pnt3p/b.cpp:1:26: error: redefinition of 'Item'\n    1 | template<class T> struct Item{};\n      |                          ^\n/tmp/jbh case p64pnt3p/a.cpp:1:26: note: previous definition is here\n    1 | template<class T> struct Item{};\n      |                          ^\n1 error generated.\n"
+      },
+      "preparation_seconds": 0.05446122802095488
+    },
+    {
+      "name": "template_redefinition",
+      "direction": "reverse",
+      "expected_success": null,
+      "prediction": {
+        "status": "pass",
+        "reasons": [],
+        "elapsed_seconds": 4.3756968807429075e-05,
+        "conflicts": 0,
+        "risks": 0,
+        "score": 0,
+        "method": "indexed-heuristic"
+      },
+      "compiler": {
+        "status": "fail",
+        "seconds": 0.026657911017537117,
+        "diagnostics": "In file included from /tmp/jbh-compile-egukerc2/jumbo.cpp:2:\n/tmp/jbh case p64pnt3p/a.cpp:1:26: error: redefinition of 'Item'\n    1 | template<class T> struct Item{};\n      |                          ^\n/tmp/jbh case p64pnt3p/b.cpp:1:26: note: previous definition is here\n    1 | template<class T> struct Item{};\n      |                          ^\n1 error generated.\n"
+      },
+      "preparation_seconds": 0
+    },
+    {
+      "name": "using_directive_ambiguity",
+      "direction": "forward",
+      "expected_success": false,
+      "prediction": {
+        "status": "pass",
+        "reasons": [],
+        "elapsed_seconds": 3.1428004149347544e-05,
+        "conflicts": 0,
+        "risks": 0,
+        "score": 0,
+        "method": "indexed-heuristic"
+      },
+      "compiler": {
+        "status": "fail",
+        "seconds": 0.034628827997948974,
+        "diagnostics": "In file included from /tmp/jbh-compile-c_za7bo4/jumbo.cpp:2:\n/tmp/jbh case s5fuqq1h/b.cpp:1:59: error: reference to 'value' is ambiguous\n    1 | namespace B{int value;} using namespace B; int f(){return value;}\n      |                                                           ^\n/tmp/jbh case s5fuqq1h/a.cpp:1:17: note: candidate found by name lookup is 'A::value'\n    1 | namespace A{int value;} using namespace A;\n      |                 ^\n/tmp/jbh case s5fuqq1h/b.cpp:1:17: note: candidate found by name lookup is 'B::value'\n    1 | namespace B{int value;} using namespace B; int f(){return value;}\n      |                 ^\n1 error generated.\n"
+      },
+      "preparation_seconds": 0.06414935697102919
+    },
+    {
+      "name": "overload_becomes_ambiguous",
+      "direction": "forward",
+      "expected_success": false,
+      "prediction": {
+        "status": "pass",
+        "reasons": [
+          "/tmp/jbh case git2oh33/a.cpp -> /tmp/jbh case git2oh33/b.cpp: overload interaction: f"
+        ],
+        "elapsed_seconds": 5.109503399580717e-05,
+        "conflicts": 0,
+        "risks": 1,
+        "score": 1,
+        "method": "indexed-heuristic"
+      },
+      "compiler": {
+        "status": "fail",
+        "seconds": 0.03561568498844281,
+        "diagnostics": "In file included from /tmp/jbh-compile-sgmepeay/jumbo.cpp:2:\n/tmp/jbh case git2oh33/b.cpp:1:27: error: call to 'f' is ambiguous\n    1 | void f(double){} void g(){f(1);}\n      |                           ^\n/tmp/jbh case git2oh33/a.cpp:1:6: note: candidate function\n    1 | void f(long){}\n      |      ^\n/tmp/jbh case git2oh33/b.cpp:1:6: note: candidate function\n    1 | void f(double){} void g(){f(1);}\n      |      ^\n1 error generated.\n"
+      },
+      "preparation_seconds": 0.07033191295340657
+    },
+    {
+      "name": "static_assert_context",
+      "direction": "forward",
+      "expected_success": false,
+      "prediction": {
+        "status": "pass",
+        "reasons": [],
+        "elapsed_seconds": 3.404199378564954e-05,
+        "conflicts": 0,
+        "risks": 0,
+        "score": 0,
+        "method": "indexed-heuristic"
+      },
+      "compiler": {
+        "status": "fail",
+        "seconds": 0.033429661008995026,
+        "diagnostics": "In file included from /tmp/jbh-compile-ku9rj5no/jumbo.cpp:2:\n/tmp/jbh case 21gu1gt5/b.cpp:1:15: error: static assertion failed due to requirement '1 == 0'\n    1 | static_assert(__INCLUDE_LEVEL__ == 0);\n      |               ^~~~~~~~~~~~~~~~~~~~~~\n<scratch space>:2:1: note: expanded from here\n    2 | 1\n      | ^\n1 error generated.\n"
+      },
+      "preparation_seconds": 0.09941757097840309
+    },
+    {
+      "name": "static_assert_context",
+      "direction": "reverse",
+      "expected_success": null,
+      "prediction": {
+        "status": "pass",
+        "reasons": [],
+        "elapsed_seconds": 3.291596658527851e-05,
+        "conflicts": 0,
+        "risks": 0,
+        "score": 0,
+        "method": "indexed-heuristic"
+      },
+      "compiler": {
+        "status": "fail",
+        "seconds": 0.03409514302620664,
+        "diagnostics": "In file included from /tmp/jbh-compile-fxh02ek_/jumbo.cpp:1:\n/tmp/jbh case 21gu1gt5/b.cpp:1:15: error: static assertion failed due to requirement '1 == 0'\n    1 | static_assert(__INCLUDE_LEVEL__ == 0);\n      |               ^~~~~~~~~~~~~~~~~~~~~~\n<scratch space>:2:1: note: expanded from here\n    2 | 1\n      | ^\n1 error generated.\n"
+      },
+      "preparation_seconds": 0
+    },
+    {
+      "name": "pack_state_leak",
+      "direction": "forward",
+      "expected_success": false,
+      "prediction": {
+        "status": "pass",
+        "reasons": [],
+        "elapsed_seconds": 2.8678972739726305e-05,
+        "conflicts": 0,
+        "risks": 0,
+        "score": 0,
+        "method": "indexed-heuristic"
+      },
+      "compiler": {
+        "status": "fail",
+        "seconds": 0.03282636299263686,
+        "diagnostics": "/tmp/jbh-compile-lh4zzr9_/jumbo.cpp:1:10: warning: the current #pragma pack alignment value is modified in the included file [-Wpragma-pack]\n    1 | #include \"/tmp/jbh case _ys0njo8/a.cpp\"\n      |          ^\n/tmp/jbh case _ys0njo8/a.cpp:1:9: note: previous '#pragma pack' directive that modifies alignment is here\n    1 | #pragma pack(1)\n      |         ^\nIn file included from /tmp/jbh-compile-lh4zzr9_/jumbo.cpp:2:\n/tmp/jbh case _ys0njo8/b.cpp:1:45: error: static assertion failed due to requirement 'sizeof(Orange) > 5'\n    1 | struct Orange{char a;int b;}; static_assert(sizeof(Orange)>5);\n      |                                             ^~~~~~~~~~~~~~~~\n/tmp/jbh case _ys0njo8/b.cpp:1:59: note: expression evaluates to '5 > 5'\n    1 | struct Orange{char a;int b;}; static_assert(sizeof(Orange)>5);\n      |                                             ~~~~~~~~~~~~~~^~\n1 warning and 1 error generated.\n"
+      },
+      "preparation_seconds": 0.05838871299056336
+    },
+    {
+      "name": "tag_hidden_type_use",
+      "direction": "forward",
+      "expected_success": false,
+      "prediction": {
+        "status": "pass",
+        "reasons": [],
+        "elapsed_seconds": 3.343302523717284e-05,
+        "conflicts": 0,
+        "risks": 0,
+        "score": 0,
+        "method": "indexed-heuristic"
+      },
+      "compiler": {
+        "status": "fail",
+        "seconds": 0.027660391991958022,
+        "diagnostics": "In file included from /tmp/jbh-compile-jai10bxf/jumbo.cpp:2:\n/tmp/jbh case o5glrg65/b.cpp:1:16: error: must use 'struct' tag to refer to type 'Item' in this scope\n    1 | struct Item{}; Item value;\n      |                ^\n      |                struct \n/tmp/jbh case o5glrg65/a.cpp:1:5: note: struct 'Item' is hidden by a non-type declaration of 'Item' here\n    1 | int Item;\n      |     ^\n1 error generated.\n"
+      },
+      "preparation_seconds": 0.058963573013897985
+    },
+    {
+      "name": "c_linkage_cross_namespace_definition",
+      "direction": "forward",
+      "expected_success": false,
+      "prediction": {
+        "status": "pass",
+        "reasons": [],
+        "elapsed_seconds": 4.2620988097041845e-05,
+        "conflicts": 0,
+        "risks": 0,
+        "score": 0,
+        "method": "indexed-heuristic"
+      },
+      "compiler": {
+        "status": "fail",
+        "seconds": 0.033172364986967295,
+        "diagnostics": "In file included from /tmp/jbh-compile-5b1jjtkw/jumbo.cpp:2:\n/tmp/jbh case oyp_dcvd/b.cpp:1:29: error: redefinition of 'f'\n    1 | namespace B{extern \"C\" void f(){}}\n      |                             ^\n/tmp/jbh case oyp_dcvd/a.cpp:1:29: note: previous definition is here\n    1 | namespace A{extern \"C\" void f(){}}\n      |                             ^\n1 error generated.\n"
+      },
+      "preparation_seconds": 0.07169601402711123
+    },
+    {
+      "name": "c_linkage_cross_namespace_definition",
+      "direction": "reverse",
+      "expected_success": null,
+      "prediction": {
+        "status": "pass",
+        "reasons": [],
+        "elapsed_seconds": 5.523895379155874e-05,
+        "conflicts": 0,
+        "risks": 0,
+        "score": 0,
+        "method": "indexed-heuristic"
+      },
+      "compiler": {
+        "status": "fail",
+        "seconds": 0.04192862001946196,
+        "diagnostics": "In file included from /tmp/jbh-compile-rkhaczmc/jumbo.cpp:2:\n/tmp/jbh case oyp_dcvd/a.cpp:1:29: error: redefinition of 'f'\n    1 | namespace A{extern \"C\" void f(){}}\n      |                             ^\n/tmp/jbh case oyp_dcvd/b.cpp:1:29: note: previous definition is here\n    1 | namespace B{extern \"C\" void f(){}}\n      |                             ^\n1 error generated.\n"
+      },
+      "preparation_seconds": 0
+    },
+    {
+      "name": "c_linkage_cross_namespace_signature",
+      "direction": "forward",
+      "expected_success": false,
+      "prediction": {
+        "status": "pass",
+        "reasons": [],
+        "elapsed_seconds": 3.812502836808562e-05,
+        "conflicts": 0,
+        "risks": 0,
+        "score": 0,
+        "method": "indexed-heuristic"
+      },
+      "compiler": {
+        "status": "fail",
+        "seconds": 0.03835949400672689,
+        "diagnostics": "In file included from /tmp/jbh-compile-99p35_58/jumbo.cpp:2:\n/tmp/jbh case _swqode2/b.cpp:1:28: error: conflicting types for 'f'\n    1 | namespace B{extern \"C\" int f(double);}\n      |                            ^\n/tmp/jbh case _swqode2/a.cpp:1:28: note: previous declaration is here\n    1 | namespace A{extern \"C\" int f(int);}\n      |                            ^\n1 error generated.\n"
+      },
+      "preparation_seconds": 0.0670382939861156
+    },
+    {
+      "name": "c_linkage_cross_namespace_signature",
+      "direction": "reverse",
+      "expected_success": null,
+      "prediction": {
+        "status": "pass",
+        "reasons": [],
+        "elapsed_seconds": 5.956896347925067e-05,
+        "conflicts": 0,
+        "risks": 0,
+        "score": 0,
+        "method": "indexed-heuristic"
+      },
+      "compiler": {
+        "status": "fail",
+        "seconds": 0.037370087986346334,
+        "diagnostics": "In file included from /tmp/jbh-compile-n4cbr3ty/jumbo.cpp:2:\n/tmp/jbh case _swqode2/a.cpp:1:28: error: conflicting types for 'f'\n    1 | namespace A{extern \"C\" int f(int);}\n      |                            ^\n/tmp/jbh case _swqode2/b.cpp:1:28: note: previous declaration is here\n    1 | namespace B{extern \"C\" int f(double);}\n      |                            ^\n1 error generated.\n"
+      },
+      "preparation_seconds": 0
+    },
+    {
+      "name": "triple_only_preprocessor_failure",
+      "direction": "forward",
+      "expected_success": false,
+      "prediction": {
+        "status": "pass",
+        "reasons": [
+          "/tmp/jbh case 90kgtk4m/a.cpp -> /tmp/jbh case 90kgtk4m/c.cpp: macro interaction: APPLE",
+          "/tmp/jbh case 90kgtk4m/b.cpp -> /tmp/jbh case 90kgtk4m/c.cpp: macro interaction: ORANGE"
+        ],
+        "elapsed_seconds": 4.388997331261635e-05,
+        "conflicts": 0,
+        "risks": 2,
+        "score": 2,
+        "method": "indexed-heuristic"
+      },
+      "compiler": {
+        "status": "fail",
+        "seconds": 0.030322207021526992,
+        "diagnostics": "In file included from /tmp/jbh-compile-pz16uqbd/jumbo.cpp:3:\n/tmp/jbh case 90kgtk4m/c.cpp:2:2: error: triple_only\n    2 | #error triple_only\n      |  ^\n1 error generated.\n"
+      },
+      "preparation_seconds": 0.08618325705174357
+    },
+    {
+      "name": "header_partial_guard_not_once",
+      "direction": "forward",
+      "expected_success": false,
+      "prediction": {
+        "status": "pass",
+        "reasons": [
+          "/tmp/jbh case cty78cbw/a.cpp -> /tmp/jbh case cty78cbw/b.cpp: shared header without recognized guard: /tmp/jbh case cty78cbw/shared.h"
+        ],
+        "elapsed_seconds": 2.786301774904132e-05,
+        "conflicts": 0,
+        "risks": 1,
+        "score": 1,
+        "method": "indexed-heuristic"
+      },
+      "compiler": {
+        "status": "fail",
+        "seconds": 0.029758349992334843,
+        "diagnostics": "In file included from /tmp/jbh-compile-bld3kkzj/jumbo.cpp:2:\nIn file included from /tmp/jbh case cty78cbw/b.cpp:1:\n/tmp/jbh case cty78cbw/shared.h:5:8: error: redefinition of 'Item'\n    5 | struct Item{};\n      |        ^\n/tmp/jbh case cty78cbw/a.cpp:1:10: note: '/tmp/jbh case cty78cbw/shared.h' included multiple times, additional include site here\n    1 | #include \"shared.h\"\n      |          ^\n/tmp/jbh case cty78cbw/b.cpp:1:10: note: '/tmp/jbh case cty78cbw/shared.h' included multiple times, additional include site here\n    1 | #include \"shared.h\"\n      |          ^\n/tmp/jbh case cty78cbw/shared.h:5:8: note: unguarded header; consider using #ifdef guards or #pragma once\n    5 | struct Item{};\n      |        ^\n1 error generated.\n"
+      },
+      "preparation_seconds": 0.05435819103149697
+    },
+    {
+      "name": "header_partial_guard_not_once",
+      "direction": "reverse",
+      "expected_success": null,
+      "prediction": {
+        "status": "pass",
+        "reasons": [
+          "/tmp/jbh case cty78cbw/b.cpp -> /tmp/jbh case cty78cbw/a.cpp: shared header without recognized guard: /tmp/jbh case cty78cbw/shared.h"
+        ],
+        "elapsed_seconds": 3.327097510918975e-05,
+        "conflicts": 0,
+        "risks": 1,
+        "score": 1,
+        "method": "indexed-heuristic"
+      },
+      "compiler": {
+        "status": "fail",
+        "seconds": 0.027854298008605838,
+        "diagnostics": "In file included from /tmp/jbh-compile-lhrx17pl/jumbo.cpp:2:\nIn file included from /tmp/jbh case cty78cbw/a.cpp:1:\n/tmp/jbh case cty78cbw/shared.h:5:8: error: redefinition of 'Item'\n    5 | struct Item{};\n      |        ^\n/tmp/jbh case cty78cbw/b.cpp:1:10: note: '/tmp/jbh case cty78cbw/shared.h' included multiple times, additional include site here\n    1 | #include \"shared.h\"\n      |          ^\n/tmp/jbh case cty78cbw/a.cpp:1:10: note: '/tmp/jbh case cty78cbw/shared.h' included multiple times, additional include site here\n    1 | #include \"shared.h\"\n      |          ^\n/tmp/jbh case cty78cbw/shared.h:5:8: note: unguarded header; consider using #ifdef guards or #pragma once\n    5 | struct Item{};\n      |        ^\n1 error generated.\n"
+      },
+      "preparation_seconds": 0
+    },
+    {
+      "name": "header_inactive_pragma_once",
+      "direction": "forward",
+      "expected_success": false,
+      "prediction": {
+        "status": "pass",
+        "reasons": [
+          "/tmp/jbh case tfyz1p_7/a.cpp -> /tmp/jbh case tfyz1p_7/b.cpp: shared header without recognized guard: /tmp/jbh case tfyz1p_7/shared.h"
+        ],
+        "elapsed_seconds": 2.6893976610153913e-05,
+        "conflicts": 0,
+        "risks": 1,
+        "score": 1,
+        "method": "indexed-heuristic"
+      },
+      "compiler": {
+        "status": "fail",
+        "seconds": 0.0278260120539926,
+        "diagnostics": "In file included from /tmp/jbh-compile-qnq7dbr8/jumbo.cpp:2:\nIn file included from /tmp/jbh case tfyz1p_7/b.cpp:1:\n/tmp/jbh case tfyz1p_7/shared.h:4:8: error: redefinition of 'Item'\n    4 | struct Item{};\n      |        ^\n/tmp/jbh case tfyz1p_7/a.cpp:1:10: note: '/tmp/jbh case tfyz1p_7/shared.h' included multiple times, additional include site here\n    1 | #include \"shared.h\"\n      |          ^\n/tmp/jbh case tfyz1p_7/b.cpp:1:10: note: '/tmp/jbh case tfyz1p_7/shared.h' included multiple times, additional include site here\n    1 | #include \"shared.h\"\n      |          ^\n/tmp/jbh case tfyz1p_7/shared.h:4:8: note: unguarded header; consider using #ifdef guards or #pragma once\n    4 | struct Item{};\n      |        ^\n1 error generated.\n"
+      },
+      "preparation_seconds": 0.05751358799170703
+    },
+    {
+      "name": "header_inactive_pragma_once",
+      "direction": "reverse",
+      "expected_success": null,
+      "prediction": {
+        "status": "pass",
+        "reasons": [
+          "/tmp/jbh case tfyz1p_7/b.cpp -> /tmp/jbh case tfyz1p_7/a.cpp: shared header without recognized guard: /tmp/jbh case tfyz1p_7/shared.h"
+        ],
+        "elapsed_seconds": 3.561400808393955e-05,
+        "conflicts": 0,
+        "risks": 1,
+        "score": 1,
+        "method": "indexed-heuristic"
+      },
+      "compiler": {
+        "status": "fail",
+        "seconds": 0.03057215502485633,
+        "diagnostics": "In file included from /tmp/jbh-compile-alppjjyg/jumbo.cpp:2:\nIn file included from /tmp/jbh case tfyz1p_7/a.cpp:1:\n/tmp/jbh case tfyz1p_7/shared.h:4:8: error: redefinition of 'Item'\n    4 | struct Item{};\n      |        ^\n/tmp/jbh case tfyz1p_7/b.cpp:1:10: note: '/tmp/jbh case tfyz1p_7/shared.h' included multiple times, additional include site here\n    1 | #include \"shared.h\"\n      |          ^\n/tmp/jbh case tfyz1p_7/a.cpp:1:10: note: '/tmp/jbh case tfyz1p_7/shared.h' included multiple times, additional include site here\n    1 | #include \"shared.h\"\n      |          ^\n/tmp/jbh case tfyz1p_7/shared.h:4:8: note: unguarded header; consider using #ifdef guards or #pragma once\n    4 | struct Item{};\n      |        ^\n1 error generated.\n"
+      },
+      "preparation_seconds": 0
+    },
+    {
+      "name": "explicit_language_linkage_conflict",
+      "direction": "forward",
+      "expected_success": false,
+      "prediction": {
+        "status": "pass",
+        "reasons": [],
+        "elapsed_seconds": 3.145501250401139e-05,
+        "conflicts": 0,
+        "risks": 0,
+        "score": 0,
+        "method": "indexed-heuristic"
+      },
+      "compiler": {
+        "status": "fail",
+        "seconds": 0.034080088953487575,
+        "diagnostics": "In file included from /tmp/jbh-compile-hfhev0jg/jumbo.cpp:2:\n/tmp/jbh case 84vb9ax9/b.cpp:1:18: error: declaration of 'f' has a different language linkage\n    1 | extern \"C++\" int f();\n      |                  ^\n/tmp/jbh case 84vb9ax9/a.cpp:1:16: note: previous declaration is here\n    1 | extern \"C\" int f();\n      |                ^\n1 error generated.\n"
+      },
+      "preparation_seconds": 0.07969910092651844
+    },
+    {
+      "name": "explicit_language_linkage_conflict",
+      "direction": "reverse",
+      "expected_success": null,
+      "prediction": {
+        "status": "pass",
+        "reasons": [],
+        "elapsed_seconds": 5.743000656366348e-05,
+        "conflicts": 0,
+        "risks": 0,
+        "score": 0,
+        "method": "indexed-heuristic"
+      },
+      "compiler": {
+        "status": "fail",
+        "seconds": 0.033243293000850827,
+        "diagnostics": "In file included from /tmp/jbh-compile-t5sbmtd6/jumbo.cpp:2:\n/tmp/jbh case 84vb9ax9/a.cpp:1:16: error: declaration of 'f' has a different language linkage\n    1 | extern \"C\" int f();\n      |                ^\n/tmp/jbh case 84vb9ax9/b.cpp:1:18: note: previous declaration is here\n    1 | extern \"C++\" int f();\n      |                  ^\n1 error generated.\n"
+      },
+      "preparation_seconds": 0
+    },
+    {
+      "name": "return_type_alias",
+      "direction": "forward",
+      "expected_success": true,
+      "prediction": {
+        "status": "fail",
+        "reasons": [
+          "/tmp/jbh case 1ntz1b02/a.cpp -> /tmp/jbh case 1ntz1b02/b.cpp: f: incompatible function declarations"
+        ],
+        "elapsed_seconds": 3.347796155139804e-05,
+        "conflicts": 1,
+        "risks": 0,
+        "score": 1000,
+        "method": "indexed-heuristic"
+      },
+      "compiler": {
+        "status": "pass",
+        "seconds": 0.03299402695847675,
+        "diagnostics": ""
+      },
+      "preparation_seconds": 0.061725876992568374
+    },
+    {
+      "name": "return_type_alias",
+      "direction": "reverse",
+      "expected_success": null,
+      "prediction": {
+        "status": "fail",
+        "reasons": [
+          "/tmp/jbh case 1ntz1b02/b.cpp -> /tmp/jbh case 1ntz1b02/a.cpp: f: incompatible function declarations"
+        ],
+        "elapsed_seconds": 4.812097176909447e-05,
+        "conflicts": 1,
+        "risks": 0,
+        "score": 1000,
+        "method": "indexed-heuristic"
+      },
+      "compiler": {
+        "status": "pass",
+        "seconds": 0.029985100030899048,
+        "diagnostics": ""
+      },
+      "preparation_seconds": 0
+    }
+  ]
+}

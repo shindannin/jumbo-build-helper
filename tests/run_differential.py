@@ -12,6 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from jumbo_helper import Checker, PreparationError
 from jumbo_helper.compiler import compile_group, compile_source
+from jumbo_helper.fast import FastChecker
 from cases import CASES
 
 
@@ -22,6 +23,7 @@ def main() -> int:
     parser.add_argument('--report', type=Path, default=ROOT / 'out/differential.json')
     parser.add_argument('--strict', action='store_true', help='unknown predictions also fail the run')
     parser.add_argument('--case', help='substring filter')
+    parser.add_argument("--fast",action="store_true",help="measure heuristic predictions including false positives/negatives")
     args = parser.parse_args()
     analyzer, compiler = json.loads(args.analyzer), json.loads(args.compiler)
     rows, errors = [], []
@@ -48,18 +50,19 @@ def main() -> int:
             except PreparationError as exc:
                 errors.append(f'{case.name}: {exc}')
                 continue
+            fast = FastChecker(checker) if args.fast else None
             for direction, ordered in [('forward', paths), ('reverse', list(reversed(paths)))]:
                 # A hard guard: candidate queries MUST NOT start a subprocess.
                 with patch('subprocess.run', side_effect=AssertionError('compiler invoked during check')):
-                    predicted = checker.check(ordered)
-                    cached = checker.check(ordered)
+                    predicted = fast.check(ordered) if fast else checker.check(ordered)
+                    cached = fast.check(ordered) if fast else checker.check(ordered)
                     assert cached.status == predicted.status and cached.reasons == predicted.reasons
                 actual = compile_group(ordered, compiler)
                 desired = case.prediction or ('pass' if case.succeeds else 'fail')
                 if direction == 'forward':
                     if actual.status != ('pass' if case.succeeds else 'fail'):
                         errors.append(f'{case.name}: unexpected actual result {actual.status}: {actual.diagnostics}')
-                    if predicted.status != desired:
+                    if not args.fast and predicted.status != desired:
                         errors.append(f'{case.name}: predicted {predicted.status}, expected {desired}: {predicted.reasons}')
                 if actual.status not in {'pass', 'fail'}:
                     errors.append(f'{case.name}/{direction}: compiler infrastructure result: {actual.status}')
