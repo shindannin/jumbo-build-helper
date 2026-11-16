@@ -1,0 +1,125 @@
+<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>BulletCollision 97ファイルの実験</title><style>
+:root{color-scheme:light dark;--bg:#f6f7fa;--panel:#fff;--fg:#192333;--muted:#526174;--border:#d7dee8;--blue:#174ca0;--soft:#eaf0fb;--ok:#176144;--okbg:#e6f4ec;--bad:#a62b29;--badbg:#fceceb;--warn:#835600;--warnbg:#fff4d8;--code:#f0f3f7}
+@media(prefers-color-scheme:dark){:root{--bg:#141923;--panel:#1d2532;--fg:#e4eaf3;--muted:#afbed0;--border:#3c495a;--blue:#9cbfff;--soft:#263c61;--ok:#9cddbb;--okbg:#203e32;--bad:#ffb4ae;--badbg:#4d292b;--warn:#f5d084;--warnbg:#433b25;--code:#141c29}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.65 system-ui,-apple-system,"Segoe UI","Yu Gothic",sans-serif}main{max-width:1320px;margin:auto;padding:36px 24px 70px}h1{font-size:clamp(24px,4vw,36px);letter-spacing:-.025em;line-height:1.2;margin:8px 0 16px}h2{font-size:18px;margin:0 0 14px}h3{font-size:15px;margin:16px 0 8px}p{margin:8px 0}.eyebrow{font-size:12px;font-weight:700;color:var(--blue);letter-spacing:.1em}.muted{color:var(--muted)}.intro{max-width:840px}.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:24px 0}.stat{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:16px}.stat strong{display:block;font-size:28px;font-variant-numeric:tabular-nums;line-height:1.4}.stat span{color:var(--muted)}.overview{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-bottom:22px}.panel{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:20px}table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}th,td{padding:9px;text-align:right;border-bottom:1px solid var(--border)}th:first-child,td:first-child{text-align:left}th{font-weight:600}td button{border:0;background:none;font:inherit;color:var(--blue);text-decoration:underline;padding:3px 8px;cursor:pointer}button,select,input{font:inherit;color:var(--fg)}button{cursor:pointer}button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible,a:focus-visible{outline:3px solid var(--blue);outline-offset:3px}button,select,input{border:1px solid var(--border);border-radius:7px;padding:8px 10px;background:var(--panel)}.controls{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:16px;margin-bottom:18px}.fields{display:grid;grid-template-columns:minmax(240px,2fr) repeat(4,minmax(130px,1fr));gap:12px}.field label{display:block;font-size:12px;color:var(--muted);margin-bottom:4px}.field input,.field select{width:100%}.actionbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:14px}.actionbar .count{margin-right:auto;font-variant-numeric:tabular-nums}.active{background:var(--soft);border-color:var(--blue);color:var(--blue)}.case{background:var(--panel);border:1px solid var(--border);border-radius:9px;margin:8px 0;overflow:hidden}.case summary{cursor:pointer;display:grid;grid-template-columns:24px minmax(280px,1fr) 155px 92px 92px 92px;align-items:center;gap:12px;padding:14px 16px;list-style:none}.case summary::-webkit-details-marker{display:none}.case summary:before{content:'＋';color:var(--blue);font-size:19px}.case details[open]>summary:before{content:'−'}.case details[open]>summary{border-bottom:1px solid var(--border)}.name{font-size:14px;overflow-wrap:anywhere;font-weight:650}.category{font-size:11px;color:var(--muted);font-weight:400;display:block}.order{font-size:12px;font-family:ui-monospace,monospace;overflow-wrap:anywhere}.badge{border-radius:6px;padding:3px 9px;font-size:12px;display:inline-block;text-align:center;white-space:nowrap;width:max-content;max-width:100%;font-weight:650}.pass,.match{background:var(--okbg);color:var(--ok)}.fail,.wrong{background:var(--badbg);color:var(--bad)}.unknown{background:var(--warnbg);color:var(--warn)}.error,.timeout{background:var(--badbg);color:var(--bad)}.list-head{display:grid;grid-template-columns:24px minmax(280px,1fr) 155px 92px 92px 92px;gap:12px;padding:0 16px;font-size:12px;color:var(--muted)}.case-body{padding:18px 20px}.sources{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.source h3{margin-top:0}.source{min-width:0}pre{background:var(--code);border-radius:8px;padding:14px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.7 ui-monospace,SFMono-Regular,Consolas,monospace;margin:6px 0 12px}code{font-family:ui-monospace,SFMono-Regular,Consolas,monospace}.reason{border-left:3px solid var(--warn);padding:0 0 0 12px;margin:12px 0}.reason p{margin:3px 0}.reason .original{font:12px/1.6 ui-monospace,monospace;color:var(--muted);overflow-wrap:anywhere}.diagnostics{margin-top:14px}.diagnostics summary{display:block;padding:8px 0;font-size:13px}.diagnostics summary:before{display:none}.timing{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}.empty{padding:32px;text-align:center}.legend{font-size:13px;color:var(--muted)}.legend strong{color:var(--fg)}footer{margin-top:24px;font-size:12px;color:var(--muted)}[hidden]{display:none!important}a{color:var(--blue)}.commands{font-size:12px}.noscript{padding:14px;background:var(--warnbg);color:var(--warn)}
+@media(max-width:1000px){.fields{grid-template-columns:repeat(3,minmax(0,1fr))}.field:first-child{grid-column:span 2}.case summary,.list-head{grid-template-columns:20px minmax(200px,1fr) 130px 72px 72px 72px;gap:8px}.badge{padding:3px 6px}}
+@media(max-width:760px){main{padding:22px 12px 50px}.overview{grid-template-columns:1fr}.stats{grid-template-columns:repeat(2,1fr)}.fields{grid-template-columns:repeat(2,minmax(0,1fr))}.field:first-child{grid-column:span 2}.list-head{display:none}.case summary{grid-template-columns:20px repeat(3,minmax(0,1fr));gap:8px}.case .title{grid-column:span 3}.order{grid-column:2 / span 3}.case summary>.badge{margin-left:28px}.case summary>.prediction{grid-column:2;margin:0}.case summary>.actual,.case summary>.outcome{margin:0}.sources{grid-template-columns:1fr}.case-body{padding:14px}.panel{padding:14px}}
+@media print{body{background:#fff;color:#000}.controls,.actionbar{display:none}.case{break-inside:avoid}.overview{display:block}main{max-width:none;padding:0}}
+</style><main><h1>BulletCollision 97ファイルでの焼きなまし</h1>
+<p>同一ライブラリの全97ソース。全体の一括合体は成功するため、衝突検出の試験ではなく既知の1グループ解への到達と費用を測る実験です。</p><p>90秒の探索予算では34グループまでで、既知の1グループ解には到達しなかった。</p><section class="panel"><table><thead><tr><th>項目</th><th>結果</th></tr></thead><tbody>
+<tr><th>対象ソース</th><td>97</td></tr>
+<tr><th>確認済み最良グループ数</th><td>97 → 34</td></tr>
+<tr><th>近傍試行数</th><td>179</td></tr>
+<tr><th>悪化遷移の受理</th><td>2</td></tr>
+<tr><th>高速判定での棄却</th><td>0</td></tr>
+<tr><th>改善候補の実コンパイル失敗による棄却</th><td>0</td></tr>
+<tr><th>確認コンパイル回数（初期97回を含む）</th><td>234</td></tr>
+<tr><th>終了理由</th><td>time</td></tr>
+<tr><th>初回Clang解析</th><td>434.592秒</td></tr>
+<tr><th>索引生成</th><td>7.232秒</td></tr>
+<tr><th>初期97グループの確認</th><td>44.016秒</td></tr>
+<tr><th>探索（確認コンパイルを含む）</th><td>90.795秒</td></tr>
+<tr><th>高速判定の呼び出し</th><td>140</td></tr>
+<tr><th>高速判定合計</th><td>0.204133秒</td></tr>
+<tr><th>高速判定中央値</th><td>0.933ms</td></tr>
+<tr><th>高速判定最大</th><td>15.891ms</td></tr>
+<tr><th>実験全体</th><td>625.512秒</td></tr>
+</tbody></table></section><h2>改善履歴</h2><p>97 → 96 → 95 → 94 → 93 → 92 → 91 → 90 → 89 → 88 → 87 → 86 → 85 → 84 → 83 → 82 → 81 → 80 → 79 → 78 → 77 → 76 → 75 → 74 → 73 → 72 → 71 → 70 → 69 → 68 → 67 → 66 → 65 → 64 → 63 → 62 → 61 → 60 → 59 → 58 → 57 → 56 → 55 → 54 → 53 → 52 → 51 → 50 → 49 → 48 → 47 → 46 → 45 → 44 → 43 → 42 → 41 → 40 → 39 → 38 → 37 → 36 → 35 → 34</p><h2>確認済みの最終分割</h2>
+<details class="panel" style="margin:12px 0"><summary>グループ1 / 5ファイル / 再コンパイル成功</summary><pre>CollisionShapes/btMinkowskiSumShape.cpp
+Gimpact/btGImpactBvh.cpp
+CollisionShapes/btConvexTriangleMeshShape.cpp
+Gimpact/gim_contact.cpp
+CollisionShapes/btUniformScalingShape.cpp</pre></details>
+<details class="panel" style="margin:12px 0"><summary>グループ2 / 2ファイル / 再コンパイル成功</summary><pre>CollisionShapes/btTetrahedronShape.cpp
+NarrowPhaseCollision/btContinuousConvexCollision.cpp</pre></details>
+<details class="panel" style="margin:12px 0"><summary>グループ3 / 2ファイル / 再コンパイル成功</summary><pre>NarrowPhaseCollision/btPersistentManifold.cpp
+BroadphaseCollision/btDbvt.cpp</pre></details>
+<details class="panel" style="margin:12px 0"><summary>グループ4 / 1ファイル / 再コンパイル成功</summary><pre>BroadphaseCollision/btDispatcher.cpp</pre></details>
+<details class="panel" style="margin:12px 0"><summary>グループ5 / 5ファイル / 再コンパイル成功</summary><pre>BroadphaseCollision/btSimpleBroadphase.cpp
+CollisionShapes/btConcaveShape.cpp
+CollisionShapes/btConvexShape.cpp
+CollisionShapes/btTriangleBuffer.cpp
+CollisionShapes/btMiniSDF.cpp</pre></details>
+<details class="panel" style="margin:12px 0"><summary>グループ6 / 1ファイル / 再コンパイル成功</summary><pre>CollisionShapes/btCylinderShape.cpp</pre></details>
+<details class="panel" style="margin:12px 0"><summary>グループ7 / 4ファイル / 再コンパイル成功</summary><pre>CollisionShapes/btMultimaterialTriangleMeshShape.cpp
+NarrowPhaseCollision/btVoronoiSimplexSolver.cpp
+Gimpact/gim_box_set.cpp
+CollisionShapes/btTriangleCallback.cpp</pre></details>
+<details class="panel" style="margin:12px 0"><summary>グループ8 / 2ファイル / 再コンパイル成功</summary><pre>CollisionDispatch/btCollisionDispatcher.cpp
+NarrowPhaseCollision/btGjkEpaPenetrationDepthSolver.cpp</pre></details>
+<details class="panel" style="margin:12px 0"><summary>グループ9 / 5ファイル / 再コンパイル成功</summary><pre>CollisionDispatch/btCollisionWorld.cpp
+CollisionDispatch/btBoxBoxDetector.cpp
+CollisionShapes/btTriangleMeshShape.cpp
+CollisionDispatch/btConvexConvexAlgorithm.cpp
+CollisionShapes/btBvhTriangleMeshShape.cpp</pre></details>
+<details class="panel" style="margin:12px 0"><summary>グループ10 / 3ファイル / 再コンパイル成功</summary><pre>CollisionDispatch/btCollisionObject.cpp
+CollisionDispatch/btActivatingCollisionAlgorithm.cpp
+CollisionShapes/btTriangleIndexVertexArray.cpp</pre></details>
+<details class="panel" style="margin:12px 0"><summary>グループ11 / 1ファイル / 再コンパイル成功</summary><pre>CollisionDispatch/btSimulationIslandManager.cpp</pre></details>
+<details class="panel" style="margin:12px 0"><summary>グループ12 / 1ファイル / 再コンパイル成功</summary><pre>CollisionShapes/btCapsuleShape.cpp</pre></details>
+<details class="panel" style="margin:12px 0"><summary>グループ13 / 1ファイル / 再コンパイル成功</summary><pre>CollisionDispatch/btInternalEdgeUtility.cpp</pre></details>
+<details class="panel" style="margin:12px 0"><summary>グループ14 / 1ファイル / 再コンパイル成功</summary><pre>CollisionDispatch/btBoxBoxCollisionAlgorithm.cpp</pre></details>
+<details class="panel" style="margin:12px 0"><summary>グループ15 / 2ファイル / 再コンパイル成功</summary><pre>CollisionDispatch/btSphereBoxCollisionAlgorithm.cpp
+CollisionDispatch/btSphereSphereCollisionAlgorithm.cpp</pre></details>
+<details class="panel" style="margin:12px 0"><summary>グループ16 / 1ファイル / 再コンパイル成功</summary><pre>CollisionShapes/btConvexPointCloudShape.cpp</pre></details>
+<details class="panel" style="margin:12px 0"><summary>グループ17 / 3ファイル / 再コンパイル成功</summary><pre>NarrowPhaseCollision/btGjkEpa2.cpp
+Gimpact/btGImpactQuantizedBvh.cpp
+CollisionDispatch/btUnionFind.cpp</pre></details>
+<details class="panel" style="margin:12px 0"><summary>グループ18 / 3ファイル / 再コンパイル成功</summary><pre>CollisionDispatch/btEmptyCollisionAlgorithm.cpp
+BroadphaseCollision/btOverlappingPairCache.cpp
+CollisionDispatch/btConvexConcaveCollisionAlgorithm.cpp</pre></details>
+<details class="panel" style="margin:12px 0"><summary>グループ19 / 3ファイル / 再コンパイル成功</summary><pre>NarrowPhaseCollision/btGjkConvexCast.cpp
+CollisionShapes/btBoxShape.cpp
+CollisionShapes/btConvex2dShape.cpp</pre></details>
+<details class="panel" style="margin:12px 0"><summary>グループ20 / 1ファイル / 再コンパイル成功</summary><pre>BroadphaseCollision/btCollisionAlgorithm.cpp</pre></details>
+<details class="panel" style="margin:12px 0"><summary>グループ21 / 4ファイル / 再コンパイル成功</summary><pre>CollisionShapes/btCompoundShape.cpp
+CollisionShapes/btMultiSphereShape.cpp
+CollisionShapes/btSphereShape.cpp
+CollisionDispatch/btBox2dBox2dCollisionAlgorithm.cpp</pre></details>
+<details class="panel" style="margin:12px 0"><summary>グループ22 / 1ファイル / 再コンパイル成功</summary><pre>Gimpact/btGImpactShape.cpp</pre></details>
+<details class="panel" style="margin:12px 0"><summary>グループ23 / 1ファイル / 再コンパイル成功</summary><pre>NarrowPhaseCollision/btMinkowskiPenetrationDepthSolver.cpp</pre></details>
+<details class="panel" style="margin:12px 0"><summary>グループ24 / 2ファイル / 再コンパイル成功</summary><pre>CollisionShapes/btConeShape.cpp
+NarrowPhaseCollision/btConvexCast.cpp</pre></details>
+<details class="panel" style="margin:12px 0"><summary>グループ25 / 6ファイル / 再コンパイル成功</summary><pre>BroadphaseCollision/btBroadphaseProxy.cpp
+CollisionShapes/btShapeHull.cpp
+CollisionDispatch/btConvexPlaneCollisionAlgorithm.cpp
+CollisionShapes/btBox2dShape.cpp
+CollisionDispatch/btCollisionDispatcherMt.cpp
+CollisionShapes/btConvexHullShape.cpp</pre></details>
+<details class="panel" style="margin:12px 0"><summary>グループ26 / 3ファイル / 再コンパイル成功</summary><pre>CollisionDispatch/btManifoldResult.cpp
+Gimpact/btGenericPoolAllocator.cpp
+CollisionDispatch/btHashedSimplePairCache.cpp</pre></details>
+<details class="panel" style="margin:12px 0"><summary>グループ27 / 4ファイル / 再コンパイル成功</summary><pre>CollisionShapes/btCollisionShape.cpp
+CollisionDispatch/btDefaultCollisionConfiguration.cpp
+CollisionDispatch/btSphereTriangleCollisionAlgorithm.cpp
+Gimpact/btGImpactCollisionAlgorithm.cpp</pre></details>
+<details class="panel" style="margin:12px 0"><summary>グループ28 / 5ファイル / 再コンパイル成功</summary><pre>NarrowPhaseCollision/btSubSimplexConvexCast.cpp
+CollisionDispatch/btCollisionWorldImporter.cpp
+Gimpact/btTriangleShapeEx.cpp
+CollisionShapes/btTriangleIndexVertexMaterialArray.cpp
+CollisionShapes/btPolyhedralConvexShape.cpp</pre></details>
+<details class="panel" style="margin:12px 0"><summary>グループ29 / 2ファイル / 再コンパイル成功</summary><pre>Gimpact/gim_tri_collision.cpp
+BroadphaseCollision/btDbvtBroadphase.cpp</pre></details>
+<details class="panel" style="margin:12px 0"><summary>グループ30 / 7ファイル / 再コンパイル成功</summary><pre>CollisionDispatch/SphereTriangleDetector.cpp
+CollisionShapes/btOptimizedBvh.cpp
+CollisionShapes/btScaledBvhTriangleMeshShape.cpp
+CollisionShapes/btConvexInternalShape.cpp
+NarrowPhaseCollision/btRaycastCallback.cpp
+CollisionShapes/btHeightfieldTerrainShape.cpp
+Gimpact/btContactProcessing.cpp</pre></details>
+<details class="panel" style="margin:12px 0"><summary>グループ31 / 10ファイル / 再コンパイル成功</summary><pre>CollisionShapes/btSdfCollisionShape.cpp
+CollisionDispatch/btCompoundCompoundCollisionAlgorithm.cpp
+CollisionDispatch/btGhostObject.cpp
+CollisionDispatch/btConvex2dConvex2dAlgorithm.cpp
+CollisionShapes/btConvexPolyhedron.cpp
+BroadphaseCollision/btAxisSweep3.cpp
+CollisionShapes/btStridingMeshInterface.cpp
+Gimpact/gim_memory.cpp
+CollisionShapes/btStaticPlaneShape.cpp
+BroadphaseCollision/btQuantizedBvh.cpp</pre></details>
+<details class="panel" style="margin:12px 0"><summary>グループ32 / 2ファイル / 再コンパイル成功</summary><pre>NarrowPhaseCollision/btGjkPairDetector.cpp
+CollisionDispatch/btCompoundCollisionAlgorithm.cpp</pre></details>
+<details class="panel" style="margin:12px 0"><summary>グループ33 / 2ファイル / 再コンパイル成功</summary><pre>CollisionShapes/btTriangleMesh.cpp
+CollisionShapes/btEmptyShape.cpp</pre></details>
+<details class="panel" style="margin:12px 0"><summary>グループ34 / 1ファイル / 再コンパイル成功</summary><pre>NarrowPhaseCollision/btPolyhedralContactClipping.cpp</pre></details>
+<p>高速判定で棄却した全候補の正誤は未検証。初期費用を含めた時間は表のとおりで、候補の判定速度だけで総費用の優位性は判断できません。</p><p><a href="../tests/BULLET_ANNEAL_RESULTS.md">条件・再現手順</a> · <a href="bullet-anneal.json">JSON</a></p></main></html>
