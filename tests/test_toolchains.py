@@ -97,6 +97,16 @@ class ToolchainTests(unittest.TestCase):
             self.assertFalse(result['approximate_checker_used'])
             self.assertEqual(result['false_pass_count'],0)
             self.assertFalse(log.exists())
+            resumed_path=root/'resumed.json'
+            resume_argv=['helper','--config',str(config),'--checker','compiler','--optimize','--jobs','8',
+                         '--resume',str(result_path),'--max-compiles','2','--result-file',str(resumed_path)]
+            with patch.object(sys,'argv',resume_argv):
+                self.assertEqual(main(),0)
+            resumed=json.loads(resumed_path.read_text(encoding='utf-8'))
+            self.assertTrue(resumed['verified'])
+            self.assertEqual(resumed['initial_group_count'],2)
+            self.assertEqual(resumed['compile_calls'],2)
+            self.assertEqual(resumed['best_groups'],result['best_groups'])
             self.assertTrue(all(not({str(root/'a.cpp'),str(root/'b.cpp')}<=set(g)) for g in result['best_groups']))
             os.chdir(work)
             try:

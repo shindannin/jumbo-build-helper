@@ -20,6 +20,17 @@ binaries, integration, support, or additional features, while respecting these
 rights. This repository does not implement payment collection, license keys,
 or restrictions on the MIT-covered implementation.
 
+## 0.2.3 resume and console validation
+
+- Linux: 82 passed, one Windows-only skip (83 tests).
+- Windows: seven progress tests, five resume tests, and six toolchain tests passed;
+  one GCC-only toolchain test skipped. MSVC reverified two saved groups in two calls.
+- Covered source-set/order validation, changed-input failures, further improvement,
+  and preventing unverified singleton promotion after a resumed candidate fails.
+- A real Linux PTY run confirmed no newline/scroll before the final summary, while
+  the file retained compilation diagnostics. Windows tests cover the same rendering
+  with a simulated terminal plus actual MSVC compilation with redirected output.
+
 ## 0.2.2 summary validation
 
 - Linux suite: 75 passed, one Windows-only test skipped (76 total).

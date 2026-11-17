@@ -19,6 +19,7 @@ from .export import export_partition
 from .config import compiler_command, arguments, CompilerOnlyChecker
 from .profile_cache import ProfileCache
 from .progress import ProgressLog
+from .resume import load_best
 
 
 def main() -> int:
@@ -40,8 +41,10 @@ def main() -> int:
     parser.add_argument('--profile-cache', type=Path, help='reuse validated Clang preparation profiles')
     parser.add_argument('--print-config', action='store_true', help='print resolved settings without launching a compiler')
     parser.add_argument('--result-file', type=Path, help='write JSON to this file instead of stdout; create parent directories')
+    parser.add_argument('--resume', type=Path, help='restart from best_groups in a previous verified result JSON; recompile initial groups')
     parser.add_argument('--log-file', type=Path, default=Path('out/run.log'), help='append progress and full compiler diagnostics as UTF-8 (default: out/run.log)')
     parser.add_argument('--progress-interval', type=float, default=10, help='heartbeat interval in seconds (default: 10)')
+    parser.add_argument('--console', choices=['auto','live','scroll'], default='auto', help='auto/live: one-line status on a terminal; scroll: detailed console log (files always keep full logs)')
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--iterations", type=int, default=20000)
     parser.add_argument("--search-seconds", type=float, default=30)
@@ -61,10 +64,12 @@ def main() -> int:
         parser.error('--checker compiler requires --optimize (or --print-config) and no other checker mode')
     if args.output_dir and not args.optimize:
         parser.error("--output-dir requires --optimize")
+    if args.resume and not args.optimize:
+        parser.error('--resume requires --optimize')
     original_directory=Path.cwd()
     run_started=time.perf_counter()
     progress=None
-    for name in ['config','output_dir','failure_log','result_file','profile_cache','working_directory','log_file']:
+    for name in ['config','output_dir','failure_log','result_file','profile_cache','working_directory','log_file','resume']:
         value=getattr(args,name)
         if value is not None:setattr(args,name,value.resolve())
     def emit(value):
@@ -78,7 +83,9 @@ def main() -> int:
             raise ValueError('--progress-interval must be positive and finite')
         if args.log_file in [args.config,args.result_file,args.failure_log]:
             raise ValueError('--log-file must differ from config, result-file and failure-log')
-        if not args.print_config:progress=ProgressLog(args.log_file,args.progress_interval)
+        if args.resume and args.resume in [args.log_file,args.result_file,args.failure_log]:
+            raise ValueError('--resume must differ from log-file, result-file and failure-log; preserve the previous result')
+        if not args.print_config:progress=ProgressLog(args.log_file,args.progress_interval,args.console)
         if args.output_dir and args.output_dir.exists():
             raise ValueError('output directory already exists: '+str(args.output_dir))
         config = json.loads(args.config.read_text(encoding='utf-8-sig'))
@@ -101,7 +108,9 @@ def main() -> int:
         if not all(math.isfinite(t) for t in [args.start_temperature,args.end_temperature]) or not 0<args.end_temperature<=args.start_temperature:
             raise ValueError('temperatures must satisfy 0 < end <= start')
         budget=args.max_compiles if args.max_compiles is not None else max(100,3*len(sources))
-        if args.optimize and budget<len(sources):raise ValueError('--max-compiles must cover initial single-source checks')
+        initial_groups=load_best(args.resume,sources.values()) if args.resume else None
+        initial_count=len(initial_groups) if initial_groups is not None else len(sources)
+        if args.optimize and budget<initial_count:raise ValueError('--max-compiles must cover initial group checks')
         directory=args.working_directory or original_directory
         if not args.working_directory and 'working_directory' in config:
             if not isinstance(config['working_directory'],str):raise ValueError('working_directory must be a string')
@@ -118,12 +127,16 @@ def main() -> int:
         settings={'checker':args.checker,'compiler':command,'analyzer':analyzer,'working_directory':str(directory),
                   'sources':[str(p) for p in sources.values()],'jobs':args.jobs,'analysis_jobs':args.analysis_jobs,
                   'timeout_seconds':timeout,'max_compiles':budget,'start_temperature':args.start_temperature,'end_temperature':args.end_temperature}
+        settings['resume']=str(args.resume) if args.resume else None
+        settings['initial_group_count']=initial_count
         if args.print_config:
             emit(settings);return 0
         os.chdir(directory)
         progress.write('CONFIG '+json.dumps(settings,ensure_ascii=False))
+        progress.write('LOG FILE '+str(args.log_file))
         if args.optimize:
-            progress.write(f'START sources={len(sources)}, initial_groups={len(sources)} (one source per group)')
+            progress.write(f'START sources={len(sources)}, initial_groups={initial_count} '
+                           + (f'(resume from {args.resume}; reverify with current settings)' if args.resume else '(one source per group)'))
             progress.write(f'SA SETTINGS seed={args.seed}, iterations={args.iterations}, search_seconds={args.search_seconds:g}, '
                            f'temperature={args.start_temperature:g}->{args.end_temperature:g} (exponential), '
                            f'max_compiles={budget}, jobs={args.jobs}, analysis_jobs={args.analysis_jobs}')
@@ -141,6 +154,7 @@ def main() -> int:
                         progress.write('ANALYSIS CACHE HIT '+str(path))
             def prepared(profile):
                 progress.write(f'ANALYSIS PASS {len(checker.profiles)}/{len(sources)} ({profile.elapsed_seconds:.2f}s) {profile.path}')
+                progress.phase(f'Clang analysis {len(checker.profiles)}/{len(sources)}')
                 if cache:cache.save(profile)
             checker.prepare(list(sources.values()), workers=args.analysis_jobs,on_prepared=prepared,
                             on_error=lambda path,exc:progress.write(f'ANALYSIS FAIL {path}\n{exc}'))
@@ -155,6 +169,7 @@ def main() -> int:
                               start_temperature=args.start_temperature,end_temperature=args.end_temperature,
                               workers=args.jobs, failure_log=args.failure_log,on_event=progress.event,on_phase=progress.phase,
                               on_progress=progress.update_search,
+                              initial_groups=initial_groups,
                               on_improvement=lambda event:progress.write(f"BEST {event['groups']} groups, iteration={event['iteration']}"))
             result["preparation_seconds"] = preparation_wall
             result["preparation_worker_seconds"] = sum(p.elapsed_seconds for p in checker.profiles.values()) if checker else 0
@@ -165,6 +180,7 @@ def main() -> int:
             if args.output_dir:
                 result['jumbo_files']=[str(p) for p in export_partition(result,args.output_dir,command)]
             result['run_seconds']=time.perf_counter()-run_started
+            progress.finish_display()
             emit(result)
             progress.summary(result)
             progress.write(f"DONE verified={result['verified']}, groups={result['best_group_count']}, compiles={result['compile_calls']}")
@@ -182,6 +198,7 @@ def main() -> int:
                 row["matches"] = row["prediction"]["status"] == actual.status and actual.status in {"pass", "fail"}
             results.append(row)
             progress.write('PREDICTION '+row['prediction']['status'].upper()+' '+', '.join(group))
+        progress.finish_display()
         emit({"configuration":settings,"cache_hits":cache_hits,"preparation_seconds": preparation_wall, "preparation_worker_seconds": sum(p.elapsed_seconds for p in checker.profiles.values()), "index_seconds": fast.index_seconds if fast else 0, "frontend_calls": hybrid.calls if hybrid else 0, "results": results})
         code=1 if args.compare and any(not r["matches"] for r in results) else 0
         progress.write(f'DONE exit={code}')

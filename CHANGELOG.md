@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.3 — restart from a previous best and live console status
+
+- Add `--resume RESULT.json` to start a new annealing run from saved best groups.
+- Validate exact source coverage and recompile the initial partition with current settings.
+- Preserve file order and report resumed initial counts; reject failed initial partitions.
+- Prevent repair logic from promoting unverified singletons when resuming grouped inputs.
+- Keep full logs on disk while updating one status line in interactive consoles;
+  add `--console auto|live|scroll` with plain-log fallback for redirected output.
+
 ## 0.2.2 — annealing progress and run summaries
 
 - Display initial, provisional current, and verified best group counts.

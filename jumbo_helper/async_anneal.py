@@ -5,6 +5,7 @@ import random
 import time
 from .anneal import neighbor
 from .verification import AsyncVerifier
+from .resume import validate_partition
 
 
 def split_failed_groups(state, actual):
@@ -15,14 +16,15 @@ def split_failed_groups(state, actual):
 
 def optimize_async(paths,fast,compiler,*,seed=0,iterations=100000,seconds=90,
                    start_temperature=1.442695,end_temperature=0.02,max_compiles=500,
-                   compile_timeout=120,workers=8,failure_log=None,on_improvement=None,on_event=None,on_phase=None,on_progress=None):
+                   compile_timeout=120,workers=8,failure_log=None,on_improvement=None,on_event=None,on_phase=None,on_progress=None,initial_groups=None):
     paths=tuple(Path(p).resolve() for p in paths)
     if not paths or len(set(paths))!=len(paths):raise ValueError('distinct sources required')
-    if workers<1 or iterations<1 or seconds<=0 or max_compiles<len(paths):raise ValueError('invalid budget')
+    initial=validate_partition(initial_groups,paths) if initial_groups is not None else tuple((p,) for p in paths)
+    if workers<1 or iterations<1 or seconds<=0 or max_compiles<len(initial):raise ValueError('invalid budget')
     if not 0<end_temperature<=start_temperature:raise ValueError('invalid temperatures')
     started=time.perf_counter();rng=random.Random(seed)
     verifier=AsyncVerifier(compiler,workers,max_compiles,compile_timeout,fast,failure_log,on_event)
-    best=tuple((p,) for p in paths);current=best;pending=None;quick={};history=[]
+    best=initial;current=best;pending=None;quick={};history=[]
     events=[];stats={'attempted':0,'accepted':0,'accepted_worse':0,'accepted_equal':0,
         'fast_rejected':0,'known_failure_rejected':0,'compiler_failed_groups':0,
         'temperature_rejected':0,'no_op':0,'quick_calls':0,'offers':0,'superseded':0,
@@ -39,7 +41,7 @@ def optimize_async(paths,fast,compiler,*,seed=0,iterations=100000,seconds=90,
         if on_progress is None:return
         now=time.perf_counter()
         if force or now>=next_report:
-            on_progress({'initial_groups':len(paths),'current_groups':len(current),
+            on_progress({'initial_groups':len(initial),'current_groups':len(current),
                          'best_groups':len(best),'attempted':stats['attempted'],
                          'accepted':stats['accepted'],'temperature':temperature})
             next_report=now+1.0
@@ -56,7 +58,10 @@ def optimize_async(paths,fast,compiler,*,seed=0,iterations=100000,seconds=90,
             for state,offered_at in history:
                 partition=tuple(part for group in state for part in
                     ((group,) if verifier.actual.get(group)=='pass' else tuple((p,) for p in group)))
-                if len(partition)<len(best):repaired.append((partition,offered_at))
+                # On resume, singleton groups are not necessarily verified.
+                # Never promote a repaired partition merely because its parent was valid.
+                if len(partition)<len(best) and all(verifier.actual.get(g)=='pass' for g in partition):
+                    repaired.append((partition,offered_at))
         # Superseding a pending candidate must not discard a completed valid
         # improvement. Retain a bounded set of early and small candidates.
         history=[h for h in history if len(h[0])<len(best) and not any(verifier.actual.get(g)=='fail' for g in h[0])]
@@ -85,7 +90,7 @@ def optimize_async(paths,fast,compiler,*,seed=0,iterations=100000,seconds=90,
                 if len(verifier.running)>=workers:break
                 verifier.submit(g,predicted=True)
     try:
-        if on_phase:on_phase(f'initial verification: {len(paths)} sources, {workers} workers')
+        if on_phase:on_phase(f'initial verification: {len(initial)} groups, {len(paths)} sources, {workers} workers')
         verifier.initial(best)
         baseline_seconds=time.perf_counter()-started
         events.append({'iteration':0,'groups':len(best),'seconds':baseline_seconds})
@@ -145,7 +150,7 @@ def optimize_async(paths,fast,compiler,*,seed=0,iterations=100000,seconds=90,
         assert all(verifier.actual.get(g)=='pass' for g in best)
         stats['operations']=operations
         return {'seed':seed,'objective':'group_count_only','best_group_count':len(best),
-            'initial_group_count':len(paths),'final_current_group_count':len(current),
+            'initial_group_count':len(initial),'source_count':len(paths),'final_current_group_count':len(current),
             'best_groups':[[str(p) for p in g] for g in best],'verified':True,'trajectory':events,
             'stats':stats,'stop_reason':reason,'baseline_seconds':baseline_seconds,'search_seconds':search_seconds,
             'drain_seconds':drain_seconds,'total_seconds':time.perf_counter()-started,

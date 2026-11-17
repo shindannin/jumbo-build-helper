@@ -89,7 +89,7 @@ class AsyncVerifier:
             self.poll(block=True)
         if any(self.actual[g]!='pass' for g in groups):
             failed=[r for r in self.checks if r['status']!='pass']
-            raise VerificationError('initial singleton partition does not compile:\n'+'\n'.join(
+            raise VerificationError('initial partition does not compile:\n'+'\n'.join(
                 ', '.join(r['sources'])+'\n'+r['diagnostics'] for r in failed))
 
     def close(self):

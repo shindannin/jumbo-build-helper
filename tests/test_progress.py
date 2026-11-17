@@ -15,6 +15,34 @@ from jumbo_helper.progress import ProgressLog
 
 
 class ProgressTests(unittest.TestCase):
+    def test_live_console_keeps_details_in_file_without_scrolling(self):
+        class Terminal(io.StringIO):
+            def isatty(self):return True
+        with tempfile.TemporaryDirectory() as directory, contextlib.redirect_stderr(Terminal()) as screen:
+            path=Path(directory)/'run.log'
+            log=ProgressLog(path,interval=60,console='live')
+            try:
+                log.phase('initial verification: 2 sources')
+                log.event({'event':'compile_start','sources':['a.cpp']})
+                log.event({'event':'compile_end','sources':['a.cpp'],'status':'fail',
+                           'seconds':1,'diagnostics':'error C2065: full diagnostic\nsecond line'})
+                log._render(force=True)
+                self.assertNotIn('\n',screen.getvalue())
+                self.assertIn('fail=1',screen.getvalue())
+                self.assertNotIn('error C2065',screen.getvalue())
+                self.assertIn('error C2065',path.read_text(encoding='utf-8'))
+                log.write('DONE verified=True')
+                self.assertIn('DONE verified=True\n',screen.getvalue())
+            finally:log.close()
+
+    def test_redirected_live_mode_uses_plain_log(self):
+        with tempfile.TemporaryDirectory() as directory, contextlib.redirect_stderr(io.StringIO()) as screen:
+            log=ProgressLog(Path(directory)/'run.log',console='live')
+            try:log.write('example diagnostic')
+            finally:log.close()
+            self.assertIn('example diagnostic\n',screen.getvalue())
+            self.assertNotIn('\r',screen.getvalue())
+
     def test_heartbeat_distinguishes_provisional_and_verified_groups(self):
         with tempfile.TemporaryDirectory() as directory, contextlib.redirect_stderr(io.StringIO()) as stderr:
             log=ProgressLog(Path(directory)/'run.log',interval=.01)

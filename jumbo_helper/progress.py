@@ -1,13 +1,14 @@
 """Thread-safe, flushed progress on stderr and in a persistent UTF-8 log."""
 from datetime import datetime
 from pathlib import Path
+import os
 import sys
 import threading
 import time
 
 
 class ProgressLog:
-    def __init__(self, path, interval=10):
+    def __init__(self, path, interval=10, console='auto'):
         self.started = time.monotonic()
         self.interval = interval
         self.lock = threading.RLock()
@@ -17,6 +18,11 @@ class ProgressLog:
         self.completed = 0
         self.failed = 0
         self.search = None
+        self.live = console != 'scroll' and sys.stderr.isatty()
+        self.finished = False
+        self.last_render = 0.0
+        self.line_width = 0
+        self.log_path = str(Path(path).resolve())
         path = Path(path)
         path.parent.mkdir(parents=True, exist_ok=True)
         self.output = path.open('a', encoding='utf-8')
@@ -29,10 +35,43 @@ class ProgressLog:
             line = f'[{time.monotonic()-self.started:8.1f}s] {message}\n'
             self.output.write(line)
             self.output.flush()
-            # Windows consoles may not represent every character in a path.
-            encoding = getattr(sys.stderr, 'encoding', None) or 'utf-8'
-            sys.stderr.write(line.encode(encoding, errors='backslashreplace').decode(encoding))
-            sys.stderr.flush()
+            if self.live and not message.startswith(('SUMMARY','DONE','ERROR')):
+                if not self.finished:self._render()
+            else:
+                if self.live:self.finish_display()
+                self._console(line)
+
+    def _console(self, text):
+        # Windows consoles may not represent every character in a path.
+        encoding = getattr(sys.stderr, 'encoding', None) or 'utf-8'
+        sys.stderr.write(text.encode(encoding, errors='backslashreplace').decode(encoding))
+        sys.stderr.flush()
+
+    def _render(self, force=False):
+        now=time.monotonic()
+        if not force and now-self.last_render<.1:return
+        self.last_render=now
+        try:width=max(1,os.get_terminal_size(sys.stderr.fileno()).columns-1)
+        except (OSError,ValueError,AttributeError):width=79
+        groups=(f" cur={self.search['current_groups']} best={self.search['best_groups']}"
+                if self.search else '')
+        stage=self.stage
+        for prefix,label in [('annealing:','search'),('initial verification:','initial compile'),
+                             ('waiting for candidate','candidate compile'),('building checker','index')]:
+            if stage.startswith(prefix):stage=label;break
+        text=(f'{now-self.started:.0f}s {stage[:24]}{groups} '
+              f'jobs={len(self.active)} done={self.completed} fail={self.failed}')
+        if self.search:text+=f" n={self.search['attempted']}"
+        # ASCII status ensures byte/character widths agree even in legacy Windows consoles.
+        text=text.encode('ascii',errors='backslashreplace').decode()
+        self.line_width=width
+        self._console('\r'+text[:width].ljust(width))
+
+    def finish_display(self):
+        with self.lock:
+            if self.live and not self.finished:
+                self._console('\r'+' '*self.line_width+'\r')
+            self.finished=True
 
     def phase(self, message):
         with self.lock:
@@ -68,6 +107,7 @@ class ProgressLog:
     def update_search(self, snapshot):
         with self.lock:
             self.search = dict(snapshot)
+            if self.live and not self.finished:self._render()
 
     def summary(self, result):
         s=result['stats']; settings=result['settings']
@@ -88,9 +128,11 @@ class ProgressLog:
             f"  Wall time: preparation={result['preparation_seconds']:.2f}s, index={result['index_seconds']:.2f}s, initial_compile={result['baseline_seconds']:.2f}s, search={result['search_seconds']:.2f}s, final_wait={result['drain_seconds']:.2f}s, run={result['run_seconds']:.2f}s",
             f"  Cumulative worker time (overlaps in parallel): analysis={result['preparation_worker_seconds']:.2f}s (includes cached profiles), compile={result['compile_seconds']:.2f}s; quick_check={result['quick_seconds']:.2f}s",
             f"  Stop reason: {result['stop_reason']}; verified={result['verified']}",
+            f'  Full log: {self.log_path}',
         ]))
 
     def close(self):
         self.stop.set()
         self.thread.join()
+        self.finish_display()
         self.output.close()
