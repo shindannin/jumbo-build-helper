@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from pathlib import Path
 import subprocess
 import os
+import locale
 import tempfile
 import time
 
@@ -23,10 +24,13 @@ def _invoke(source: Path, obj: Path, command: list[str], timeout: float, started
             .replace("{workdir}", str(obj.parent)).replace("{pdb}", str(obj.parent / 'compiler.pdb')) for arg in command]
     try:
         result = subprocess.run(argv, capture_output=True, text=True, errors='replace', timeout=timeout)
-    except subprocess.TimeoutExpired:
-        return Compilation("timeout", time.perf_counter() - started, "compile timed out")
+    except subprocess.TimeoutExpired as exc:
+        def decoded(value):
+            return value.decode(locale.getpreferredencoding(False),errors='replace') if isinstance(value,bytes) else value or ''
+        return Compilation("timeout", time.perf_counter() - started,
+                           "compile timed out\n"+decoded(exc.stdout)+decoded(exc.stderr))
     except OSError as exc:
-        return Compilation("error", time.perf_counter() - started, str(exc))
+        return Compilation("error", time.perf_counter() - started, argv[0]+': '+str(exc))
     return Compilation("pass" if result.returncode == 0 else "fail", time.perf_counter() - started, result.stdout + result.stderr)
 
 

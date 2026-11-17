@@ -18,6 +18,7 @@ from .async_anneal import optimize_async
 from .export import export_partition
 from .config import compiler_command, arguments, CompilerOnlyChecker
 from .profile_cache import ProfileCache
+from .progress import ProgressLog
 
 
 def main() -> int:
@@ -39,6 +40,8 @@ def main() -> int:
     parser.add_argument('--profile-cache', type=Path, help='reuse validated Clang preparation profiles')
     parser.add_argument('--print-config', action='store_true', help='print resolved settings without launching a compiler')
     parser.add_argument('--result-file', type=Path, help='write JSON to this file instead of stdout; create parent directories')
+    parser.add_argument('--log-file', type=Path, default=Path('out/run.log'), help='append progress and full compiler diagnostics as UTF-8 (default: out/run.log)')
+    parser.add_argument('--progress-interval', type=float, default=10, help='heartbeat interval in seconds (default: 10)')
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--iterations", type=int, default=20000)
     parser.add_argument("--search-seconds", type=float, default=30)
@@ -59,7 +62,8 @@ def main() -> int:
     if args.output_dir and not args.optimize:
         parser.error("--output-dir requires --optimize")
     original_directory=Path.cwd()
-    for name in ['config','output_dir','failure_log','result_file','profile_cache','working_directory']:
+    progress=None
+    for name in ['config','output_dir','failure_log','result_file','profile_cache','working_directory','log_file']:
         value=getattr(args,name)
         if value is not None:setattr(args,name,value.resolve())
     def emit(value):
@@ -69,6 +73,11 @@ def main() -> int:
             args.result_file.write_text(data+'\n',encoding='utf-8')
         else:print(data)
     try:
+        if not math.isfinite(args.progress_interval) or args.progress_interval<=0:
+            raise ValueError('--progress-interval must be positive and finite')
+        if args.log_file in [args.config,args.result_file,args.failure_log]:
+            raise ValueError('--log-file must differ from config, result-file and failure-log')
+        if not args.print_config:progress=ProgressLog(args.log_file,args.progress_interval)
         if args.output_dir and args.output_dir.exists():
             raise ValueError('output directory already exists: '+str(args.output_dir))
         config = json.loads(args.config.read_text(encoding='utf-8-sig'))
@@ -77,7 +86,8 @@ def main() -> int:
         source_names=arguments(config['sources'],'sources')
         sources = {name: (base / name).resolve() for name in source_names}
         if len(set(sources.values()))!=len(source_names):raise ValueError('sources must be distinct')
-        if any(not path.is_file() for path in sources.values()):raise ValueError('one or more source files do not exist')
+        missing=[str(path) for path in sources.values() if not path.is_file()]
+        if missing:raise ValueError('source files do not exist:\n'+'\n'.join(missing))
         groups = config.get("groups", [config["sources"]])
         if not isinstance(groups,list) or not groups:raise ValueError('groups must be a nonempty array')
         for group in groups:
@@ -110,17 +120,26 @@ def main() -> int:
         if args.print_config:
             emit(settings);return 0
         os.chdir(directory)
+        progress.write('CONFIG '+json.dumps(settings,ensure_ascii=False))
         preparation_started = time.perf_counter()
         checker=None;cache_hits=0
         if analyzer is not None:
+            progress.phase(f'Clang preparation: {len(sources)} sources, {args.analysis_jobs} workers')
             checker=Checker(analyzer, timeout=timeout)
             cache=ProfileCache(args.profile_cache,analyzer) if args.profile_cache else None
             if cache:
                 for path in sources.values():
                     profile=cache.load(path)
-                    if profile:checker.profiles[path]=profile;cache_hits+=1
-            checker.prepare(list(sources.values()), workers=args.analysis_jobs,on_prepared=cache.save if cache else None)
+                    if profile:
+                        checker.profiles[path]=profile;cache_hits+=1
+                        progress.write('ANALYSIS CACHE HIT '+str(path))
+            def prepared(profile):
+                progress.write(f'ANALYSIS PASS {len(checker.profiles)}/{len(sources)} ({profile.elapsed_seconds:.2f}s) {profile.path}')
+                if cache:cache.save(profile)
+            checker.prepare(list(sources.values()), workers=args.analysis_jobs,on_prepared=prepared,
+                            on_error=lambda path,exc:progress.write(f'ANALYSIS FAIL {path}\n{exc}'))
         preparation_wall = time.perf_counter() - preparation_started
+        progress.phase('building checker index' if checker else 'compiler-only mode (no Clang preparation)')
         hybrid = HybridChecker(checker, config.get("frontend")) if args.hybrid else None
         fast = CompilerOnlyChecker() if analyzer is None else FastChecker(checker) if not args.hybrid and not args.conservative else None
         if args.optimize:
@@ -128,7 +147,8 @@ def main() -> int:
                               iterations=args.iterations, seconds=args.search_seconds,
                               max_compiles=budget, compile_timeout=timeout,
                               start_temperature=args.start_temperature,end_temperature=args.end_temperature,
-                              workers=args.jobs, failure_log=args.failure_log)
+                              workers=args.jobs, failure_log=args.failure_log,on_event=progress.event,on_phase=progress.phase,
+                              on_improvement=lambda event:progress.write(f"BEST {event['groups']} groups, iteration={event['iteration']}"))
             result["preparation_seconds"] = preparation_wall
             result["preparation_worker_seconds"] = sum(p.elapsed_seconds for p in checker.profiles.values()) if checker else 0
             result["index_seconds"] = fast.index_seconds
@@ -138,22 +158,31 @@ def main() -> int:
             if args.output_dir:
                 result['jumbo_files']=[str(p) for p in export_partition(result,args.output_dir,command)]
             emit(result)
+            progress.write(f"DONE verified={result['verified']}, groups={result['best_group_count']}, compiles={result['compile_calls']}")
             return 0
+        progress.phase('checking configured groups')
         results = []
         for group in groups:
             paths = [sources[name] for name in group]
             row = {"sources": group, "prediction": asdict(fast.check(paths) if fast else hybrid.check(paths) if hybrid else checker.check(paths))}
             if args.compare:
+                progress.event({'event':'compile_start','sources':[str(p) for p in paths]})
                 actual = compile_group(paths, command, timeout)
+                progress.event({'event':'compile_end','sources':[str(p) for p in paths],**asdict(actual)})
                 row["compiler"] = asdict(actual)
                 row["matches"] = row["prediction"]["status"] == actual.status and actual.status in {"pass", "fail"}
             results.append(row)
+            progress.write('PREDICTION '+row['prediction']['status'].upper()+' '+', '.join(group))
         emit({"configuration":settings,"cache_hits":cache_hits,"preparation_seconds": preparation_wall, "preparation_worker_seconds": sum(p.elapsed_seconds for p in checker.profiles.values()), "index_seconds": fast.index_seconds if fast else 0, "frontend_calls": hybrid.calls if hybrid else 0, "results": results})
-        return 1 if args.compare and any(not r["matches"] for r in results) else 0
+        code=1 if args.compare and any(not r["matches"] for r in results) else 0
+        progress.write(f'DONE exit={code}')
+        return code
     except (OSError, ValueError, KeyError, PreparationError, VerificationError) as exc:
-        print(str(exc), file=sys.stderr)
+        if progress:progress.write('ERROR '+str(exc))
+        else:print(str(exc), file=sys.stderr)
         return 2
     finally:
+        if progress:progress.close()
         os.chdir(original_directory)
 
 

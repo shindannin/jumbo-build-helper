@@ -15,13 +15,13 @@ def split_failed_groups(state, actual):
 
 def optimize_async(paths,fast,compiler,*,seed=0,iterations=100000,seconds=90,
                    start_temperature=1.442695,end_temperature=0.02,max_compiles=500,
-                   compile_timeout=120,workers=8,failure_log=None,on_improvement=None):
+                   compile_timeout=120,workers=8,failure_log=None,on_improvement=None,on_event=None,on_phase=None):
     paths=tuple(Path(p).resolve() for p in paths)
     if not paths or len(set(paths))!=len(paths):raise ValueError('distinct sources required')
     if workers<1 or iterations<1 or seconds<=0 or max_compiles<len(paths):raise ValueError('invalid budget')
     if not 0<end_temperature<=start_temperature:raise ValueError('invalid temperatures')
     started=time.perf_counter();rng=random.Random(seed)
-    verifier=AsyncVerifier(compiler,workers,max_compiles,compile_timeout,fast,failure_log)
+    verifier=AsyncVerifier(compiler,workers,max_compiles,compile_timeout,fast,failure_log,on_event)
     best=tuple((p,) for p in paths);current=best;pending=None;quick={};history=[]
     events=[];stats={'attempted':0,'accepted':0,'accepted_worse':0,'accepted_equal':0,
         'fast_rejected':0,'known_failure_rejected':0,'compiler_failed_groups':0,
@@ -73,10 +73,12 @@ def optimize_async(paths,fast,compiler,*,seed=0,iterations=100000,seconds=90,
                 if len(verifier.running)>=workers:break
                 verifier.submit(g,predicted=True)
     try:
+        if on_phase:on_phase(f'initial verification: {len(paths)} sources, {workers} workers')
         verifier.initial(best)
         baseline_seconds=time.perf_counter()-started
         events.append({'iteration':0,'groups':len(best),'seconds':baseline_seconds})
         search_start=time.perf_counter();reason='iterations'
+        if on_phase:on_phase(f'annealing: initial best={len(best)} groups')
         for iteration in range(1,iterations+1):
             settle()
             if len(best)==1:reason='one_group';break
@@ -114,6 +116,7 @@ def optimize_async(paths,fast,compiler,*,seed=0,iterations=100000,seconds=90,
         # Keep at most the one best pending candidate; finish verification after
         # search budget. Compiler-call budget and per-process timeout still apply.
         drain_start=time.perf_counter()
+        if on_phase:on_phase('waiting for candidate verification')
         while pending or verifier.running:
             settle()
             if not verifier.running:break

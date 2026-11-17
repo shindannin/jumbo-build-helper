@@ -112,6 +112,18 @@ python3 -m jumbo_helper --config jumbo.json --checker compiler --print-config
 
 ## コマンドライン引数
 
+進捗は標準エラー出力へ即時表示し、既定で `out/run.log` にUTF-8で追記する。
+成功・失敗の両方についてコンパイル対象一覧、所要時間、コンパイラの出力を残す。
+初期確認が失敗して結果JSONを生成できない場合も、ログは残る。
+ジャンボの失敗では組み合わせに含まれる全ソースを表示する。原因箇所はコンパイラの
+診断で確認する（単一の原因ファイルをツールが断定するものではない）。
+
+処理が長い間は10秒ごとに `WORKING` と処理段階・実行中のコンパイルを表示する。
+コンパイラ診断は各プロセスの終了時に表示し、タイムアウト時は取得済みの出力を残す。
+`--log-file logs/run.log --progress-interval 5` で保存先と表示間隔を変更できる。
+ログのパスは呼び出し元基準。結果JSONは標準出力または `--result-file` へ出力するので、
+進捗ログと混ざらない。`--print-config` はログを作らず設定だけを表示する。
+
 |引数|内容・既定値|
 |---|---|
 |`--config FILE`|必須。JSON設定|
@@ -136,6 +148,8 @@ python3 -m jumbo_helper --config jumbo.json --checker compiler --print-config
 |`--failure-log FILE`|簡易成功・実コンパイル失敗の記録。out/false-passes.jsonl|
 |`--output-dir DIR`|確認済みジャンボ.cppとmanifest.jsonを生成。未作成ディレクトリを指定|
 |`--result-file FILE`|JSON結果をファイルへ保存。親ディレクトリは自動作成。省略時stdout|
+|`--log-file FILE`|進捗・成功／失敗・診断全文をUTF-8で追記。out/run.log|
+|`--progress-interval S`|長時間処理中の稼働状況表示間隔。10秒|
 |`--print-config`|解決済み設定だけを表示して終了|
 |`--compare`|設定内のgroupsを簡易判定・実コンパイルで比較（逐次実行）|
 |`--fast`|既定の簡易判定を明示|

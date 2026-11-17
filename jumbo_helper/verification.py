@@ -12,10 +12,11 @@ from .anneal import VerificationError
 
 
 class AsyncVerifier:
-    def __init__(self, compiler, workers, budget, timeout, fast, failure_log=None):
+    def __init__(self, compiler, workers, budget, timeout, fast, failure_log=None, on_event=None):
         if workers<1:raise ValueError('workers must be positive')
         self.compiler=list(compiler);self.workers=workers;self.budget=budget;self.timeout=timeout
         self.fast=fast;self.failure_log=Path(failure_log) if failure_log else None
+        self.on_event=on_event
         self.pool=ThreadPoolExecutor(max_workers=workers)
         self.actual={};self.running={};self.checks=[];self.started=0
         self.failures=[];self.peak_active=0;self.active=0;self.lock=threading.Lock()
@@ -23,7 +24,11 @@ class AsyncVerifier:
     def _compile(self,group):
         with self.lock:
             self.active+=1;self.peak_active=max(self.peak_active,self.active)
-        try:return compile_group(list(group),self.compiler,self.timeout)
+        try:
+            if self.on_event:self.on_event({'event':'compile_start','sources':[str(p) for p in group]})
+            result=compile_group(list(group),self.compiler,self.timeout)
+            if self.on_event:self.on_event({'event':'compile_end','sources':[str(p) for p in group],**asdict(result)})
+            return result
         finally:
             with self.lock:self.active-=1
 
@@ -68,7 +73,7 @@ class AsyncVerifier:
             result=future.result()
             self.checks.append({'sources':[str(p) for p in group],**asdict(result)})
             if result.status not in {'pass','fail'}:
-                raise VerificationError(result.status+': '+result.diagnostics)
+                raise VerificationError(result.status+': '+', '.join(str(p) for p in group)+'\n'+result.diagnostics)
             self.actual[group]=result.status
             if result.status=='fail':
                 newly_failed.append(group)
@@ -83,7 +88,9 @@ class AsyncVerifier:
                 next_group=next(remaining,None)
             self.poll(block=True)
         if any(self.actual[g]!='pass' for g in groups):
-            raise VerificationError('initial singleton partition does not compile')
+            failed=[r for r in self.checks if r['status']!='pass']
+            raise VerificationError('initial singleton partition does not compile:\n'+'\n'.join(
+                ', '.join(r['sources'])+'\n'+r['diagnostics'] for r in failed))
 
     def close(self):
         self.pool.shutdown(wait=True,cancel_futures=False)

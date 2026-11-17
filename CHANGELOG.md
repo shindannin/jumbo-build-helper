@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.1 — progress and failure diagnostics
+
+- Flush analysis and compilation progress to stderr and an append-only UTF-8 log.
+- Show periodic heartbeats while preparing, compiling, or searching.
+- Report source lists, success/failure, elapsed time, and full compiler diagnostics.
+- Preserve initial verification failures and partial timeout diagnostics.
+- Add `--log-file` and `--progress-interval`; keep stdout JSON separate.
+
 ## 0.2.0 — compiler selection and command-line usability
 
 - Add GCC, MSVC, and Clang compiler presets with explicit flag arrays.

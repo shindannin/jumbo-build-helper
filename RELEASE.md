@@ -20,6 +20,15 @@ binaries, integration, support, or additional features, while respecting these
 rights. This repository does not implement payment collection, license keys,
 or restrictions on the MIT-covered implementation.
 
+## 0.2.1 progress validation
+
+- Linux suite: 74 passed, one Windows-only test skipped (75 total).
+- Windows: four progress/error tests passed; six toolchain tests passed,
+  one GCC-only test skipped. Actual MSVC success and collision diagnostics logged.
+- Tests cover heartbeat during compilation, clean JSON stdout, persistent initial
+  failure diagnostics, partial timeout output, and analysis failure callbacks with
+  one and two analysis workers.
+
 ## 0.2.0 toolchain validation on 2026-11-17
 
 - Linux unit suite: 70 passed, one Windows-only MSVC test skipped (71 total).

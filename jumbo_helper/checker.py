@@ -204,7 +204,7 @@ def prepare(path: Path, analyzer: list[str], timeout: float) -> Profile:
         try:
             result = subprocess.run(command, capture_output=True, text=True, errors='replace', timeout=timeout)
         except (OSError, subprocess.TimeoutExpired) as exc:
-            raise PreparationError(f"{path}: analyzer unavailable or timed out: {exc}") from exc
+            raise PreparationError(f"{path}: analyzer {analyzer[0]} unavailable or timed out: {exc}") from exc
         if result.returncode:
             raise PreparationError(f"{path}: standalone analysis failed:\n{result.stderr}")
         try:
@@ -322,7 +322,7 @@ class Checker:
         self.profiles: dict[Path, Profile] = {}
         self._cache: dict[tuple[Path, ...], Prediction] = {}
 
-    def prepare(self, paths: list[Path], workers: int = 1, on_prepared=None) -> None:
+    def prepare(self, paths: list[Path], workers: int = 1, on_prepared=None, on_error=None) -> None:
         if workers < 1:
             raise ValueError("workers must be positive")
         pending = list(dict.fromkeys(p.resolve() for p in paths if p.resolve() not in self.profiles))
@@ -340,15 +340,23 @@ class Checker:
                 on_prepared(profile)
         if workers == 1:
             for path in pending:
-                accept(prepare(path, self.analyzer, self.timeout))
+                try:profile=prepare(path, self.analyzer, self.timeout)
+                except Exception as exc:
+                    if on_error:on_error(path,exc)
+                    raise
+                accept(profile)
         elif pending:
             # Parsing JSON/AST in separate processes avoids the Python GIL.
             # Only the parent publishes profiles and calls progress callbacks.
             from concurrent.futures import ProcessPoolExecutor, as_completed
             with ProcessPoolExecutor(max_workers=workers) as pool:
-                jobs = [pool.submit(prepare, path, self.analyzer, self.timeout) for path in pending]
+                jobs = {pool.submit(prepare, path, self.analyzer, self.timeout):path for path in pending}
                 for job in as_completed(jobs):
-                    accept(job.result())
+                    try:profile=job.result()
+                    except Exception as exc:
+                        if on_error:on_error(jobs[job],exc)
+                        raise
+                    accept(profile)
 
     def check(self, paths: list[Path]) -> Prediction:
         started = time.perf_counter()
