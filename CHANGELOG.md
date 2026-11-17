@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.2 — annealing progress and run summaries
+
+- Display initial, provisional current, and verified best group counts.
+- Summarize annealing settings, neighbor attempts by operation, acceptance and
+  rejection counts, compiler results, cache hits, and timing after optimization.
+- Add initial/final-current counts, per-operation attempts, and CLI run time to JSON.
+
 ## 0.2.1 — progress and failure diagnostics
 
 - Flush analysis and compilation progress to stderr and an append-only UTF-8 log.

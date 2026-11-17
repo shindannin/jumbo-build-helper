@@ -31,14 +31,21 @@ class AsyncTests(unittest.TestCase):
         def compile_(group,*args):
             return Compilation('fail' if tuple(group)==tuple(paths[2:]) else 'pass',0,'')
         candidate=(tuple(paths[:2]),tuple(paths[2:]))
+        snapshots=[]
         with patch('jumbo_helper.verification.compile_group',side_effect=compile_), patch(
                 'jumbo_helper.async_anneal.neighbor',return_value=(candidate,'merge')):
-            result=optimize_async(paths,Fast(),['compiler'],workers=2,iterations=1,max_compiles=6)
+            result=optimize_async(paths,Fast(),['compiler'],workers=2,iterations=1,max_compiles=6,on_progress=snapshots.append)
         self.assertEqual(result['best_group_count'],3)
         self.assertTrue(result['verified'])
         self.assertIn([str(p) for p in paths[:2]],result['best_groups'])
         self.assertNotIn([str(p) for p in paths[2:]],result['best_groups'])
         self.assertEqual(result['false_pass_count'],1)
+        self.assertEqual(result['initial_group_count'],4)
+        self.assertEqual(result['stats']['operations']['merge'],1)
+        self.assertEqual(sum(result['stats']['operations'].values()),result['stats']['attempted'])
+        self.assertEqual(snapshots[0]['best_groups'],4)
+        self.assertEqual(snapshots[-1]['best_groups'],3)
+        self.assertEqual(snapshots[-1]['attempted'],1)
 
     def test_parallel_initial_analysis_matches_serial(self):
         with tempfile.TemporaryDirectory() as directory:

@@ -11,9 +11,24 @@ from unittest.mock import patch
 
 from jumbo_helper.__main__ import main
 from jumbo_helper.compiler import Compilation, compile_source
+from jumbo_helper.progress import ProgressLog
 
 
 class ProgressTests(unittest.TestCase):
+    def test_heartbeat_distinguishes_provisional_and_verified_groups(self):
+        with tempfile.TemporaryDirectory() as directory, contextlib.redirect_stderr(io.StringIO()) as stderr:
+            log=ProgressLog(Path(directory)/'run.log',interval=.01)
+            try:
+                log.update_search({'initial_groups':100,'current_groups':2,'best_groups':7,
+                                   'attempted':123,'accepted':45,'temperature':.2})
+                deadline=time.monotonic()+2
+                while 'best(verified)=7' not in stderr.getvalue() and time.monotonic()<deadline:
+                    time.sleep(.01)
+            finally:log.close()
+            text=stderr.getvalue()
+            for marker in ['initial=100','current(provisional)=2','best(verified)=7','neighbors=123']:
+                self.assertIn(marker,text)
+
     def run_cli(self, status):
         with tempfile.TemporaryDirectory() as directory:
             root=Path(directory)
@@ -35,7 +50,13 @@ class ProgressTests(unittest.TestCase):
         code,stdout,stderr,log=self.run_cli('pass')
         self.assertEqual(code,0)
         self.assertTrue(json.loads(stdout)['verified'])
-        for marker in ['COMPILE START','COMPILE PASS','WORKING','DONE','compiler warning example']:
+        result=json.loads(stdout)
+        self.assertEqual(result['initial_group_count'],1)
+        self.assertEqual(sum(result['stats']['operations'].values()),result['stats']['attempted'])
+        self.assertGreaterEqual(result['run_seconds'],result['baseline_seconds'])
+        for marker in ['COMPILE START','COMPILE PASS','WORKING','DONE','compiler warning example',
+                       'initial=1 -> final(verified)=1','attempted=0','initial=1, candidates=0',
+                       'SA SETTINGS','Stop reason: one_group','Wall time:']:
             self.assertIn(marker,stderr)
             self.assertIn(marker,log)
 

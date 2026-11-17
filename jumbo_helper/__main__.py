@@ -62,6 +62,7 @@ def main() -> int:
     if args.output_dir and not args.optimize:
         parser.error("--output-dir requires --optimize")
     original_directory=Path.cwd()
+    run_started=time.perf_counter()
     progress=None
     for name in ['config','output_dir','failure_log','result_file','profile_cache','working_directory','log_file']:
         value=getattr(args,name)
@@ -121,6 +122,11 @@ def main() -> int:
             emit(settings);return 0
         os.chdir(directory)
         progress.write('CONFIG '+json.dumps(settings,ensure_ascii=False))
+        if args.optimize:
+            progress.write(f'START sources={len(sources)}, initial_groups={len(sources)} (one source per group)')
+            progress.write(f'SA SETTINGS seed={args.seed}, iterations={args.iterations}, search_seconds={args.search_seconds:g}, '
+                           f'temperature={args.start_temperature:g}->{args.end_temperature:g} (exponential), '
+                           f'max_compiles={budget}, jobs={args.jobs}, analysis_jobs={args.analysis_jobs}')
         preparation_started = time.perf_counter()
         checker=None;cache_hits=0
         if analyzer is not None:
@@ -148,6 +154,7 @@ def main() -> int:
                               max_compiles=budget, compile_timeout=timeout,
                               start_temperature=args.start_temperature,end_temperature=args.end_temperature,
                               workers=args.jobs, failure_log=args.failure_log,on_event=progress.event,on_phase=progress.phase,
+                              on_progress=progress.update_search,
                               on_improvement=lambda event:progress.write(f"BEST {event['groups']} groups, iteration={event['iteration']}"))
             result["preparation_seconds"] = preparation_wall
             result["preparation_worker_seconds"] = sum(p.elapsed_seconds for p in checker.profiles.values()) if checker else 0
@@ -157,7 +164,9 @@ def main() -> int:
             result['approximate_checker_used']=checker is not None
             if args.output_dir:
                 result['jumbo_files']=[str(p) for p in export_partition(result,args.output_dir,command)]
+            result['run_seconds']=time.perf_counter()-run_started
             emit(result)
+            progress.summary(result)
             progress.write(f"DONE verified={result['verified']}, groups={result['best_group_count']}, compiles={result['compile_calls']}")
             return 0
         progress.phase('checking configured groups')

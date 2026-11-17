@@ -20,6 +20,15 @@ binaries, integration, support, or additional features, while respecting these
 rights. This repository does not implement payment collection, license keys,
 or restrictions on the MIT-covered implementation.
 
+## 0.2.2 summary validation
+
+- Linux suite: 75 passed, one Windows-only test skipped (76 total).
+- Windows: four progress tests and six toolchain tests passed (one GCC-only skip).
+  Native MSVC produced a verified 3-to-2 summary with 2,000 neighbor attempts,
+  five compiles (four pass, one fail), and separate wall/worker timings.
+- Tests verify operation totals, final verified snapshots after a failed candidate,
+  one-source/zero-neighbor summaries, and provisional versus verified heartbeat labels.
+
 ## 0.2.1 progress validation
 
 - Linux suite: 74 passed, one Windows-only test skipped (75 total).

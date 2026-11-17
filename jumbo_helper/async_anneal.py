@@ -15,7 +15,7 @@ def split_failed_groups(state, actual):
 
 def optimize_async(paths,fast,compiler,*,seed=0,iterations=100000,seconds=90,
                    start_temperature=1.442695,end_temperature=0.02,max_compiles=500,
-                   compile_timeout=120,workers=8,failure_log=None,on_improvement=None,on_event=None,on_phase=None):
+                   compile_timeout=120,workers=8,failure_log=None,on_improvement=None,on_event=None,on_phase=None,on_progress=None):
     paths=tuple(Path(p).resolve() for p in paths)
     if not paths or len(set(paths))!=len(paths):raise ValueError('distinct sources required')
     if workers<1 or iterations<1 or seconds<=0 or max_compiles<len(paths):raise ValueError('invalid budget')
@@ -31,6 +31,18 @@ def optimize_async(paths,fast,compiler,*,seed=0,iterations=100000,seconds=90,
     check_status=getattr(fast, 'check_status', lambda group: fast.check(group).status)
     iteration=0
     processed_checks=0
+    operations={name:0 for name in ['move','swap','merge','split','reorder']}
+    temperature=start_temperature
+    next_report=0.0
+    def report(force=False):
+        nonlocal next_report
+        if on_progress is None:return
+        now=time.perf_counter()
+        if force or now>=next_report:
+            on_progress({'initial_groups':len(paths),'current_groups':len(current),
+                         'best_groups':len(best),'attempted':stats['attempted'],
+                         'accepted':stats['accepted'],'temperature':temperature})
+            next_report=now+1.0
     def settle():
         nonlocal pending,best,current,history,processed_checks
         failed=verifier.poll()
@@ -79,14 +91,17 @@ def optimize_async(paths,fast,compiler,*,seed=0,iterations=100000,seconds=90,
         events.append({'iteration':0,'groups':len(best),'seconds':baseline_seconds})
         search_start=time.perf_counter();reason='iterations'
         if on_phase:on_phase(f'annealing: initial best={len(best)} groups')
+        report(True)
         for iteration in range(1,iterations+1):
             settle()
+            report()
             if len(best)==1:reason='one_group';break
             if time.perf_counter()-search_start>=seconds:reason='time';break
             if verifier.started>=max_compiles and not verifier.running:reason='compile_budget';break
             stats['attempted']+=1
             stats['iterations_while_compiling']+=bool(verifier.running)
             candidate,operation=neighbor(current,rng)
+            operations[operation]+=1
             if candidate is None:stats['no_op']+=1;continue
             delta=len(candidate)-len(current)
             progress=max((iteration-1)/iterations,min(1,(time.perf_counter()-search_start)/seconds))
@@ -113,19 +128,24 @@ def optimize_async(paths,fast,compiler,*,seed=0,iterations=100000,seconds=90,
                 if len(history)>32:
                     history=history[:8]+sorted(history[8:],key=lambda h:len(h[0]))[:24]
         search_seconds=time.perf_counter()-search_start
+        report(True)
         # Keep at most the one best pending candidate; finish verification after
         # search budget. Compiler-call budget and per-process timeout still apply.
         drain_start=time.perf_counter()
         if on_phase:on_phase('waiting for candidate verification')
         while pending or verifier.running:
             settle()
+            report(True)
             if not verifier.running:break
             verifier.poll(block=True)
         settle()
+        report(True)
         drain_seconds=time.perf_counter()-drain_start
         stats['compiler_failed_groups']=sum(r['status']=='fail' for r in verifier.checks)
         assert all(verifier.actual.get(g)=='pass' for g in best)
+        stats['operations']=operations
         return {'seed':seed,'objective':'group_count_only','best_group_count':len(best),
+            'initial_group_count':len(paths),'final_current_group_count':len(current),
             'best_groups':[[str(p) for p in g] for g in best],'verified':True,'trajectory':events,
             'stats':stats,'stop_reason':reason,'baseline_seconds':baseline_seconds,'search_seconds':search_seconds,
             'drain_seconds':drain_seconds,'total_seconds':time.perf_counter()-started,

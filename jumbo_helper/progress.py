@@ -16,6 +16,7 @@ class ProgressLog:
         self.active = {}
         self.completed = 0
         self.failed = 0
+        self.search = None
         path = Path(path)
         path.parent.mkdir(parents=True, exist_ok=True)
         self.output = path.open('a', encoding='utf-8')
@@ -57,8 +58,37 @@ class ProgressLog:
             with self.lock:
                 detail = ''.join(f'\n  running {time.monotonic()-start:.1f}s: ' + ', '.join(paths)
                                  for paths, start in self.active.items())
-                self.write(f'WORKING {self.stage}; compile completed={self.completed}, '
+                search = (f"; initial={self.search['initial_groups']}, current(provisional)={self.search['current_groups']}, "
+                          f"best(verified)={self.search['best_groups']}, neighbors={self.search['attempted']}, "
+                          f"accepted={self.search['accepted']}, temperature={self.search['temperature']:.6g}"
+                          if self.search else '')
+                self.write(f'WORKING {self.stage}{search}; compile completed={self.completed}, '
                            f'failed={self.failed}, active={len(self.active)}' + detail)
+
+    def update_search(self, snapshot):
+        with self.lock:
+            self.search = dict(snapshot)
+
+    def summary(self, result):
+        s=result['stats']; settings=result['settings']
+        passed=sum(c['status']=='pass' for c in result['checks'])
+        initial=result['initial_group_count'];final=result['best_group_count']
+        self.write('\n'.join([
+            'SUMMARY',
+            f'  Groups: initial={initial} -> final(verified)={final}; reduction={initial-final} ({100*(initial-final)/initial:.1f}%)',
+            f"  Annealing: seed={result['seed']}, iterations_limit={settings['iterations']}, search_limit={settings['seconds']:g}s",
+            f"  Temperature: {settings['start_temperature']:g} -> {settings['end_temperature']:g}; exponential cooling (iteration/time progress)",
+            f"  Limits: compile_budget={settings['max_compiles']}, compile_timeout={result['configuration']['timeout_seconds']:g}s, compile_workers={settings['workers']}, analysis_workers={result['configuration']['analysis_jobs']}",
+            '  Neighbor probabilities: move/swap/merge/split/reorder=20% each (before feasibility checks)',
+            f"  Neighbors: attempted={s['attempted']}, accepted={s['accepted']}, improving={s['accepted']-s['accepted_equal']-s['accepted_worse']}, equal={s['accepted_equal']}, worse={s['accepted_worse']}",
+            '  Neighbor attempts by operation: '+', '.join(f'{k}={v}' for k,v in s['operations'].items()),
+            f"  Rejections: fast={s['fast_rejected']}, known_compile_failure={s['known_failure_rejected']}, temperature={s['temperature_rejected']}, no_op={s['no_op']}",
+            f"  Compiles: total={result['compile_calls']}, initial={initial}, candidates={result['compile_calls']-initial}, pass={passed}, fail={result['compile_calls']-passed}, peak_parallel={result['peak_active_compiles']}",
+            f"  Checks: checker={result['configuration']['checker']}, quick_calls={s['quick_calls']}, best_candidate_offers={s['offers']}, verified_best_updates={len(result['trajectory'])-1}, false_passes={result['false_pass_count']}, analysis_cache_hits={result['cache_hits']}",
+            f"  Wall time: preparation={result['preparation_seconds']:.2f}s, index={result['index_seconds']:.2f}s, initial_compile={result['baseline_seconds']:.2f}s, search={result['search_seconds']:.2f}s, final_wait={result['drain_seconds']:.2f}s, run={result['run_seconds']:.2f}s",
+            f"  Cumulative worker time (overlaps in parallel): analysis={result['preparation_worker_seconds']:.2f}s (includes cached profiles), compile={result['compile_seconds']:.2f}s; quick_check={result['quick_seconds']:.2f}s",
+            f"  Stop reason: {result['stop_reason']}; verified={result['verified']}",
+        ]))
 
     def close(self):
         self.stop.set()
