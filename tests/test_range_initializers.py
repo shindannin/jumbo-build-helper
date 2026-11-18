@@ -6,6 +6,8 @@ from unittest.mock import patch
 from jumbo_helper.async_anneal import optimize_async
 from jumbo_helper.compiler import Compilation
 from jumbo_helper.config import CompilerOnlyChecker
+from jumbo_helper.range_initializers import RangeChecks
+from jumbo_helper.verification import AsyncVerifier
 
 
 class RangeInitializerTests(unittest.TestCase):
@@ -96,3 +98,37 @@ class RangeInitializerTests(unittest.TestCase):
             self.assertEqual(result['compile_calls'],4)
             self.assertTrue(rejected)
             self.assertEqual(result['initialization']['fast_rejected'],len(rejected))
+
+
+class CleanupSchedulingTests(unittest.TestCase):
+    def test_free_slot_is_refilled_before_slow_job_finishes(self):
+        paths=[Path(str(i)).resolve() for i in range(6)]
+        groups=[tuple(paths[i:i+2]) for i in range(0,6,2)]
+        third_started=threading.Event()
+        def compile_(group,*args):
+            if tuple(group)==groups[0]:
+                if not third_started.wait(3):raise AssertionError('third job waited for slow first job')
+            if tuple(group)==groups[2]:third_started.set()
+            return Compilation('pass',0,'')
+        completed=[]
+        with patch('jumbo_helper.verification.compile_group',side_effect=compile_):
+            verifier=AsyncVerifier(['compiler'],2,30,CompilerOnlyChecker())
+            try:
+                checks=RangeChecks(tuple((p,) for p in paths),verifier,lambda g:'pass',None,None)
+                answers=checks.batch(groups,lambda i,ok:completed.append((i,ok)))
+                self.assertEqual(answers,[True]*3)
+                self.assertEqual(len(completed),3)
+                self.assertLessEqual(verifier.peak_active,2)
+            finally:verifier.close()
+
+    def test_cleanup_reports_partial_progress_and_preserves_partition(self):
+        paths=[Path(str(i)).resolve() for i in range(16)]
+        snapshots=[]
+        with patch('jumbo_helper.verification.compile_group',return_value=Compilation('pass',0,'')):
+            result=optimize_async(paths,CompilerOnlyChecker(),['compiler'],initializer='split',
+                                  anneal=False,workers=8,on_progress=snapshots.append)
+        cleanup=[s for s in snapshots if s.get('cleanup_total',0)>1]
+        self.assertTrue(any(0<s['cleanup_done']<s['cleanup_total'] for s in cleanup))
+        self.assertEqual(result['best_groups'],[list(map(str,paths))])
+        self.assertEqual(result['initialization']['cleanup_merges'],7)
+        self.assertTrue(result['verified'])

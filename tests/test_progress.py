@@ -66,6 +66,13 @@ class ProgressTests(unittest.TestCase):
                     self.assertEqual(log._bar(time.monotonic()),('[#####-----]  50%',' files=2/4'))
                 log.phase('split cleanup: verifying adjacent merges')
                 self.assertIn('--%',log._bar(time.monotonic())[0])
+                log.update_search({'current_groups':8,'best_groups':8,'attempted':0,
+                                   'greedy_groups':8,'cleanup_round':2,'cleanup_pass':1,
+                                   'cleanup_done':2,'cleanup_total':4,
+                                   'cleanup_merges':3,'cleanup_pass_merges':1})
+                bar,detail=log._bar(time.monotonic())
+                self.assertIn('50%',bar)
+                self.assertIn('r=2.1 pairs=2/4 merged=4',detail)
             finally:log.close()
 
     def test_redirected_live_mode_uses_plain_log(self):

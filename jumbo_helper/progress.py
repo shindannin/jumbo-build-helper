@@ -64,12 +64,15 @@ class ProgressLog:
         except (OSError,ValueError,AttributeError):width=79
         groups=(f" cur={self.search['current_groups']} best={self.search['best_groups']}"
                 if self.search else '')
-        if self.kind in {'greedy','bisect','split'} and self.search and 'greedy_groups' in self.search:
+        if self.kind in {'greedy','bisect','split','cleanup'} and self.search and 'greedy_groups' in self.search:
             groups=f" groups={self.search['greedy_groups']}"
         bar,detail=self._bar(now)
+        if self.kind=='cleanup':
+            bar=bar.split(']')[0]+']'
+            if self.search and 'greedy_groups' in self.search:groups=f" g={self.search['greedy_groups']}"
         text=(f'{now-self.started:.0f}s {self.kind} {bar}{detail}{groups} '
               f'run={len(self.active)} fail={self.failed}')
-        if self.search and self.kind not in {'greedy','bisect','split'}:text+=f" n={self.search['attempted']}"
+        if self.search and self.kind not in {'greedy','bisect','split','cleanup'}:text+=f" n={self.search['attempted']}"
         # ASCII status ensures byte/character widths agree even in legacy Windows consoles.
         text=text.encode('ascii',errors='backslashreplace').decode()
         self.line_width=width
@@ -99,6 +102,12 @@ class ProgressLog:
         elif self.kind in {'greedy','bisect','split'} and self.search and 'greedy_total' in self.search:
             fraction=self.search['greedy_done']/self.search['greedy_total']
             detail=f" files={self.search['greedy_done']}/{self.search['greedy_total']}"
+        elif self.kind=='cleanup' and self.search and 'cleanup_total' in self.search:
+            done=self.search['cleanup_done'];total=self.search['cleanup_total']
+            fraction=done/total if total else 1
+            merged=self.search['cleanup_merges']+self.search.get('cleanup_pass_merges',0)
+            detail=(f" r={self.search['cleanup_round']}.{self.search['cleanup_pass']}"
+                    f" pairs={done}/{total} merged={merged}")
         if fraction is None:
             # Unknown remaining work (index construction / final verification).
             position=int((now-self.started)*5)%10
@@ -162,6 +171,11 @@ class ProgressLog:
                 if self.kind in {'greedy','bisect','split'} and self.search and 'greedy_groups' in self.search:
                     search=(f"; files={self.search['greedy_done']}/{self.search['greedy_total']}, "
                             f"formed_groups={self.search['greedy_groups']}")
+                if self.kind=='cleanup' and self.search and 'cleanup_total' in self.search:
+                    search=(f"; round={self.search['cleanup_round']}, pass={self.search['cleanup_pass']}, "
+                            f"pairs={self.search['cleanup_done']}/{self.search['cleanup_total']}, "
+                            f"merged={self.search['cleanup_merges']+self.search.get('cleanup_pass_merges',0)}, "
+                            f"groups={self.search['greedy_groups']}")
                 self.write(f'WORKING {self.stage}{search}; compile completed={self.completed}, '
                            f'failed={self.failed}, active={len(self.active)}' + detail)
 
@@ -203,7 +217,8 @@ class ProgressLog:
             self.write(f"SUMMARY {settings['initializer']}: files={g['processed_sources']}/{g['total_sources']}, formed_groups={g['formed_groups']}, "
                        f"merged={g['merged']}, attempts={g['attempted']}, fast_rejected={g['fast_rejected']}, "
                        f"compile_calls={g['compile_calls']}, peak_parallel={g['peak_active_compiles']}, "
-                       f"discarded_lookahead={g.get('discarded_candidates',0)}, cleanup_merges={g.get('cleanup_merges',0)}, stop={g['stop_reason']}")
+                       f"discarded_lookahead={g.get('discarded_candidates',0)}, cleanup_merges={g.get('cleanup_merges',0)}, "
+                       f"cleanup_rounds={g.get('cleanup_round',0)}, cleanup_checked={g.get('cleanup_checked',0)}, stop={g['stop_reason']}")
         if 'rejection_audit' in result:
             audit=result['rejection_audit']
             self.write(f"SUMMARY audit: extra_compiles={audit['compile_calls']}, false_rejections={audit['false_rejection']}, "

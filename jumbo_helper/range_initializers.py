@@ -17,23 +17,36 @@ class RangeChecks:
     def group(self, start, end):
         return tuple(p for item in self.initial[start:end] for p in item)
 
-    def batch(self, groups):
-        assert len(groups)<=self.verifier.workers
-        answer=[]
-        for group in groups:
-            self.stats['attempted']+=1
-            status=self.verifier.actual.get(group)
-            if status is None:
+    def batch(self, groups, on_complete=None):
+        """Refill free worker slots immediately; retain input-order results."""
+        groups=list(groups);answers=[None]*len(groups);pending={};cursor=0
+        def completed(index, passed):
+            answers[index]=passed
+            if on_complete:on_complete(index,passed)
+        while cursor<len(groups) or pending:
+            while cursor<len(groups) and len(self.verifier.running)<self.verifier.workers:
+                index=cursor;group=groups[index];cursor+=1
+                self.stats['attempted']+=1
+                status=self.verifier.actual.get(group)
+                if status is not None:
+                    completed(index,status=='pass');continue
                 started=time.perf_counter();prediction=self.check_status(list(group))
                 self.stats['quick_seconds']+=time.perf_counter()-started;self.stats['quick_calls']+=1
                 if prediction!='pass':
                     self.stats['fast_rejected']+=1
                     if self.on_rejection:self.on_rejection(group,prediction)
-                    answer.append(False);continue
-                if not self.verifier.submit(group,predicted=True):raise RuntimeError('range verification queue is full')
-            answer.append('pending')
-        while self.verifier.running:self.verifier.poll(block=True)
-        return [self.verifier.actual[g]=='pass' if a=='pending' else a for g,a in zip(groups,answer)]
+                    completed(index,False);continue
+                if group not in self.verifier.running:
+                    if not self.verifier.submit(group,predicted=True):
+                        raise RuntimeError('range verification queue is full')
+                pending[index]=group
+            if pending:
+                self.verifier.poll(block=True)
+                for index,group in list(pending.items()):
+                    if group in self.verifier.actual:
+                        del pending[index]
+                        completed(index,self.verifier.actual[group]=='pass')
+        return answers
 
     def publish(self, partition, processed, formed):
         self.stats['processed_sources']=processed;self.stats['formed_groups']=formed
@@ -111,19 +124,29 @@ def build_split(initial, verifier, check_status, on_rejection=None, on_update=No
     if on_phase:on_phase('split cleanup: verifying adjacent merges')
     # Alternating disjoint pairings cover every boundary. Repeat only if a merge
     # changed the partition; failed intervals need not be assumed monotone.
+    round_number=0
     while len(groups)>1:
+        round_number+=1
         changed=False
         for offset in (0,1):
             indices=list(range(offset,len(groups)-1,2));merge=set()
-            for start in range(0,len(indices),verifier.workers):
-                batch=indices[start:start+verifier.workers]
-                answers=checks.batch([groups[i]+groups[i+1] for i in batch])
-                merge.update(i for i,ok in zip(batch,answers) if ok is True)
+            checks.stats.update(cleanup_round=round_number,cleanup_pass=offset+1,
+                                cleanup_done=0,cleanup_total=len(indices),cleanup_pass_merges=0)
+            if on_phase:on_phase(f'split cleanup: round={round_number} pass={offset+1} pairs={len(indices)}')
+            checks.publish(groups,checks.stats['total_sources'],len(groups))
+            def pair_completed(index, passed):
+                checks.stats['cleanup_done']+=1
+                checks.stats['cleanup_checked']=checks.stats.get('cleanup_checked',0)+1
+                if passed:
+                    merge.add(indices[index])
+                    checks.stats['cleanup_pass_merges']+=1
+                checks.publish(groups,checks.stats['total_sources'],len(groups))
+            checks.batch([groups[i]+groups[i+1] for i in indices],pair_completed)
             rebuilt=[];i=0
             while i<len(groups):
                 if i in merge:rebuilt.append(groups[i]+groups[i+1]);i+=2
                 else:rebuilt.append(groups[i]);i+=1
-            groups=rebuilt;changed|=bool(merge);checks.stats['cleanup_merges']+=len(merge)
+            groups=rebuilt;changed|=bool(merge);checks.stats['cleanup_merges']+=len(merge);checks.stats['cleanup_pass_merges']=0
             checks.publish(groups,checks.stats['total_sources'],len(groups))
         if not changed:break
     return checks.finish(groups)

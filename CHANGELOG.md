@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.2 — continuous cleanup scheduling and progress
+
+- Refill free compilation slots during adjacent-merge sweeps without batch barriers.
+- Preserve deterministic merge application order and cached verification.
+- Show cleanup round/pass, pair progress, and cumulative merges in the console
+  and heartbeat log; retain cleanup counters in result JSON.
+
 ## 0.5.1 — parallel split startup and isolated MSVC PDBs
 
 - Start split with up to one contiguous range per worker, then subdivide failures

@@ -136,6 +136,7 @@ python -m jumbo_helper --config jumbo.json --checker compiler --optimize --initi
 進捗の `files=35/100 groups=4 run=8` は「100ファイル中35ファイルを処理し、
 そこまでで4グループを作成、8コンパイルが実行中」を表す。
 `groups`は未処理ファイルを含まない。最後に実測最大並列数も表示する。
+cleanupでは周回・巡回、確認済みペア数、累計統合数を表示する。空いたコンパイル枠には次のペアを投入する。
 
 ゆっくり貪欲法の表示を確認するデモ:
 

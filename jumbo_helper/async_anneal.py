@@ -119,7 +119,8 @@ def optimize_async(paths,fast,compiler,*,seed=0,iterations=100000,seconds=90,
                 if on_progress:on_progress({'initial_groups':len(initial),'current_groups':len(current),
                     'best_groups':len(best) if all(verifier.actual.get(g)=='pass' for g in best) else None,'attempted':0,'accepted':0,'temperature':start_temperature,
                     'greedy_done':detail['processed_sources'],'greedy_total':detail['total_sources'],
-                    'greedy_groups':detail['formed_groups']})
+                    'greedy_groups':detail['formed_groups'],
+                    **{k:v for k,v in detail.items() if k.startswith('cleanup_')}})
             builder={'greedy':build_greedy,'bisect':build_bisect,'split':build_split}[initializer]
             extra={'on_phase':on_phase} if initializer!='greedy' else {}
             if initializer=='split':extra['allow_unverified']=not precheck
