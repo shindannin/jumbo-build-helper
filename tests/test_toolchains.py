@@ -107,6 +107,16 @@ class ToolchainTests(unittest.TestCase):
             self.assertEqual(resumed['initial_group_count'],2)
             self.assertEqual(resumed['compile_calls'],2)
             self.assertEqual(resumed['best_groups'],result['best_groups'])
+            greedy_path=root/'greedy.json'
+            greedy_argv=['helper','--config',str(config),'--checker','compiler','--optimize','--jobs','8',
+                         '--initializer','greedy','--anneal','off','--max-compiles','30','--result-file',str(greedy_path)]
+            with patch.object(sys,'argv',greedy_argv):
+                self.assertEqual(main(),0)
+            greedy=json.loads(greedy_path.read_text(encoding='utf-8'))
+            self.assertTrue(greedy['verified'])
+            self.assertEqual(greedy['best_group_count'],2)
+            self.assertEqual(greedy['stats']['attempted'],0)
+            self.assertFalse(greedy['settings']['anneal'])
             self.assertTrue(all(not({str(root/'a.cpp'),str(root/'b.cpp')}<=set(g)) for g in result['best_groups']))
             os.chdir(work)
             try:

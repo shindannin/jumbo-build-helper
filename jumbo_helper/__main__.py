@@ -31,6 +31,8 @@ def main() -> int:
     parser.add_argument("--fast", action="store_true", help="compiler-free approximate risk scoring")
     parser.add_argument("--conservative", action="store_true", help="legacy checker with unknown results")
     parser.add_argument("--optimize", action="store_true", help="anneal group count; verify improvements with configured compiler")
+    parser.add_argument('--initializer',choices=['single','greedy'],default='single',help='single: current initial partition; greedy: ordered first-fit merging before annealing')
+    parser.add_argument('--anneal',choices=['on','off'],default='on',help='run simulated annealing after initialization (default: on)')
     parser.add_argument('--checker', choices=['indexed','compiler'], default='indexed', help='indexed: Clang preparation and fast checks; compiler: no Clang, real verification only')
     parser.add_argument('--compiler', choices=['clang','gcc','msvc'], help='select a compiler preset')
     parser.add_argument('--compiler-executable', help='override compiler executable path')
@@ -59,6 +61,8 @@ def main() -> int:
     parser.add_argument("--failure-log", type=Path, default=Path("out/false-passes.jsonl"))
     parser.add_argument("--output-dir", type=Path, help="write verified jumbo files and manifest into a new directory")
     args = parser.parse_args()
+    if not args.optimize and (args.initializer!='single' or args.anneal!='on'):
+        parser.error('--initializer and --anneal require --optimize')
     if sum([args.fast, args.hybrid, args.conservative]) > 1:
         parser.error("choose one of --fast, --hybrid, --conservative")
     if args.optimize and (args.hybrid or args.conservative):
@@ -137,6 +141,8 @@ def main() -> int:
         settings['resume']=str(args.resume) if args.resume else None
         settings['initial_group_count']=initial_count
         settings['audit_rejections']=args.audit_rejections
+        settings['initializer']=args.initializer
+        settings['anneal']=args.anneal=='on'
         if args.print_config:
             emit(settings);return 0
         os.chdir(directory)
@@ -146,7 +152,7 @@ def main() -> int:
         if args.optimize:
             progress.write(f'START sources={len(sources)}, initial_groups={initial_count} '
                            + (f'(resume from {args.resume}; reverify with current settings)' if args.resume else '(one source per group)'))
-            progress.write(f'SA SETTINGS seed={args.seed}, iterations={args.iterations}, search_seconds={args.search_seconds:g}, '
+            progress.write(f'SA SETTINGS initializer={args.initializer}, anneal={args.anneal}, seed={args.seed}, iterations={args.iterations}, search_seconds={args.search_seconds:g}, '
                            f'temperature={args.start_temperature:g}->{args.end_temperature:g} (exponential), '
                            f'max_compiles={budget}, jobs={args.jobs}, analysis_jobs={args.analysis_jobs}')
         preparation_started = time.perf_counter()
@@ -182,6 +188,7 @@ def main() -> int:
                               workers=args.jobs, failure_log=args.failure_log,on_event=progress.event,on_phase=progress.phase,
                               on_progress=progress.update_search,
                               initial_groups=initial_groups,
+                              initializer=args.initializer,anneal=args.anneal=='on',
                               on_rejection=audit.offer if audit else None,
                               on_improvement=lambda event:progress.write(f"BEST {event['groups']} groups, iteration={event['iteration']}"))
             result["preparation_seconds"] = preparation_wall

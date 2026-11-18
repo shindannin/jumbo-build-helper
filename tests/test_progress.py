@@ -57,6 +57,10 @@ class ProgressTests(unittest.TestCase):
                 self.assertIn('50%',log._bar(log.search_updated)[0])
                 log.phase('waiting for candidate verification')
                 self.assertIn('--%',log._bar(time.monotonic())[0])
+                log.phase('greedy initialization: 4 items')
+                log.update_search({'current_groups':3,'best_groups':3,'attempted':0,
+                                   'greedy_done':2,'greedy_total':4})
+                self.assertEqual(log._bar(time.monotonic()),('[#####-----]  50%',' 2/4'))
             finally:log.close()
 
     def test_redirected_live_mode_uses_plain_log(self):

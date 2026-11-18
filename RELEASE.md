@@ -20,6 +20,18 @@ binaries, integration, support, or additional features, while respecting these
 rights. This repository does not implement payment collection, license keys,
 or restrictions on the MIT-covered implementation.
 
+## 0.3.0 greedy initialization validation
+
+- Linux: 90 passed, one Windows-only skip (91 tests).
+- Windows: eight progress tests, six toolchain tests (one GCC-only skip), and five
+  greedy tests passed. Actual MSVC greedy-only compilation produced two groups
+  from three sources, with zero annealing neighbors.
+- Tests cover serial/parallel first-fit equivalence despite out-of-order completion,
+  budget exhaustion, resumed group merging, rejection auditing, and annealing
+  refinement without recompiling the greedy baseline.
+- Linux Clang-indexed + GCC verification also exercised greedy initialization,
+  annealing and rejection auditing together.
+
 ## 0.2.4 progress and rejection-audit validation
 
 - Linux suite: 85 passed, one Windows-only skip (86 tests).

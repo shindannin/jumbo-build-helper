@@ -63,6 +63,33 @@ LinuxのGCC・Clangと、WindowsのVC++で動作確認済み。コンパイラ�
 
 ## 探索と並列処理
 
+**前から順に統合する貪欲法**も選べる。対象.cppを設定順に取り出し、既存グループを
+先頭から試して、最初に実コンパイルが通るグループへ末尾追加する。入る先がなければ
+新しいグループにする。`--jobs`個まで追加先の確認を並列実行するが、確定順は先頭優先。
+
+VC++で貪欲法だけを使う例（`jumbo.json`は自分の設定）:
+
+```bat
+python -m jumbo_helper --config jumbo.json --checker compiler --optimize --initializer greedy --anneal off --jobs 8 --result-file out\greedy.json
+```
+
+貪欲法の結果から、さらに焼きなましで改善する例:
+
+```bat
+python -m jumbo_helper --config jumbo.json --checker compiler --optimize --initializer greedy --anneal on --jobs 8 --search-seconds 60 --result-file out\greedy-sa.json
+```
+
+既定は従来通り `--initializer single --anneal on`。索引判定を使う場合は
+`--checker indexed --analysis-jobs 8` に変更できる。貪欲法での誤棄却も
+`--audit-rejections`で収集可能。ただし索引判定の誤棄却が気になる場合は
+`--checker compiler`で実コンパイルだけを用いて統合を確認できる。
+
+初期確認・貪欲法・焼きなましは同じ`--max-compiles`予算と確認結果を共有する。
+貪欲法後の分割を再コンパイルしてから焼きなます必要はない。
+貪欲法で予算を使い切ったら、未処理分を初期確認済みグループのまま残す。
+`--search-seconds`は焼きなまし部分のみの時間制限。貪欲法の時間は別途表示する。
+詳細は[使用ガイド](USAGE.md)を参照。
+
 評価値は**非空グループ数のみ**。衝突数やリスクへの重み付きペナルティは使わない。近傍は移動・交換・統合・分割・順序変更。減少・同数の遷移は正当性フィルター後に受理し、増加は `exp(-増加数 / 温度)` で受理する。既定温度は1.442695から0.02への指数冷却。
 
 |オプション|役割|既定値|
@@ -76,7 +103,7 @@ LinuxのGCC・Clangと、WindowsのVC++で動作確認済み。コンパイラ�
 |`--failure-log`|見逃しを追記するJSONL|`out/false-passes.jsonl`|
 |`--output-dir`|検証済みジャンボを出力する新規ディレクトリ|未指定|
 
-`--max-compiles` はソース数以上にする。例えば1,186ソースの実験では初期確認だけで1,186回必要。
+`--max-compiles` は初期グループ数以上にする。通常はソース数と同じで、例えば1,186ソースなら初期確認だけで1,186回必要。`--resume`時は前回ベストのグループ数になる。
 
 探索中の状態は暫定。現在解より良くなっただけではコンパイルしない。確認済みベストよりグループ数が少ない案を確認待ちに置き、待機候補は最小グループ数の1案に集約する。実行中のジョブは完了させ、結果を再利用する。過去の候補を最大32案保持し、検証成功した改善を拾う。
 

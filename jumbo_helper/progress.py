@@ -94,6 +94,9 @@ class ProgressLog:
             elapsed=self.search['search_elapsed_seconds']+max(0,now-self.search_updated)
             fraction=max(self.search['attempted']/self.search['iteration_limit'],
                          elapsed/self.search['search_limit_seconds'])
+        elif self.kind=='greedy' and self.search and 'greedy_total' in self.search:
+            fraction=self.search['greedy_done']/self.search['greedy_total']
+            detail=f" {self.search['greedy_done']}/{self.search['greedy_total']}"
         if fraction is None:
             # Unknown remaining work (index construction / final verification).
             position=int((now-self.started)*5)%10
@@ -116,6 +119,7 @@ class ProgressLog:
             for prefix,kind in [('Clang','analysis'),('initial verification:','initial'),
                                 ('annealing:','search'),('waiting for candidate','verify'),
                                 ('rejection audit:','audit'),
+                                ('greedy initialization:','greedy'),
                                 ('building checker','index')]:
                 if message.startswith(prefix):self.kind=kind;break
             else:self.kind='working'
@@ -167,6 +171,7 @@ class ProgressLog:
         self.write('\n'.join([
             'SUMMARY',
             f'  Groups: initial={initial} -> final(verified)={final}; reduction={initial-final} ({100*(initial-final)/initial:.1f}%)',
+            f"  Initialization: {settings['initializer']}; annealing={'on' if settings['anneal'] else 'off'}; after_initialization={result['anneal_initial_group_count']} groups",
             f"  Annealing: seed={result['seed']}, iterations_limit={settings['iterations']}, search_limit={settings['seconds']:g}s",
             f"  Temperature: {settings['start_temperature']:g} -> {settings['end_temperature']:g}; exponential cooling (iteration/time progress)",
             f"  Limits: compile_budget={settings['max_compiles']}, compile_timeout={result['configuration']['timeout_seconds']:g}s, compile_workers={settings['workers']}, analysis_workers={result['configuration']['analysis_jobs']}",
@@ -176,11 +181,13 @@ class ProgressLog:
             f"  Rejections: fast={s['fast_rejected']}, known_compile_failure={s['known_failure_rejected']}, temperature={s['temperature_rejected']}, no_op={s['no_op']}",
             f"  Compiles: total={result['compile_calls']}, initial={initial}, candidates={result['compile_calls']-initial}, pass={passed}, fail={result['compile_calls']-passed}, peak_parallel={result['peak_active_compiles']}",
             f"  Checks: checker={result['configuration']['checker']}, quick_calls={s['quick_calls']}, best_candidate_offers={s['offers']}, verified_best_updates={len(result['trajectory'])-1}, false_passes={result['false_pass_count']}, analysis_cache_hits={result['cache_hits']}",
-            f"  Wall time: preparation={result['preparation_seconds']:.2f}s, index={result['index_seconds']:.2f}s, initial_compile={result['baseline_seconds']:.2f}s, search={result['search_seconds']:.2f}s, final_wait={result['drain_seconds']:.2f}s, run={result['run_seconds']:.2f}s",
+            f"  Wall time: preparation={result['preparation_seconds']:.2f}s, index={result['index_seconds']:.2f}s, initial_compile={result['baseline_seconds']:.2f}s, greedy={result['greedy_seconds']:.2f}s, search={result['search_seconds']:.2f}s, final_wait={result['drain_seconds']:.2f}s, run={result['run_seconds']:.2f}s",
             f"  Cumulative worker time (overlaps in parallel): analysis={result['preparation_worker_seconds']:.2f}s (includes cached profiles), compile={result['compile_seconds']:.2f}s; quick_check={result['quick_seconds']:.2f}s",
             f"  Stop reason: {result['stop_reason']}; verified={result['verified']}",
             f'  Full log: {self.log_path}',
         ]))
+        if result.get('greedy'):
+            self.write('SUMMARY greedy: '+', '.join(f'{key}={value}' for key,value in result['greedy'].items()))
         if 'rejection_audit' in result:
             audit=result['rejection_audit']
             self.write(f"SUMMARY audit: extra_compiles={audit['compile_calls']}, false_rejections={audit['false_rejection']}, "

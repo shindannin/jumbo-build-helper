@@ -6,6 +6,7 @@ import time
 from .anneal import neighbor
 from .verification import AsyncVerifier
 from .resume import validate_partition
+from .greedy import build_greedy
 
 
 def split_failed_groups(state, actual):
@@ -16,12 +17,13 @@ def split_failed_groups(state, actual):
 
 def optimize_async(paths,fast,compiler,*,seed=0,iterations=100000,seconds=90,
                    start_temperature=1.442695,end_temperature=0.02,max_compiles=500,
-                   compile_timeout=120,workers=8,failure_log=None,on_improvement=None,on_event=None,on_phase=None,on_progress=None,initial_groups=None,on_rejection=None):
+                   compile_timeout=120,workers=8,failure_log=None,on_improvement=None,on_event=None,on_phase=None,on_progress=None,initial_groups=None,on_rejection=None,initializer='single',anneal=True):
     paths=tuple(Path(p).resolve() for p in paths)
     if not paths or len(set(paths))!=len(paths):raise ValueError('distinct sources required')
     initial=validate_partition(initial_groups,paths) if initial_groups is not None else tuple((p,) for p in paths)
     if workers<1 or iterations<1 or seconds<=0 or max_compiles<len(initial):raise ValueError('invalid budget')
     if not 0<end_temperature<=start_temperature:raise ValueError('invalid temperatures')
+    if initializer not in {'single','greedy'}:raise ValueError('invalid initializer')
     started=time.perf_counter();rng=random.Random(seed)
     verifier=AsyncVerifier(compiler,workers,max_compiles,compile_timeout,fast,failure_log,on_event)
     best=initial;current=best;pending=None;quick={};history=[]
@@ -96,10 +98,29 @@ def optimize_async(paths,fast,compiler,*,seed=0,iterations=100000,seconds=90,
         verifier.initial(best)
         baseline_seconds=time.perf_counter()-started
         events.append({'iteration':0,'groups':len(best),'seconds':baseline_seconds})
-        search_start=time.perf_counter();reason='iterations'
-        if on_phase:on_phase(f'annealing: initial best={len(best)} groups')
+        greedy_stats=None;greedy_seconds=0.0
+        if initializer=='greedy':
+            if on_phase:on_phase(f'greedy initialization: {len(initial)} items, ordered first-fit')
+            greedy_start=time.perf_counter()
+            def greedy_update(partition,detail):
+                nonlocal best,current
+                if len(partition)<len(best):
+                    best=partition
+                    event={'iteration':0,'phase':'greedy','groups':len(best),'seconds':time.perf_counter()-started}
+                    events.append(event)
+                    if on_improvement:on_improvement(event)
+                current=partition
+                if on_progress:on_progress({'initial_groups':len(initial),'current_groups':len(current),
+                    'best_groups':len(best),'attempted':0,'accepted':0,'temperature':start_temperature,
+                    'greedy_done':detail['completed_items'],'greedy_total':len(initial)})
+            best,greedy_stats=build_greedy(initial,verifier,check_status,on_rejection,greedy_update)
+            greedy_stats['compile_calls']=len(verifier.checks)-len(initial)
+            current=best;greedy_seconds=time.perf_counter()-greedy_start
+        anneal_initial_count=len(best)
+        search_start=time.perf_counter();reason='iterations' if anneal else 'annealing_disabled'
+        if anneal and on_phase:on_phase(f'annealing: initial best={len(best)} groups')
         report(True)
-        for iteration in range(1,iterations+1):
+        for iteration in range(1,iterations+1) if anneal else ():
             settle()
             report()
             if len(best)==1:reason='one_group';break
@@ -137,7 +158,7 @@ def optimize_async(paths,fast,compiler,*,seed=0,iterations=100000,seconds=90,
                 history.append(pending)
                 if len(history)>32:
                     history=history[:8]+sorted(history[8:],key=lambda h:len(h[0]))[:24]
-        search_seconds=time.perf_counter()-search_start
+        search_seconds=time.perf_counter()-search_start if anneal else 0.0
         report(True)
         # Keep at most the one best pending candidate; finish verification after
         # search budget. Compiler-call budget and per-process timeout still apply.
@@ -156,6 +177,7 @@ def optimize_async(paths,fast,compiler,*,seed=0,iterations=100000,seconds=90,
         stats['operations']=operations
         return {'seed':seed,'objective':'group_count_only','best_group_count':len(best),
             'initial_group_count':len(initial),'source_count':len(paths),'final_current_group_count':len(current),
+            'anneal_initial_group_count':anneal_initial_count,'greedy':greedy_stats,'greedy_seconds':greedy_seconds,
             'best_groups':[[str(p) for p in g] for g in best],'verified':True,'trajectory':events,
             'stats':stats,'stop_reason':reason,'baseline_seconds':baseline_seconds,'search_seconds':search_seconds,
             'drain_seconds':drain_seconds,'total_seconds':time.perf_counter()-started,
@@ -164,5 +186,6 @@ def optimize_async(paths,fast,compiler,*,seed=0,iterations=100000,seconds=90,
             'checks':verifier.checks,'false_pass_count':len(verifier.failures),
             'failure_log':str(failure_log) if failure_log else None,
             'settings':{'workers':workers,'iterations':iterations,'seconds':seconds,
+                        'initializer':initializer,'anneal':anneal,
                         'start_temperature':start_temperature,'end_temperature':end_temperature,'max_compiles':max_compiles}}
     finally:verifier.close()

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.0 — parallel ordered greedy initialization
+
+- Add `--initializer greedy` for ordered first-fit merging with bounded parallel checks.
+- Add `--anneal on|off` to optionally refine the greedy result with simulated annealing.
+- Share verification results and compile budgets across initialization and annealing.
+- Report greedy progress, merges, rejection counts, compile calls and wall time separately.
+
 ## 0.2.4 — progress bars, slow console demo, and false-rejection auditing
 
 - Show phase-specific progress bars with independent live refresh.
