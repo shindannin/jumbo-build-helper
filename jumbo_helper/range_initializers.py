@@ -84,7 +84,11 @@ def build_bisect(initial, verifier, check_status, on_rejection=None, on_update=N
 def build_split(initial, verifier, check_status, on_rejection=None, on_update=None, on_phase=None, allow_unverified=False):
     """Breadth-first failing-range subdivision followed by adjacent merge sweeps."""
     checks=RangeChecks(initial,verifier,check_status,on_rejection,on_update,allow_unverified)
-    pending=deque([(0,len(initial))]);accepted={}
+    count=min(verifier.workers,len(initial))
+    pending=deque((i*len(initial)//count,(i+1)*len(initial)//count) for i in range(count))
+    checks.stats['starting_groups']=count
+    if on_phase:on_phase(f'split initialization: {len(initial)} items in {count} starting ranges, workers={verifier.workers}')
+    accepted={}
     def partition():
         result=[];cursor=0
         while cursor<len(initial):

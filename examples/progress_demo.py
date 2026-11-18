@@ -52,7 +52,7 @@ def main():
                                   'working_directory':'.','timeout_seconds':args.delay+60}),encoding='utf-8')
     print(f'DEMO: {args.files} files, {args.jobs} workers, {args.delay:g}s artificial delay per compile.',flush=True)
     if args.initializer=='split':
-        print('Upfront checks are skipped; start by compiling the whole range. Not a performance measurement.',flush=True)
+        print('Upfront checks are skipped; start by compiling up to --jobs ranges in parallel. Not a performance measurement.',flush=True)
     else:
         print(f'Initial verification alone takes at least {math.ceil(args.files/args.jobs)*args.delay:g}s. Not a performance measurement.',flush=True)
     print(f'Log: {output/"run.log"}\nResult: {output/"result.json"}',flush=True)

@@ -46,6 +46,41 @@ class ToolchainTests(unittest.TestCase):
         self.assertEqual(len({p for _,p in calls}),8)
         self.assertEqual(len({o for o,_ in calls}),8)
 
+
+    def test_custom_msvc_pdb_isolation_with_response_and_environment(self):
+        paths=[]
+        def invoke(argv,**kwargs):
+            self.assertIn('@build.rsp',argv)
+            self.assertNotIn('shared.pdb',argv)
+            pdb=argv[-1]
+            self.assertTrue(pdb.startswith('/Fd'))
+            self.assertTrue(kwargs['env']['_CL_'].endswith('"'+pdb+'"'))
+            self.assertIn('/DKEEP=1',kwargs['env']['_CL_'])
+            paths.append(pdb)
+            return subprocess.CompletedProcess(argv,0,'','')
+        with tempfile.TemporaryDirectory() as directory:
+            source=Path(directory)/'a.cpp';source.write_text('int a;')
+            command=['cl.exe','@build.rsp','/Fd','shared.pdb','/c','{source}','/Fo{object}']
+            with patch.dict(os.environ,{'_CL_':'/DKEEP=1 /Fdshared-env.pdb'}), patch('jumbo_helper.compiler.subprocess.run',side_effect=invoke):
+                with ThreadPoolExecutor(max_workers=8) as pool:
+                    results=list(pool.map(lambda _:compile_group([source],command),range(8)))
+        self.assertTrue(all(r.status=='pass' for r in results))
+        self.assertEqual(len(set(paths)),8)
+
+    def test_real_msvc_custom_debug_command_parallel(self):
+        compiler=shutil.which('cl.exe')
+        if os.name!='nt' or not compiler:self.skipTest('requires Windows developer prompt')
+        with tempfile.TemporaryDirectory(prefix='jbh pdb ') as directory:
+            root=Path(directory);source=root/'a.cpp';source.write_text('int f(){return 42;}')
+            shared=root/'shared.pdb'
+            rsp=root/'flags.rsp';rsp.write_text('/Zi /Fd"'+str(shared)+'"')
+            command=[compiler,'/nologo','@'+str(rsp),'/c','{source}','/Fo{object}']
+            with patch.dict(os.environ,{'_CL_':'/Fd"'+str(shared)+'"'}):
+                with ThreadPoolExecutor(max_workers=8) as pool:
+                    results=list(pool.map(lambda _:compile_group([source],command),range(24)))
+            self.assertTrue(all(r.status=='pass' for r in results), '\n'.join(r.diagnostics for r in results if r.status!='pass'))
+            self.assertFalse(shared.exists())
+
     def test_custom_workdir_is_temporary_even_for_original_source(self):
         with tempfile.TemporaryDirectory() as directory:
             p=Path(directory)/'input.cpp';p.write_text('int value;')
@@ -129,7 +164,7 @@ class ToolchainTests(unittest.TestCase):
                 self.assertEqual(initialized['stats']['attempted'],0)
                 if method=='split':
                     self.assertEqual(initialized['initial_compile_calls'],0)
-                    self.assertEqual(initialized['compile_calls'],3)
+                    self.assertEqual(initialized['compile_calls'],6)
             # No upfront singleton checks: two compatible sources finish in one compile.
             compatible=root/'compatible.json'
             compatible_data=json.loads(config.read_text());compatible_data['sources']=['a.cpp','c.cpp']
@@ -140,7 +175,7 @@ class ToolchainTests(unittest.TestCase):
             with patch.object(sys,'argv',one_argv):self.assertEqual(main(),0)
             one=json.loads(one_path.read_text(encoding='utf-8'))
             self.assertTrue(one['verified'])
-            self.assertEqual(one['compile_calls'],1)
+            self.assertEqual(one['compile_calls'],3)
             self.assertTrue(all(not({str(root/'a.cpp'),str(root/'b.cpp')}<=set(g)) for g in result['best_groups']))
             os.chdir(work)
             try:

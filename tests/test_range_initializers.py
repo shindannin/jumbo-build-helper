@@ -24,7 +24,7 @@ class RangeInitializerTests(unittest.TestCase):
             result=self.run_mode(mode,paths,lambda g:True,workers=8)
             self.assertEqual(result['best_group_count'],1)
             counts[mode]=result['compile_calls']-len(paths)
-        self.assertEqual(counts,{'greedy':63,'bisect':6,'split':1})
+        self.assertEqual(counts,{'greedy':63,'bisect':6,'split':15})
 
     def test_monotone_bounds_preserve_coverage_and_order(self):
         paths=self.paths(17)
@@ -40,8 +40,9 @@ class RangeInitializerTests(unittest.TestCase):
         paths=self.paths(8)
         for mode in ['bisect','split']:
             result=self.run_mode(mode,paths,lambda g:len(g) in {1,3,8},workers=8)
-            self.assertEqual(result['best_group_count'],1)
-            self.assertTrue(any(len(c['sources'])==8 and c['status']=='pass' for c in result['checks']))
+            self.assertTrue(result['verified'])
+            actual={tuple(c['sources']):c['status'] for c in result['checks']}
+            self.assertTrue(all(actual[tuple(g)]=='pass' for g in result['best_groups']))
 
     def test_all_ranges_complete_without_a_compile_cap(self):
         paths=self.paths(11)

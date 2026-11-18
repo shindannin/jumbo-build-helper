@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.1 — parallel split startup and isolated MSVC PDBs
+
+- Start split with up to one contiguous range per worker, then subdivide failures
+  and verify adjacent merges.
+- Isolate compiler PDB paths for detected custom cl/clang-cl commands, including
+  overrides from response files and the _CL_ environment variable.
+- Keep working directories unchanged so relative include paths still work.
+
 ## 0.5.0 — remove compile budgets and skip redundant upfront checks
 
 - Remove the CLI --max-compiles option and Python max_compiles argument.

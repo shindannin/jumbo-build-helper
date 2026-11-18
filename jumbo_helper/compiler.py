@@ -22,8 +22,28 @@ def _invoke(source: Path, obj: Path, command: list[str], timeout: float, started
         raise ValueError("compiler command must contain {source}")
     argv = [arg.replace("{source}", str(source)).replace("{object}", str(obj))
             .replace("{workdir}", str(obj.parent)).replace("{pdb}", str(obj.parent / 'compiler.pdb')) for arg in command]
+    # Custom argv commands may omit /Fd or inherit a shared path from a response
+    # file. Override it after all arguments without changing include-path cwd.
+    msvc = any(arg.replace('\\', '/').rsplit('/', 1)[-1].lower()
+               in {'cl', 'cl.exe', 'clang-cl', 'clang-cl.exe'} for arg in command)
+    environment = None
+    if msvc:
+        isolated_pdb = '/Fd' + str(obj.parent / 'compiler.pdb')
+        # Remove explicit /Fd forms to avoid override warnings for presets.
+        cleaned=[];skip=False
+        for arg in argv:
+            if skip:
+                skip=False;continue
+            if arg[:3].lower() in {'/fd','-fd'}:
+                skip=len(arg)==3;continue
+            cleaned.append(arg)
+        argv=cleaned+[isolated_pdb]
+        if os.environ.get('_CL_'):
+            environment = dict(os.environ)
+            environment['_CL_'] += ' "' + isolated_pdb + '"'
     try:
-        result = subprocess.run(argv, capture_output=True, text=True, errors='replace', timeout=timeout)
+        result = subprocess.run(argv, capture_output=True, text=True, errors='replace',
+                                timeout=timeout, env=environment)
     except subprocess.TimeoutExpired as exc:
         def decoded(value):
             return value.decode(locale.getpreferredencoding(False),errors='replace') if isinstance(value,bytes) else value or ''

@@ -22,11 +22,13 @@ class SkipInitialTests(unittest.TestCase):
         with patch('jumbo_helper.verification.compile_group',side_effect=compile_):
             return optimize_async(paths,CompilerOnlyChecker(),['compiler'],initializer='split',**kwargs)
 
-    def test_whole_project_passes_in_one_compile(self):
+    def test_compatible_project_merges_parallel_ranges(self):
         paths=self.paths(100)
         result=self.run_split(paths,lambda g:True)
         self.assertTrue(result['verified'])
-        self.assertEqual(result['compile_calls'],1)
+        self.assertEqual(result['compile_calls'],15)
+        self.assertEqual(result['initialization']['starting_groups'],8)
+        self.assertEqual(sorted(len(c['sources']) for c in result['checks'][:8]), [12]*4+[13]*4)
         self.assertEqual(result['initial_compile_calls'],0)
         self.assertEqual(result['best_groups'],[list(map(str,paths))])
         self.assertFalse(result['initial_check_performed'])
@@ -81,4 +83,4 @@ class SkipInitialTests(unittest.TestCase):
             self.assertEqual(len(result['failed_groups']),2)
             self.assertFalse(export.exists())
             self.assertIn('INCOMPLETE',stderr.getvalue())
-            self.assertIn('initial=0, candidates=3',stderr.getvalue())
+            self.assertIn('initial=0, candidates=2',stderr.getvalue())

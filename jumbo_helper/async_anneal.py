@@ -100,7 +100,7 @@ def optimize_async(paths,fast,compiler,*,seed=0,iterations=100000,seconds=90,
         if precheck:
             if on_phase:on_phase(f'initial verification: {len(initial)} groups, {len(paths)} sources, {workers} workers')
             verifier.initial(best)
-        elif on_phase:on_phase('initial verification skipped: split starts with the whole source range')
+        elif on_phase:on_phase('initial verification skipped: split starts with parallel source ranges')
         baseline_seconds=time.perf_counter()-started if precheck else 0.0
         initial_compile_calls=len(verifier.checks)
         events.append({'iteration':0,'groups':len(best),'seconds':baseline_seconds,'verified':precheck})
