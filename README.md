@@ -16,7 +16,7 @@ C++ソースをできるだけ少ないジャンボファイル（Unity Buildの
 `--log-file` と `--progress-interval` で保存先・表示間隔を指定できる。
 `--resume 前回結果.json` を指定すると、前回ベストの分割を再確認して初期解に使う。
 表示確認には `python examples/progress_demo.py --compiler msvc` で低速デモを実行できる。
-簡易判定の誤棄却を調べるには `--audit-rejections 20` を指定する（探索後に追加コンパイル）。
+簡易判定の誤棄却を調べるには `--audit-rejections 20` を指定する（探索後に追加コンパイル）。実行例と結果の見方は下の「誤棄却ケースの収集」を参照。
 
 `.props` / `.vcxproj` は自動で読み込まない。元ビルドの設定を再現する方法と、再現できない条件を上のガイドに記載する。
 
@@ -99,6 +99,68 @@ python3 tests/replay_false_passes.py out/false-passes.jsonl
 再検証は `fixed` / `still_missed` / `input_changed` / `not_reproduced` を集計する。全件修正済み以外は非ゼロ終了。依存ヘッダー全文は保存しないため、同じ依存環境が必要。ログは次回探索への自動学習ではなく、判定規則改善用の回帰データとして使う。
 
 `--profile-cache DIR` を指定すると `ProfileCache` に解析結果をJSONで保存する。再利用時に入力ハッシュ、解析引数、実行ファイルの更新情報、作業ディレクトリ、主要なインクルード環境変数を確認する。コンパイララッパーなど外部環境を変更した場合はキャッシュを削除する。セッション中はソース・ヘッダー・設定を固定する。
+
+## 誤棄却ケースの収集
+
+「簡易判定で合体不可とされたが、実際はコンパイルできる」ケースを調べるには
+`--audit-rejections N` を指定する。**既定は無効**。探索中に拒否した異なるグループを
+最大N件収集し、探索後に実コンパイルで確認する。確認コンパイラはVC++でも使えるが、
+初回解析にはClangが必要。`--checker compiler`では簡易判定がないため利用できない。
+
+Windowsでは **x64 Native Tools Command Prompt** で、リポジトリのルートから実行する。
+`jumbo.json` は自分のプロジェクトの設定ファイルへ置き換え、解析側とVC++側で
+インクルード・マクロ・言語規格などを揃える。
+
+まず最大20件を確認する例:
+
+```bat
+python -m jumbo_helper --config jumbo.json --checker indexed --optimize --jobs 8 --analysis-jobs 8 --search-seconds 60 --iterations 1000000 --audit-rejections 20 --audit-log out\rejection-audit.jsonl --log-file out\run.log --result-file out\result.json
+```
+
+**多めに収集する例（最大500件）:**
+
+```bat
+python -m jumbo_helper --config jumbo.json --checker indexed --optimize --jobs 8 --analysis-jobs 8 --search-seconds 300 --iterations 10000000 --seed 1 --profile-cache out\profiles --audit-rejections 500 --audit-log out\rejection-audit.jsonl --log-file out\run.log --result-file out\result-seed1.json
+```
+
+`clang++`がPATHにない場合は、実際のインストール先に合わせて次を追加する:
+
+```text
+--analyzer-executable "C:\Program Files\Microsoft Visual Studio\2022\Community\VC\Tools\Llvm\bin\clang++.exe"
+```
+
+- 採取するのは**最初の異なるNグループ**。同じファイル・同じ順序は同一実行内で重複除外する。
+  全件調査やランダム抽出ではなく、N件未満で終わる場合もある。
+- 診断用コンパイルは通常の「ベスト更新候補だけを確認する」ルールの例外。
+  **`--max-compiles`とは別枠で最大N回追加**され、`--jobs 8`なら最大8並列。
+  探索時間の上限には、この追加検証時間を含まない。件数を増やすと時間とログ容量も増える。
+- 多様なケースを集めたい場合は `--seed 2` などに変更し、結果JSONの保存先も変える。
+  JSONLログは追記されるが、異なる実行間では重複除外しない。
+- この機能は診断・改善データの収集用。最終分割や簡易判定ルールを自動変更しない。
+
+終了時の `SUMMARY audit` と結果JSONの `rejection_audit` で件数を確認する。
+JSONLの `checked` レコードの分類は次の通り:
+
+|`classification`|意味|
+|---|---|
+|`false_rejection`|簡易判定は拒否したが実コンパイルは成功した（誤棄却）|
+|`confirmed_rejection`|実コンパイルも失敗した|
+|`inconclusive`|タイムアウト・起動エラーなどで確認できなかった|
+
+採取直後の `sampled` レコードは `not_checked`。`run_id` と `case_id` で検証後の
+`checked` と対応付ける。途中終了した場合、採取記録だけが残ることもある。
+ログにはファイル一覧と順序、判定理由、コンパイル設定・診断、元.cpp本文と
+依存ファイルのハッシュが入る。依存ヘッダー本文やSDK自体は保存しない。
+
+PowerShellで誤棄却だけを取り出す例:
+
+```powershell
+Get-Content out\rejection-audit.jsonl -Encoding UTF8 | ForEach-Object { $_ | ConvertFrom-Json } | Where-Object { $_.event -eq 'checked' -and $_.classification -eq 'false_rejection' } | ConvertTo-Json -Depth 30 | Set-Content out\false-rejections.json -Encoding UTF8
+```
+
+0件なら、その実行で誤棄却を確認できなかったという意味で、存在しない保証ではない。
+採取自体が0件の場合は、`fast_rejected`、近傍回数、探索の終了理由も確認する。
+詳細は [使用ガイド](USAGE.md) を参照。
 
 ## 検証結果
 
