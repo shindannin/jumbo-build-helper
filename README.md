@@ -63,6 +63,38 @@ LinuxのGCC・Clangと、WindowsのVC++で動作確認済み。コンパイラ�
 
 ## 探索と並列処理
 
+初期解の生成方法を選べる。すべて確認済みの分割を返し、`--anneal on/off`で
+その後の焼きなましを選択できる。既定は従来通り`single`。
+
+|`--initializer`|方法|
+|---|---|
+|`single`|初期分割の確認のみ。通常は1ファイル1グループ|
+|`greedy`|前から連続追加し、最初の失敗で区切る|
+|`bisect`|2・4・8…項目の終端を試し、成功側と失敗側の間を二分／並列分割して絞る|
+|`split`|全体を確認し、失敗範囲だけ中央で分割。最後に隣接グループの統合を試す|
+
+全体がまとまりやすいコードで、まず試す例:
+
+```bat
+python -m jumbo_helper --config jumbo.json --checker compiler --optimize --initializer split --anneal off --jobs 8 --result-file out\split.json
+```
+
+指数探索＋二分探索を試す例:
+
+```bat
+python -m jumbo_helper --config jumbo.json --checker compiler --optimize --initializer bisect --anneal off --jobs 8 --result-file out\bisect.json
+```
+
+`--anneal on --search-seconds 60`にすると、各方式の結果から焼きなましを続ける。
+`bisect`はC++の成否の単調性を保証できないため、最大の成功範囲を見逃す場合がある。
+ただし採用するグループはすべて実コンパイル済み。`split`も最少グループ数は保証しない。
+大きな失敗コンパイルが重いプロジェクトでは速くなるとは限らない。
+両方式とも初期グループ確認は残し、予算切れ時にはその確認済みグループへ戻して欠落を防ぐ。
+
+比較するときは同じソース順・コンパイル条件・`--max-compiles`を使い、結果の
+`initialization.compile_calls`と`initialization_seconds`を比べる。
+初期の単独確認回数はこの`compile_calls`には含まない。総回数は従来の`compile_calls`。
+
 **前から連続して統合する貪欲法**も選べる。対象.cppを設定順に現在のグループへ追加し、
 失敗したらそこで区切って、そのファイルから次のグループを始める。以前のグループには戻らない。
 例えばABが失敗したらAを確定し、次はBCを試す。

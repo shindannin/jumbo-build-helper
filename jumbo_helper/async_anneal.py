@@ -7,6 +7,7 @@ from .anneal import neighbor
 from .verification import AsyncVerifier
 from .resume import validate_partition
 from .greedy import build_greedy
+from .range_initializers import build_bisect, build_split
 
 
 def split_failed_groups(state, actual):
@@ -23,7 +24,7 @@ def optimize_async(paths,fast,compiler,*,seed=0,iterations=100000,seconds=90,
     initial=validate_partition(initial_groups,paths) if initial_groups is not None else tuple((p,) for p in paths)
     if workers<1 or iterations<1 or seconds<=0 or max_compiles<len(initial):raise ValueError('invalid budget')
     if not 0<end_temperature<=start_temperature:raise ValueError('invalid temperatures')
-    if initializer not in {'single','greedy'}:raise ValueError('invalid initializer')
+    if initializer not in {'single','greedy','bisect','split'}:raise ValueError('invalid initializer')
     started=time.perf_counter();rng=random.Random(seed)
     verifier=AsyncVerifier(compiler,workers,max_compiles,compile_timeout,fast,failure_log,on_event)
     best=initial;current=best;pending=None;quick={};history=[]
@@ -98,15 +99,15 @@ def optimize_async(paths,fast,compiler,*,seed=0,iterations=100000,seconds=90,
         verifier.initial(best)
         baseline_seconds=time.perf_counter()-started
         events.append({'iteration':0,'groups':len(best),'seconds':baseline_seconds})
-        greedy_stats=None;greedy_seconds=0.0
-        if initializer=='greedy':
-            if on_phase:on_phase(f'greedy initialization: {len(paths)} sources, contiguous merging, lookahead={workers}')
-            greedy_start=time.perf_counter()
-            def greedy_update(partition,detail):
+        init_stats=None;init_seconds=0.0
+        if initializer!='single':
+            if on_phase:on_phase(f'{initializer} initialization: {len(paths)} sources, workers={workers}')
+            init_started=time.perf_counter()
+            def init_update(partition,detail):
                 nonlocal best,current
                 if len(partition)<len(best):
                     best=partition
-                    event={'iteration':0,'phase':'greedy','groups':len(best),'seconds':time.perf_counter()-started}
+                    event={'iteration':0,'phase':initializer,'groups':len(best),'seconds':time.perf_counter()-started}
                     events.append(event)
                     if on_improvement:on_improvement(event)
                 current=partition
@@ -114,9 +115,11 @@ def optimize_async(paths,fast,compiler,*,seed=0,iterations=100000,seconds=90,
                     'best_groups':len(best),'attempted':0,'accepted':0,'temperature':start_temperature,
                     'greedy_done':detail['processed_sources'],'greedy_total':detail['total_sources'],
                     'greedy_groups':detail['formed_groups']})
-            best,greedy_stats=build_greedy(initial,verifier,check_status,on_rejection,greedy_update)
-            greedy_stats['compile_calls']=len(verifier.checks)-len(initial)
-            current=best;greedy_seconds=time.perf_counter()-greedy_start
+            builder={'greedy':build_greedy,'bisect':build_bisect,'split':build_split}[initializer]
+            extra={'on_phase':on_phase} if initializer!='greedy' else {}
+            best,init_stats=builder(initial,verifier,check_status,on_rejection,init_update,**extra)
+            init_stats['compile_calls']=len(verifier.checks)-len(initial)
+            current=best;init_seconds=time.perf_counter()-init_started
         anneal_initial_count=len(best)
         search_start=time.perf_counter();reason='iterations' if anneal else 'annealing_disabled'
         if anneal and on_phase:on_phase(f'annealing: initial best={len(best)} groups')
@@ -178,7 +181,9 @@ def optimize_async(paths,fast,compiler,*,seed=0,iterations=100000,seconds=90,
         stats['operations']=operations
         return {'seed':seed,'objective':'group_count_only','best_group_count':len(best),
             'initial_group_count':len(initial),'source_count':len(paths),'final_current_group_count':len(current),
-            'anneal_initial_group_count':anneal_initial_count,'greedy':greedy_stats,'greedy_seconds':greedy_seconds,
+            'anneal_initial_group_count':anneal_initial_count,
+            'initialization':init_stats,'initialization_seconds':init_seconds,
+            'greedy':init_stats if initializer=='greedy' else None,'greedy_seconds':init_seconds if initializer=='greedy' else 0.0,
             'best_groups':[[str(p) for p in g] for g in best],'verified':True,'trajectory':events,
             'stats':stats,'stop_reason':reason,'baseline_seconds':baseline_seconds,'search_seconds':search_seconds,
             'drain_seconds':drain_seconds,'total_seconds':time.perf_counter()-started,

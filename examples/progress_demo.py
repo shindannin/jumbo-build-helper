@@ -18,7 +18,7 @@ def main():
     parser.add_argument('--jobs',type=int,default=8)
     parser.add_argument('--search-seconds',type=float,default=8)
     parser.add_argument('--console',choices=['auto','live','scroll'],default='auto')
-    parser.add_argument('--initializer',choices=['single','greedy'],default='single')
+    parser.add_argument('--initializer',choices=['single','greedy','bisect','split'],default='single')
     parser.add_argument('--anneal',choices=['on','off'],default='on')
     parser.add_argument('--output-root',type=Path,default=Path('out/progress-demo'))
     parser.add_argument('--collision',action='store_true',help='include real collisions to inspect error display')

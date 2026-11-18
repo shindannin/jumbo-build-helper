@@ -136,6 +136,8 @@ python -m jumbo_helper --config jumbo.json --checker compiler --optimize --resum
 
 ### 貪欲法で初期解を作る
 
+他の初期解生成方法は下の「指数探索＋二分探索」「失敗範囲の再帰分割」を参照。
+
 `--optimize --initializer greedy` で連続統合の貪欲法を選ぶ。
 最初に各単独グループを実コンパイルで確認し、設定の `sources` 順に処理する。
 現在のグループに次のソースを追加し、失敗した時点でその手前までを確定する。
@@ -175,6 +177,52 @@ python -m jumbo_helper --config jumbo.json --checker compiler --optimize --resum
 結果JSONの `greedy` に統合試行・成功・簡易拒否・コンパイル数・終了理由、
 `greedy_seconds`に経過時間、`anneal_initial_group_count`に貪欲法後のグループ数を保存する。
 `SUMMARY`にも表示し、焼きなましの近傍統計とは区別する。
+
+### 指数探索＋二分探索（bisect）
+
+`--initializer bisect`は先頭から、2・4・8…項目をまとめた終端候補を試す。
+最大`--jobs`件を同時に確認し、実際に成功した最長候補を残す。その先の失敗候補との
+間を、1並列なら二分探索、複数並列なら最大jobs個の内点で絞り込む。
+得られた成功グループを確定し、その次の項目から同じ処理を繰り返す。
+
+C++の成否は厳密には単調でないので、失敗地点より先の成功を見逃す可能性がある。
+**最初の失敗境界や最大の成功範囲を必ず求める方式ではない**。
+成功と推測した未検証グループを採用することはなく、出力の全グループは確認済み。
+既存の`greedy`と異なる分割になる場合がある。
+
+### 失敗範囲の再帰分割（split）
+
+`--initializer split`はまず全体を1グループとして確認する。成功した範囲は確定し、
+失敗した範囲だけ中央で二分して再確認する。幅優先で最大jobs範囲を並列処理するため、
+最初の全体確認は1並列、次の分割は2並列、その次は最大4並列…となる。
+全体確認を最初から8並列にするわけではない。
+
+分割完了後は、重ならない隣接ペアの統合を並列確認する。偶数・奇数位置の境界を交互に試し、
+統合があれば繰り返す。単調性は仮定せず、統合するペアも必ず実コンパイルで確認する。
+境界をずらして再配置するわけではないため、大域的な最少グループ数の保証はない。
+必要ならその後に焼きなましを実行する。
+
+### 新しい初期解生成方式に共通する設定
+
+```bat
+python -m jumbo_helper --config jumbo.json --checker compiler --optimize --initializer split --anneal off --jobs 8 --result-file out\split.json
+```
+
+`split`を`bisect`に替えて比較できる。`--anneal on`なら確認結果を引き継いで焼きなましを続ける。
+初期グループは最初に再確認し、全体確認が成功してもこの初期確認自体は省略しない。
+`--resume`時は前回グループを分割の最小単位とし、グループ内の順序は保つ。
+初期確認・初期解生成・焼きなましで`--max-compiles`を共有する。
+予算が足りなければ未確認範囲を初期確認済みのグループで補って、欠落のない分割を返す。
+タイムアウト・起動エラーはC++のコンパイル失敗とは区別して中断する。
+
+`indexed`モードでは簡易判定を通った候補だけ実コンパイルするので、誤棄却の影響を受ける。
+`--audit-rejections`は両方式でも利用できる。純粋に実コンパイルで比較するなら`--checker compiler`を使う。
+
+進捗の`files`は確定済み範囲に含まれるソース数、`groups`はその確定済みグループ数。
+`split`では先頭以外の範囲も先に確定する。隣接統合中は残作業量が未定なので活動表示へ切り替える。
+結果JSONの`initialization`に方式ごとの統合・棄却・コンパイル回数・終了理由、
+`initialization_seconds`に時間を記録する。`greedy` / `greedy_seconds`は旧互換として貪欲法時だけ残す。
+`--search-seconds`と`--iterations`は焼きなまし専用で、初期解生成の時間制限ではない。
 
 ### 進捗と結果
 
@@ -292,7 +340,7 @@ JSONLへ採取時の `sampled` と検証後の `checked` を追記する。
 |---|---|
 |`--config FILE`|必須。JSON設定|
 |`--optimize`|焼きなましで分割を探索|
-|`--initializer single\|greedy`|初期解の作り方。singleは従来通り、greedyは連続統合して失敗時に区切る|
+|`--initializer single\|greedy\|bisect\|split`|初期解の作り方。既定single。連続統合／指数・二分探索／失敗範囲の再帰分割|
 |`--anneal on\|off`|初期解作成後に焼きなましを行うか。既定on|
 |`--checker indexed\|compiler`|簡易判定あり／実コンパイルのみ。既定はindexed|
 |`--compiler clang\|gcc\|msvc`|プリセットの選択。異なるコンパイラの既存flagsを自動変換しない|

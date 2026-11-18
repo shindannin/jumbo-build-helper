@@ -20,6 +20,18 @@ binaries, integration, support, or additional features, while respecting these
 rights. This repository does not implement payment collection, license keys,
 or restrictions on the MIT-covered implementation.
 
+## 0.4.0 range initializer validation
+
+- Linux: 101 passed, one Windows-only skip (102 tests).
+- Windows: eight progress tests, six toolchain tests (one GCC-only skip), and eight
+  range-initializer tests passed. Both new modes compiled the collision fixture
+  with MSVC and produced verified two-group partitions.
+- Tests cover eight-way concurrency, nonmonotone results, budget fallback, exact
+  source coverage/order, odd-boundary merge cleanup, resume, and rejection auditing.
+- [Small C++ comparison](reports/initializer-comparison.md): 24 compatible files
+  needed 23 / 5 / 1 additional compiles for greedy / bisect / split, respectively.
+  A collision dataset also demonstrates that fewer calls need not mean less wall time.
+
 ## 0.3.1 contiguous greedy validation
 
 - Linux: 93 passed, one Windows-only skip (94 tests).

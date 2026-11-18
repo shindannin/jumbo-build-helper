@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.0 — bisect and split initializers
+
+- Add exponential endpoint probing and parallel interval refinement (`bisect`).
+- Add recursive failing-range subdivision with parallel adjacent merge cleanup (`split`).
+- Preserve verified fallbacks on budget exhaustion and share cached checks with annealing.
+- Report initialization counts and timing consistently across all methods.
+
 ## 0.3.1 — contiguous greedy partitions and parallel lookahead
 
 - Change greedy initialization to cut at the first failed extension and start the

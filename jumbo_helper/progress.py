@@ -64,12 +64,12 @@ class ProgressLog:
         except (OSError,ValueError,AttributeError):width=79
         groups=(f" cur={self.search['current_groups']} best={self.search['best_groups']}"
                 if self.search else '')
-        if self.kind=='greedy' and self.search and 'greedy_groups' in self.search:
+        if self.kind in {'greedy','bisect','split'} and self.search and 'greedy_groups' in self.search:
             groups=f" groups={self.search['greedy_groups']}"
         bar,detail=self._bar(now)
         text=(f'{now-self.started:.0f}s {self.kind} {bar}{detail}{groups} '
               f'run={len(self.active)} fail={self.failed}')
-        if self.search and self.kind!='greedy':text+=f" n={self.search['attempted']}"
+        if self.search and self.kind not in {'greedy','bisect','split'}:text+=f" n={self.search['attempted']}"
         # ASCII status ensures byte/character widths agree even in legacy Windows consoles.
         text=text.encode('ascii',errors='backslashreplace').decode()
         self.line_width=width
@@ -96,7 +96,7 @@ class ProgressLog:
             elapsed=self.search['search_elapsed_seconds']+max(0,now-self.search_updated)
             fraction=max(self.search['attempted']/self.search['iteration_limit'],
                          elapsed/self.search['search_limit_seconds'])
-        elif self.kind=='greedy' and self.search and 'greedy_total' in self.search:
+        elif self.kind in {'greedy','bisect','split'} and self.search and 'greedy_total' in self.search:
             fraction=self.search['greedy_done']/self.search['greedy_total']
             detail=f" files={self.search['greedy_done']}/{self.search['greedy_total']}"
         if fraction is None:
@@ -122,6 +122,8 @@ class ProgressLog:
                                 ('annealing:','search'),('waiting for candidate','verify'),
                                 ('rejection audit:','audit'),
                                 ('greedy initialization:','greedy'),
+                                ('bisect initialization:','bisect'),('split initialization:','split'),
+                                ('split cleanup:','cleanup'),
                                 ('building checker','index')]:
                 if message.startswith(prefix):self.kind=kind;break
             else:self.kind='working'
@@ -157,7 +159,7 @@ class ProgressLog:
                           f"best(verified)={self.search['best_groups']}, neighbors={self.search['attempted']}, "
                           f"accepted={self.search['accepted']}, temperature={self.search['temperature']:.6g}"
                           if self.search else '')
-                if self.kind=='greedy' and self.search and 'greedy_groups' in self.search:
+                if self.kind in {'greedy','bisect','split'} and self.search and 'greedy_groups' in self.search:
                     search=(f"; files={self.search['greedy_done']}/{self.search['greedy_total']}, "
                             f"formed_groups={self.search['greedy_groups']}")
                 self.write(f'WORKING {self.stage}{search}; compile completed={self.completed}, '
@@ -186,17 +188,17 @@ class ProgressLog:
             f"  Rejections: fast={s['fast_rejected']}, known_compile_failure={s['known_failure_rejected']}, temperature={s['temperature_rejected']}, no_op={s['no_op']}",
             f"  Compiles: total={result['compile_calls']}, initial={initial}, candidates={result['compile_calls']-initial}, pass={passed}, fail={result['compile_calls']-passed}, peak_parallel={result['peak_active_compiles']}",
             f"  Checks: checker={result['configuration']['checker']}, quick_calls={s['quick_calls']}, best_candidate_offers={s['offers']}, verified_best_updates={len(result['trajectory'])-1}, false_passes={result['false_pass_count']}, analysis_cache_hits={result['cache_hits']}",
-            f"  Wall time: preparation={result['preparation_seconds']:.2f}s, index={result['index_seconds']:.2f}s, initial_compile={result['baseline_seconds']:.2f}s, greedy={result['greedy_seconds']:.2f}s, search={result['search_seconds']:.2f}s, final_wait={result['drain_seconds']:.2f}s, run={result['run_seconds']:.2f}s",
+            f"  Wall time: preparation={result['preparation_seconds']:.2f}s, index={result['index_seconds']:.2f}s, initial_compile={result['baseline_seconds']:.2f}s, initialization={result['initialization_seconds']:.2f}s, search={result['search_seconds']:.2f}s, final_wait={result['drain_seconds']:.2f}s, run={result['run_seconds']:.2f}s",
             f"  Cumulative worker time (overlaps in parallel): analysis={result['preparation_worker_seconds']:.2f}s (includes cached profiles), compile={result['compile_seconds']:.2f}s; quick_check={result['quick_seconds']:.2f}s",
             f"  Stop reason: {result['stop_reason']}; verified={result['verified']}",
             f'  Full log: {self.log_path}',
         ]))
-        if result.get('greedy'):
-            g=result['greedy']
-            self.write(f"SUMMARY greedy: files={g['processed_sources']}/{g['total_sources']}, formed_groups={g['formed_groups']}, "
+        if result.get('initialization'):
+            g=result['initialization']
+            self.write(f"SUMMARY {settings['initializer']}: files={g['processed_sources']}/{g['total_sources']}, formed_groups={g['formed_groups']}, "
                        f"merged={g['merged']}, attempts={g['attempted']}, fast_rejected={g['fast_rejected']}, "
                        f"compile_calls={g['compile_calls']}, peak_parallel={g['peak_active_compiles']}, "
-                       f"discarded_lookahead={g['discarded_candidates']}, stop={g['stop_reason']}")
+                       f"discarded_lookahead={g.get('discarded_candidates',0)}, cleanup_merges={g.get('cleanup_merges',0)}, stop={g['stop_reason']}")
         if 'rejection_audit' in result:
             audit=result['rejection_audit']
             self.write(f"SUMMARY audit: extra_compiles={audit['compile_calls']}, false_rejections={audit['false_rejection']}, "

@@ -61,6 +61,11 @@ class ProgressTests(unittest.TestCase):
                 log.update_search({'current_groups':3,'best_groups':3,'attempted':0,
                                    'greedy_done':2,'greedy_total':4,'greedy_groups':1})
                 self.assertEqual(log._bar(time.monotonic()),('[#####-----]  50%',' files=2/4'))
+                for method in ['bisect','split']:
+                    log.phase(method+' initialization: 4 items')
+                    self.assertEqual(log._bar(time.monotonic()),('[#####-----]  50%',' files=2/4'))
+                log.phase('split cleanup: verifying adjacent merges')
+                self.assertIn('--%',log._bar(time.monotonic())[0])
             finally:log.close()
 
     def test_redirected_live_mode_uses_plain_log(self):

@@ -117,6 +117,16 @@ class ToolchainTests(unittest.TestCase):
             self.assertEqual(greedy['best_group_count'],2)
             self.assertEqual(greedy['stats']['attempted'],0)
             self.assertFalse(greedy['settings']['anneal'])
+            for method in ['bisect','split']:
+                method_path=root/(method+'.json')
+                method_argv=greedy_argv.copy()
+                method_argv[method_argv.index('greedy')]=method
+                method_argv[method_argv.index(str(greedy_path))]=str(method_path)
+                with patch.object(sys,'argv',method_argv):self.assertEqual(main(),0)
+                initialized=json.loads(method_path.read_text(encoding='utf-8'))
+                self.assertTrue(initialized['verified'])
+                self.assertEqual(initialized['best_group_count'],2)
+                self.assertEqual(initialized['stats']['attempted'],0)
             self.assertTrue(all(not({str(root/'a.cpp'),str(root/'b.cpp')}<=set(g)) for g in result['best_groups']))
             os.chdir(work)
             try:
