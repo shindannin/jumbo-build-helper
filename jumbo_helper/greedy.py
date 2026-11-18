@@ -21,7 +21,7 @@ def build_greedy(initial, verifier, check_status, on_rejection=None, on_update=N
 
     publish()
     while cursor<len(initial):
-        prefix=current;batch=[];exhausted=False
+        prefix=current;batch=[]
         # Check consecutive extensions concurrently, but commit strictly in order.
         for end in range(cursor,min(len(initial),cursor+verifier.workers)):
             prefix=prefix+initial[end]
@@ -34,8 +34,7 @@ def build_greedy(initial, verifier, check_status, on_rejection=None, on_update=N
                     stats['fast_rejected']+=1
                     if on_rejection:on_rejection(prefix,prediction)
                     batch.append((prefix,False));break
-                if not verifier.submit(prefix,predicted=True):
-                    exhausted=True;break
+                if not verifier.submit(prefix,predicted=True):raise RuntimeError('greedy verification queue is full')
             batch.append((prefix,True))
             if status=='fail':break
         for offset,(candidate,compiled) in enumerate(batch):
@@ -56,8 +55,5 @@ def build_greedy(initial, verifier, check_status, on_rejection=None, on_update=N
                 break
         # Already-started speculative jobs still finish, but cannot change the cut.
         while verifier.running:verifier.poll(block=True)
-        if exhausted:
-            stats['stop_reason']='compile_budget'
-            break
     with verifier.lock:stats['peak_active_compiles']=verifier.phase_peak_active
     return publish(),stats

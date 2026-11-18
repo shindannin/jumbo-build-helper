@@ -34,7 +34,7 @@ class AsyncTests(unittest.TestCase):
         snapshots=[]
         with patch('jumbo_helper.verification.compile_group',side_effect=compile_), patch(
                 'jumbo_helper.async_anneal.neighbor',return_value=(candidate,'merge')):
-            result=optimize_async(paths,Fast(),['compiler'],workers=2,iterations=1,max_compiles=6,on_progress=snapshots.append)
+            result=optimize_async(paths,Fast(),['compiler'],workers=2,iterations=1,on_progress=snapshots.append)
         self.assertEqual(result['best_group_count'],3)
         self.assertTrue(result['verified'])
         self.assertIn([str(p) for p in paths[:2]],result['best_groups'])
@@ -74,7 +74,7 @@ class AsyncTests(unittest.TestCase):
                     with lock:active-=1
             with patch('jumbo_helper.verification.compile_group',side_effect=compile_):
                 result=optimize_async(paths,Fast(),['compiler','{source}'],workers=3,
-                    seed=0,iterations=10000,seconds=2,max_compiles=100,failure_log=log)
+                    seed=0,iterations=10000,seconds=2,failure_log=log)
             self.assertGreater(peak,1);self.assertLessEqual(peak,3)
             self.assertGreater(result['stats']['iterations_while_compiling'],0)
             self.assertTrue(result['verified'])
@@ -86,14 +86,14 @@ class AsyncTests(unittest.TestCase):
             self.assertTrue(all(r['compiler']==['compiler','{source}'] for r in records))
             self.assertEqual(result['compile_calls'],len({tuple(r['sources']) for r in result['checks']}))
 
-    def test_budget_never_returns_unverified_best(self):
+    def test_search_continues_past_initial_compiles(self):
         paths=[Path('/tmp/async-test')/str(i) for i in range(3)]
         class Fast:
             def check(self,group):return Pred()
         with patch('jumbo_helper.verification.compile_group',return_value=Compilation('pass',0,'')):
-            result=optimize_async(paths,Fast(),['compiler'],workers=2,max_compiles=3)
-        self.assertEqual(result['best_group_count'],3)
-        self.assertEqual(result['stop_reason'],'compile_budget')
+            result=optimize_async(paths,Fast(),['compiler'],workers=2,)
+        self.assertEqual(result['best_group_count'],1)
+        self.assertGreater(result['compile_calls'],3)
 
     def test_real_counterexample_saves_source_order_flags_and_dependency_hashes(self):
         from jumbo_helper import FastChecker
@@ -104,7 +104,7 @@ class AsyncTests(unittest.TestCase):
             b.write_text('int VALUE;')
             checker=Checker();checker.prepare([a,b]);fast=FastChecker(checker)
             log=Path(directory)/'counterexamples.jsonl'
-            v=AsyncVerifier(['clang++','-std=c++17','-c','{source}','-o','{object}'],2,5,30,fast,log)
+            v=AsyncVerifier(['clang++','-std=c++17','-c','{source}','-o','{object}'],2,30,fast,log)
             try:
                 v.initial(((a,),(b,)))
                 self.assertEqual(fast.check([a,b]).status,'pass')

@@ -27,13 +27,13 @@ class ResumeTests(unittest.TestCase):
         paths=[(Path('/tmp/resume')/str(i)).resolve() for i in range(4)]
         initial=(tuple(paths[:2]),tuple(paths[2:]))
         with patch('jumbo_helper.verification.compile_group',return_value=Compilation('pass',0,'')) as compile_:
-            result=optimize_async(paths,CompilerOnlyChecker(),['compiler'],initial_groups=initial,max_compiles=2)
+            result=optimize_async(paths,CompilerOnlyChecker(),['compiler'],initial_groups=initial,anneal=False)
         self.assertEqual(compile_.call_count,2)
         self.assertEqual({tuple(c.args[0]) for c in compile_.call_args_list},set(initial))
         self.assertEqual(result['initial_group_count'],2)
         self.assertEqual(result['best_group_count'],2)
         self.assertEqual(result['stats']['attempted'],0)
-        self.assertEqual(result['stop_reason'],'compile_budget')
+        self.assertEqual(result['stop_reason'],'annealing_disabled')
 
     def test_changed_inputs_abort_before_search(self):
         paths=[Path('/tmp/resume')/str(i) for i in range(2)]
@@ -48,7 +48,7 @@ class ResumeTests(unittest.TestCase):
         with patch('jumbo_helper.verification.compile_group',return_value=Compilation('pass',0,'')), patch(
                 'jumbo_helper.async_anneal.neighbor',return_value=((tuple(paths),),'merge')):
             result=optimize_async(paths,CompilerOnlyChecker(),['compiler'],initial_groups=initial,
-                                  iterations=1,max_compiles=3)
+                                  iterations=1,)
         self.assertEqual(result['initial_group_count'],2)
         self.assertEqual(result['best_group_count'],1)
         self.assertEqual(result['compile_calls'],3)
@@ -62,7 +62,7 @@ class ResumeTests(unittest.TestCase):
             return Compilation('fail' if tuple(group) in [(b,d),(b,),(d,)] else 'pass',0,'test diagnostic')
         with patch('jumbo_helper.verification.compile_group',side_effect=compile_), patch('jumbo_helper.async_anneal.neighbor',return_value=(candidate,'merge')):
             result=optimize_async(paths,CompilerOnlyChecker(),['compiler'],initial_groups=initial,
-                                  iterations=1,workers=3,max_compiles=8)
+                                  iterations=1,workers=3,)
         self.assertTrue(result['verified'])
         self.assertEqual(result['best_group_count'],5)
         self.assertEqual(result['best_groups'],[[str(p) for p in group] for group in initial])

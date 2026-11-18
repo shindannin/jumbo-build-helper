@@ -42,7 +42,7 @@ def main():
     print('analysis done',report['preparation_wall_seconds'],'start async search',flush=True)
     def improved(event):
         print('verified best',event,flush=True);report['latest_improvement']=event;save()
-    result=optimize_async(paths,fast,compiler,seed=0,iterations=100000,seconds=90,max_compiles=500,
+    result=optimize_async(paths,fast,compiler,seed=0,iterations=100000,seconds=90,
                            workers=8,compile_timeout=120,failure_log=failure_log,on_improvement=improved)
     report['result']=result;save()
     print('search done',result['best_group_count'],result['stats'],flush=True)

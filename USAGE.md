@@ -20,7 +20,7 @@ Python 3.10以降とGCCのC++ドライバー `g++` が必要。
 
 ```sh
 python3 -m jumbo_helper --config examples/gcc.json --checker compiler --optimize \
-  --jobs 8 --search-seconds 60 --max-compiles 100 \
+  --jobs 8 --search-seconds 60 \
   --output-dir out/gcc-jumbo --result-file out/gcc-result.json
 ```
 
@@ -36,7 +36,7 @@ Pythonで実行する。対象がx86/ARM64なら、そのターゲット用の�
 `cl.exe`、Windows SDK、`INCLUDE` などはその環境から引き継ぐ。
 
 ```bat
-python -m jumbo_helper --config examples/msvc.json --checker compiler --optimize --jobs 8 --search-seconds 60 --max-compiles 100 --output-dir out\msvc-jumbo --result-file out\msvc-result.json
+python -m jumbo_helper --config examples/msvc.json --checker compiler --optimize --jobs 8 --search-seconds 60 --output-dir out\msvc-jumbo --result-file out\msvc-result.json
 ```
 
 Pythonのランチャーを使う環境なら `python` を `py -3` に置き換える。
@@ -128,7 +128,7 @@ python -m jumbo_helper --config jumbo.json --checker compiler --optimize --resum
 - 入力は `verified=true` と `best_groups` を持つ結果JSON。manifestやログではない。
 - 設定のソース集合と完全一致する必要がある。追加・削除・パス移動、重複・欠落はエラー。
 - グループ内のファイル順序を保持する。前回結果と出力結果は別ファイルにする。
-- コンパイラ・引数・温度・予算は今回の指定を使用する。初期確認もコンパイル予算に含む。
+- コンパイラ・引数・温度・探索時間・近傍回数は今回の指定を使用する。
 - 乱数状態、途中の現在解、過去の試行履歴・コンパイルキャッシュは引き継がない。
   前回ベストを初期解にして、開始温度から新しく焼きなます。別の探索にはseedも変更できる。
 - 索引モードでは `--profile-cache` を併用できる。`--resume`だけでは初回解析を省略しない。
@@ -157,18 +157,16 @@ python -m jumbo_helper --config jumbo.json --checker compiler --optimize --resum
 さらに伸ばして新しいコンパイルを開始することはない。
 簡易判定で追加不可と分かった場合もそこで先行候補の生成を止める。
 残り候補が少ない場合はjobs未満になる。先行確認は無駄になる場合があり、逐次より
-回数が増える。十分な予算と同じ判定結果なら逐次と並列の分割は同じだが、予算切れの位置は変わりうる。
+回数が増える。同じ判定結果なら逐次と並列の分割は同じになる。
 
 貪欲法の進捗は `files=処理済みソース数/全ソース数 groups=作成済みグループ数`。
 グループ数には現在伸ばしているグループも含め、未処理分は含めない。
 `run`は実行中コンパイル数、最後の `peak_parallel` は貪欲法だけの実測最大並列数。
-予算切れで未処理分がある場合は、その分を最終分割に初期グループのまま残す。
 `--resume`時もファイル進捗は元.cpp数で数え、グループ項目数とは区別する。
 
 `indexed`モードは簡易判定に通った統合案だけをコンパイルし、誤棄却診断も併用可能。
 `compiler`モードは簡易判定を介さず確認する。
-初期確認・貪欲法・焼きなましで予算と確認結果を共有し、`--max-compiles`を超えない。
-貪欲法の途中で予算が尽きた場合は未処理分を初期確認済みのまま残し、安全な分割を返す。
+初期確認・貪欲法・焼きなましで確認結果を共有する。コンパイル回数に上限はなく、初期解生成は最後まで処理する。
 `--search-seconds`・`--iterations`・温度は焼きなましだけに適用される。
 
 `--resume`と併用した場合は前回の各グループを1項目として再確認し、グループ単位で
@@ -209,10 +207,20 @@ python -m jumbo_helper --config jumbo.json --checker compiler --optimize --initi
 ```
 
 `split`を`bisect`に替えて比較できる。`--anneal on`なら確認結果を引き継いで焼きなましを続ける。
-初期グループは最初に再確認し、全体確認が成功してもこの初期確認自体は省略しない。
+初期グループの事前確認は `--initial-check auto|on|off` で選択する。
+既定のautoは、`--checker compiler --initializer split`かつ`--resume`なしの場合だけ省略する。
+この組み合わせでは、最初から全体を実コンパイルし、成功すれば1回で完了する。
+`on`は従来の全初期グループ確認を行う。`off`は省略を明示する指定で、同じ条件でのみ利用できる。
+その他の初期解生成方法・索引モード・再開時は、autoでは事前確認を行う。
 `--resume`時は前回グループを分割の最小単位とし、グループ内の順序は保つ。
-初期確認・初期解生成・焼きなましで`--max-compiles`を共有する。
-予算が足りなければ未確認範囲を初期確認済みのグループで補って、欠落のない分割を返す。
+コンパイル回数に上限はない。旧コマンドから `--max-compiles N` を削除する。Python APIの `max_compiles` 引数も廃止した。
+事前確認を省略した場合は未確認の範囲を成功扱いしない。単独ファイルの失敗で
+全体の分割を検証できなければ、結果JSONを保存して終了コード2を返す。
+`verified=false`、`best_group_count=null`、`best_groups=[]`となり、
+`partial_groups`（成功済み）、`unverified_groups`（未確認）、`failed_groups`（失敗）を別に保存する。
+失敗診断は`checks`とログに残る。焼きなましは実行せず、`--output-dir`にも出力しない。
+この未完了JSONは`--resume`には指定できない。失敗原因を直して再実行する。
+単独ファイルまで分割して失敗した場合は`initialization_source_failed`が終了理由になる。
 タイムアウト・起動エラーはC++のコンパイル失敗とは区別して中断する。
 
 `indexed`モードでは簡易判定を通った候補だけ実コンパイルするので、誤棄却の影響を受ける。
@@ -290,13 +298,13 @@ JSONLへ採取時の `sampled` と検証後の `checked` を追記する。
 誤棄却が確認された場合は通常のコンソールにも通知し、最後に件数とログの場所を表示する。
 
 **既定は無効。診断用コンパイルはベスト更新時のみという通常ルールの例外で、
-`--max-compiles`とは別枠で最大N回追加される。** 結果JSONの `rejection_audit` と
+診断用に最大N回追加される。** 結果JSONの `rejection_audit` と
 最終ログに別集計し、通常探索のコンパイル回数・最終分割は変更しない。
 自動的に判定ルールを学習・変更する機能ではなく、改善・回帰テスト用の記録である。
 `--checker compiler`では簡易判定がないので指定できない。
 
 収集が0件なら、その探索では簡易判定による拒否を採取できていない。
-近傍数・時間／コンパイル予算や終了理由も確認する。
+近傍数・探索時間の上限や終了理由も確認する。
 
 ### ログと統計の詳細
 
@@ -324,7 +332,7 @@ JSONLへ採取時の `sampled` と検証後の `checked` を追記する。
 終了時の `SUMMARY` には以下をまとめる:
 
 - 初期→最終の確認済みグループ数と削減率、終了理由。
-- seed、試行・時間上限、開始／終了温度、指数冷却、コンパイル予算・タイムアウト・並列数。
+- seed、試行・時間上限、開始／終了温度、指数冷却、コンパイルのタイムアウト・並列数。
 - 近傍試行・採用・棄却・変化なしの回数、操作別試行数。操作選択は各20%。
 - 初期／候補別コンパイル回数、成功／失敗数、実測最大並列数。
 - 解析・索引作成・初期確認・探索・終了後の確認待ち・実行全体の経過時間。
@@ -342,6 +350,7 @@ JSONLへ採取時の `sampled` と検証後の `checked` を追記する。
 |`--optimize`|焼きなましで分割を探索|
 |`--initializer single\|greedy\|bisect\|split`|初期解の作り方。既定single。連続統合／指数・二分探索／失敗範囲の再帰分割|
 |`--anneal on\|off`|初期解作成後に焼きなましを行うか。既定on|
+|`--initial-check auto\|on\|off`|初期グループの事前確認。autoはcompilerモードのsplit（再開なし）のみ省略|
 |`--checker indexed\|compiler`|簡易判定あり／実コンパイルのみ。既定はindexed|
 |`--compiler clang\|gcc\|msvc`|プリセットの選択。異なるコンパイラの既存flagsを自動変換しない|
 |`--compiler-executable PATH`|確認コンパイラの実行ファイルを上書き|
@@ -354,7 +363,6 @@ JSONLへ採取時の `sampled` と検証後の `checked` を追記する。
 |`--profile-cache DIR`|Clang解析結果を保存・再利用。既定は保存しない|
 |`--search-seconds S`|探索時間。30秒。初期確認・解析・終了後の確認待ちは含まない|
 |`--iterations N`|近傍試行上限。20,000|
-|`--max-compiles N`|初期グループ確認を含む起動回数上限。既定は `max(100, ソース数×3)`|
 |`--timeout S`|解析・確認の各プロセスのタイムアウト。設定値を上書き。設定省略時60秒|
 |`--seed N`|乱数seed。0。非同期完了順で結果は変わりうる|
 |`--start-temperature T`|開始温度。1.442695|

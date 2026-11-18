@@ -26,7 +26,7 @@ C++ソースをできるだけ少ないジャンボファイル（Unity Buildの
 python3 -m pip install .
 jumbo-build-helper --config examples/check.json --optimize \
   --jobs 8 --analysis-jobs 8 --iterations 20000 --search-seconds 30 \
-  --max-compiles 100 --failure-log out/false-passes.jsonl \
+  --failure-log out/false-passes.jsonl \
   --output-dir out/jumbo > out/result.json
 ```
 
@@ -89,11 +89,20 @@ python -m jumbo_helper --config jumbo.json --checker compiler --optimize --initi
 `bisect`はC++の成否の単調性を保証できないため、最大の成功範囲を見逃す場合がある。
 ただし採用するグループはすべて実コンパイル済み。`split`も最少グループ数は保証しない。
 大きな失敗コンパイルが重いプロジェクトでは速くなるとは限らない。
-両方式とも初期グループ確認は残し、予算切れ時にはその確認済みグループへ戻して欠落を防ぐ。
+`--checker compiler --initializer split`では、既定で事前の単独確認を省略する。
+全体が通ればコンパイル1回で完了する。従来通り初期グループを先に確認するには
+`--initial-check on`を指定する。他の方式・索引モード・`--resume`は既定で事前確認を行う。
 
-比較するときは同じソース順・コンパイル条件・`--max-compiles`を使い、結果の
+事前確認を省略した実行で単独ファイルの失敗が起きた場合は、
+`verified=false`、`best_groups=[]`、終了コード2で返す。
+成功済みの部分は`partial_groups`、未確認は`unverified_groups`、失敗は`failed_groups`に保存する。
+この状態では焼きなましとジャンボ.cpp出力を行わない。ログには対象ファイルと診断が残る。
+
+比較するときは同じソース順・コンパイル条件・事前確認設定を使い、結果の
 `initialization.compile_calls`と`initialization_seconds`を比べる。
 初期の単独確認回数はこの`compile_calls`には含まない。総回数は従来の`compile_calls`。
+実際の事前確認回数は`initial_compile_calls`（省略時0）。旧方式と比較する場合は
+`--initial-check on`に揃えるか、事前確認込みの総回数・時間で比較する。
 
 **前から連続して統合する貪欲法**も選べる。対象.cppを設定順に現在のグループへ追加し、
 失敗したらそこで区切って、そのファイルから次のグループを始める。以前のグループには戻らない。
@@ -119,16 +128,14 @@ python -m jumbo_helper --config jumbo.json --checker compiler --optimize --initi
 `--audit-rejections`で収集可能。ただし索引判定の誤棄却が気になる場合は
 `--checker compiler`で実コンパイルだけを用いて統合を確認できる。
 
-初期確認・貪欲法・焼きなましは同じ`--max-compiles`予算と確認結果を共有する。
+初期確認・貪欲法・焼きなましは確認結果を共有する。コンパイル回数の上限はない。
 貪欲法後の分割を再コンパイルしてから焼きなます必要はない。
-貪欲法で予算を使い切ったら、未処理分を初期確認済みグループのまま残す。
 `--search-seconds`は焼きなまし部分のみの時間制限。貪欲法の時間は別途表示する。
 詳細は[使用ガイド](USAGE.md)を参照。
 
 進捗の `files=35/100 groups=4 run=8` は「100ファイル中35ファイルを処理し、
 そこまでで4グループを作成、8コンパイルが実行中」を表す。
-`groups`は未処理ファイルを含まない。途中で予算切れになった場合、最終分割には
-未処理分を初期グループのまま追加する。最後に実測最大並列数も表示する。
+`groups`は未処理ファイルを含まない。最後に実測最大並列数も表示する。
 
 ゆっくり貪欲法の表示を確認するデモ:
 
@@ -144,12 +151,11 @@ python examples\progress_demo.py --compiler msvc --initializer greedy --anneal o
 |`--analysis-jobs`|初回Clang解析とAST処理のプロセス数|1|
 |`--iterations`|近傍試行の上限|20,000|
 |`--search-seconds`|探索の時間予算|30秒|
-|`--max-compiles`|初期確認を含むコンパイル起動回数上限|max(100, ソース数×3)|
 |`--seed`|乱数seed|0|
 |`--failure-log`|見逃しを追記するJSONL|`out/false-passes.jsonl`|
 |`--output-dir`|検証済みジャンボを出力する新規ディレクトリ|未指定|
 
-`--max-compiles` は初期グループ数以上にする。通常はソース数と同じで、例えば1,186ソースなら初期確認だけで1,186回必要。`--resume`時は前回ベストのグループ数になる。
+コンパイル回数の予算は廃止した。旧コマンドの `--max-compiles N` は削除する。初期解生成は処理完了まで進め、焼きなましは時間・近傍回数で終了する。1回ごとのタイムアウトと回数の統計は残る。
 
 探索中の状態は暫定。現在解より良くなっただけではコンパイルしない。確認済みベストよりグループ数が少ない案を確認待ちに置き、待機候補は最小グループ数の1案に集約する。実行中のジョブは完了させ、結果を再利用する。過去の候補を最大32案保持し、検証成功した改善を拾う。
 
@@ -205,7 +211,7 @@ python -m jumbo_helper --config jumbo.json --checker indexed --optimize --jobs 8
 - 採取するのは**最初の異なるNグループ**。同じファイル・同じ順序は同一実行内で重複除外する。
   全件調査やランダム抽出ではなく、N件未満で終わる場合もある。
 - 診断用コンパイルは通常の「ベスト更新候補だけを確認する」ルールの例外。
-  **`--max-compiles`とは別枠で最大N回追加**され、`--jobs 8`なら最大8並列。
+  **診断用に最大N回追加**され、`--jobs 8`なら最大8並列。
   探索時間の上限には、この追加検証時間を含まない。件数を増やすと時間とログ容量も増える。
 - 多様なケースを集めたい場合は `--seed 2` などに変更し、結果JSONの保存先も変える。
   JSONLログは追記されるが、異なる実行間では重複除外しない。

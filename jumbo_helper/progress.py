@@ -175,18 +175,23 @@ class ProgressLog:
         s=result['stats']; settings=result['settings']
         passed=sum(c['status']=='pass' for c in result['checks'])
         initial=result['initial_group_count'];final=result['best_group_count']
+        initial_calls=result['initial_compile_calls']
+        group_line=(f'  Groups: initial={initial} -> final(verified)={final}; reduction={initial-final} ({100*(initial-final)/initial:.1f}%)'
+                    if result['verified'] else
+                    f"  INCOMPLETE: verified_groups={len(result['partial_groups'])}, unchecked_groups={len(result['unverified_groups'])}, failed_groups={len(result['failed_groups'])}; no verified partition")
         self.write('\n'.join([
             'SUMMARY',
-            f'  Groups: initial={initial} -> final(verified)={final}; reduction={initial-final} ({100*(initial-final)/initial:.1f}%)',
+            group_line,
+            f"  Initial checks: {'performed' if result['initial_check_performed'] else 'skipped'}; annealing_executed={result['annealing_executed']}",
             f"  Initialization: {settings['initializer']}; annealing={'on' if settings['anneal'] else 'off'}; after_initialization={result['anneal_initial_group_count']} groups",
             f"  Annealing: seed={result['seed']}, iterations_limit={settings['iterations']}, search_limit={settings['seconds']:g}s",
             f"  Temperature: {settings['start_temperature']:g} -> {settings['end_temperature']:g}; exponential cooling (iteration/time progress)",
-            f"  Limits: compile_budget={settings['max_compiles']}, compile_timeout={result['configuration']['timeout_seconds']:g}s, compile_workers={settings['workers']}, analysis_workers={result['configuration']['analysis_jobs']}",
+            f"  Limits: compile_timeout={result['configuration']['timeout_seconds']:g}s, compile_workers={settings['workers']}, analysis_workers={result['configuration']['analysis_jobs']}; compile count is unlimited",
             '  Neighbor probabilities: move/swap/merge/split/reorder=20% each (before feasibility checks)',
             f"  Neighbors: attempted={s['attempted']}, accepted={s['accepted']}, improving={s['accepted']-s['accepted_equal']-s['accepted_worse']}, equal={s['accepted_equal']}, worse={s['accepted_worse']}",
             '  Neighbor attempts by operation: '+', '.join(f'{k}={v}' for k,v in s['operations'].items()),
             f"  Rejections: fast={s['fast_rejected']}, known_compile_failure={s['known_failure_rejected']}, temperature={s['temperature_rejected']}, no_op={s['no_op']}",
-            f"  Compiles: total={result['compile_calls']}, initial={initial}, candidates={result['compile_calls']-initial}, pass={passed}, fail={result['compile_calls']-passed}, peak_parallel={result['peak_active_compiles']}",
+            f"  Compiles: total={result['compile_calls']}, initial={initial_calls}, candidates={result['compile_calls']-initial_calls}, pass={passed}, fail={result['compile_calls']-passed}, peak_parallel={result['peak_active_compiles']}",
             f"  Checks: checker={result['configuration']['checker']}, quick_calls={s['quick_calls']}, best_candidate_offers={s['offers']}, verified_best_updates={len(result['trajectory'])-1}, false_passes={result['false_pass_count']}, analysis_cache_hits={result['cache_hits']}",
             f"  Wall time: preparation={result['preparation_seconds']:.2f}s, index={result['index_seconds']:.2f}s, initial_compile={result['baseline_seconds']:.2f}s, initialization={result['initialization_seconds']:.2f}s, search={result['search_seconds']:.2f}s, final_wait={result['drain_seconds']:.2f}s, run={result['run_seconds']:.2f}s",
             f"  Cumulative worker time (overlaps in parallel): analysis={result['preparation_worker_seconds']:.2f}s (includes cached profiles), compile={result['compile_seconds']:.2f}s; quick_check={result['quick_seconds']:.2f}s",

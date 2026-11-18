@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.5.0 — remove compile budgets and skip redundant upfront checks
+
+- Remove the CLI --max-compiles option and Python max_compiles argument.
+  Initialization runs to completion; annealing retains time/iteration limits.
+  Compile statistics, per-process timeouts and worker limits remain available.
+- Start directly with whole-range compilation by default for compiler-only split
+  without resume; `--initial-check on` restores upfront verification.
+- Report partial, unchecked and failed groups if initialization cannot complete;
+  return exit code 2, skip annealing/export, and never claim a verified best.
+- Record actual initial compile counts separately from conceptual initial groups.
+
 ## 0.4.0 — bisect and split initializers
 
 - Add exponential endpoint probing and parallel interval refinement (`bisect`).

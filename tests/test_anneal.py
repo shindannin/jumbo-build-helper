@@ -26,7 +26,7 @@ class AnnealTests(unittest.TestCase):
             status='fail' if paths[0] in group and paths[1] in group else 'pass'
             return Compilation(status,0,'actual collision' if status=='fail' else '')
         with patch('jumbo_helper.anneal.compile_group',side_effect=compile_):
-            result=optimize(paths,fast,['compiler'],seed=3,iterations=2000,seconds=30,max_compiles=100)
+            result=optimize(paths,fast,['compiler'],seed=3,iterations=2000,seconds=30,)
         self.assertEqual(result['best_group_count'],2)
         self.assertGreater(result['stats']['compiler_rejected'],0)
         self.assertGreater(result['stats']['accepted_worse'],0)
@@ -34,13 +34,13 @@ class AnnealTests(unittest.TestCase):
         self.assertEqual(len(result['checks']),len({tuple(r['sources']) for r in result['checks']}))
         self.assertTrue(all(b['groups']<a['groups'] for a,b in zip(result['trajectory'],result['trajectory'][1:])))
 
-    def test_budget_returns_valid_singletons(self):
+    def test_search_continues_past_initial_compiles(self):
         paths=[Path('/tmp/anneal-test')/str(i) for i in range(3)]
         fast=SimpleNamespace(check=lambda group:SimpleNamespace(status='pass'))
         with patch('jumbo_helper.anneal.compile_group',return_value=Compilation('pass',0,'')):
-            result=optimize(paths,fast,['compiler'],iterations=100,max_compiles=3)
-        self.assertEqual(result['best_group_count'],3)
-        self.assertEqual(result['stop_reason'],'compile_budget')
+            result=optimize(paths,fast,['compiler'],iterations=100,)
+        self.assertEqual(result['best_group_count'],1)
+        self.assertGreater(result['compile_calls'],3)
         self.assertTrue(result['verified'])
 
     def test_infrastructure_failure_is_not_invalid_partition(self):

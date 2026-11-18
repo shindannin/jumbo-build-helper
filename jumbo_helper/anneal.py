@@ -49,10 +49,10 @@ def neighbor(state, rng):
 
 def optimize(paths, fast, compiler, *, seed=0, iterations=10000, seconds=60,
              start_temperature=1.442695, end_temperature=0.02,
-             max_compiles=100, compile_timeout=120, on_improvement=None):
+             compile_timeout=120, on_improvement=None):
     paths=tuple(Path(p).resolve() for p in paths)
     if not paths or len(set(paths))!=len(paths):raise ValueError('distinct sources required')
-    if iterations<1 or seconds<=0 or max_compiles<len(paths):raise ValueError('invalid search budget')
+    if iterations<1 or seconds<=0:raise ValueError('invalid search limits')
     if not 0<end_temperature<=start_temperature:raise ValueError('invalid temperature range')
     rng=random.Random(seed)
     started=time.perf_counter()
@@ -60,10 +60,8 @@ def optimize(paths, fast, compiler, *, seed=0, iterations=10000, seconds=60,
     stats={'attempted':0,'accepted':0,'accepted_worse':0,'accepted_equal':0,'fast_rejected':0,
            'compiler_rejected':0,'known_failure_rejected':0,'temperature_rejected':0,'no_op':0,'quick_calls':0}
     def verify(state):
-        # Return None on budget exhaustion; never turn it into a valid solution.
         for group in state:
             if group not in actual:
-                if len(checks)>=max_compiles:return None
                 result=compile_group(list(group),compiler,compile_timeout)
                 checks.append({'sources':[str(p) for p in group],**asdict(result)})
                 if result.status not in {'pass','fail'}:
@@ -102,7 +100,6 @@ def optimize(paths, fast, compiler, *, seed=0, iterations=10000, seconds=60,
         if not feasible:continue
         if len(candidate)<len(best):
             verified=verify(candidate)
-            if verified is None:reason='compile_budget';break
             if not verified:
                 stats['compiler_rejected']+=1
                 # Current state can also contain a group newly known to fail.
@@ -124,4 +121,4 @@ def optimize(paths, fast, compiler, *, seed=0, iterations=10000, seconds=60,
             'total_seconds':time.perf_counter()-started,'compile_calls':len(checks),
             'compile_seconds':sum(r['seconds'] for r in checks),'checks':checks,
             'settings':{'iterations':iterations,'seconds':seconds,'start_temperature':start_temperature,
-                        'end_temperature':end_temperature,'max_compiles':max_compiles}}
+                        'end_temperature':end_temperature}}

@@ -62,7 +62,7 @@ def main():
         report['latest_improvement']=event;save()
     print('start annealing: verify initial 97 singleton groups, then search',flush=True)
     result=optimize(paths,fast,compiler,seed=args.seed,iterations=100000,seconds=args.seconds,
-                    max_compiles=500,compile_timeout=120,on_improvement=improved)
+                    compile_timeout=120,on_improvement=improved)
     report['result']=result;save()
     print('search finished',result['best_group_count'],result['stats'],flush=True)
     report['final_recheck']=[]

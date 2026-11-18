@@ -37,7 +37,7 @@ class RejectionAudit:
         started=time.perf_counter()
         counts={'false_rejection':0,'confirmed_rejection':0,'inconclusive':0}
         progress.phase(f'rejection audit: {len(self.groups)} sampled groups (extra compiles)')
-        progress.write('AUDIT: diagnostic compiles are separate from best-update verification and its budget')
+        progress.write('AUDIT: diagnostic compiles are separate from best-update verification')
         def compile_(group):
             progress.event({'event':'compile_start','sources':[str(p) for p in group],'purpose':'rejection audit'})
             result=compile_group(list(group),compiler,timeout)

@@ -21,6 +21,7 @@ from .profile_cache import ProfileCache
 from .progress import ProgressLog
 from .resume import load_best
 from .rejection_audit import RejectionAudit
+from .initial_checks import use_initial_checks
 
 
 def main() -> int:
@@ -33,6 +34,7 @@ def main() -> int:
     parser.add_argument("--optimize", action="store_true", help="anneal group count; verify improvements with configured compiler")
     parser.add_argument('--initializer',choices=['single','greedy','bisect','split'],default='single',help='initial partition: unchanged, contiguous greedy, exponential/binary probes, or recursive split and adjacent merges')
     parser.add_argument('--anneal',choices=['on','off'],default='on',help='run simulated annealing after initialization (default: on)')
+    parser.add_argument('--initial-check',choices=['auto','on','off'],default='auto',help='auto skips upfront checks for compiler-only split without resume; on restores them')
     parser.add_argument('--checker', choices=['indexed','compiler'], default='indexed', help='indexed: Clang preparation and fast checks; compiler: no Clang, real verification only')
     parser.add_argument('--compiler', choices=['clang','gcc','msvc'], help='select a compiler preset')
     parser.add_argument('--compiler-executable', help='override compiler executable path')
@@ -48,12 +50,11 @@ def main() -> int:
     parser.add_argument('--log-file', type=Path, default=Path('out/run.log'), help='append progress and full compiler diagnostics as UTF-8 (default: out/run.log)')
     parser.add_argument('--progress-interval', type=float, default=10, help='heartbeat interval in seconds (default: 10)')
     parser.add_argument('--console', choices=['auto','live','scroll'], default='auto', help='auto/live: one-line status on a terminal; scroll: detailed console log (files always keep full logs)')
-    parser.add_argument('--audit-rejections',type=int,default=0,metavar='N',help='sample up to N distinct heuristic-rejected groups and compile them after search (extra budget)')
+    parser.add_argument('--audit-rejections',type=int,default=0,metavar='N',help='sample up to N distinct heuristic-rejected groups and compile them after search (additional diagnostic compiles)')
     parser.add_argument('--audit-log',type=Path,default=Path('out/rejection-audit.jsonl'),help='append sampled and checked rejection cases as JSONL')
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--iterations", type=int, default=20000)
     parser.add_argument("--search-seconds", type=float, default=30)
-    parser.add_argument("--max-compiles", type=int, help='compile budget including initial checks; default max(100, 3 * sources)')
     parser.add_argument('--start-temperature', type=float, default=1.442695)
     parser.add_argument('--end-temperature', type=float, default=0.02)
     parser.add_argument("--jobs", type=int, default=8, help="parallel verification compilers")
@@ -61,7 +62,7 @@ def main() -> int:
     parser.add_argument("--failure-log", type=Path, default=Path("out/false-passes.jsonl"))
     parser.add_argument("--output-dir", type=Path, help="write verified jumbo files and manifest into a new directory")
     args = parser.parse_args()
-    if not args.optimize and (args.initializer!='single' or args.anneal!='on'):
+    if not args.optimize and (args.initializer!='single' or args.anneal!='on' or args.initial_check!='auto'):
         parser.error('--initializer and --anneal require --optimize')
     if sum([args.fast, args.hybrid, args.conservative]) > 1:
         parser.error("choose one of --fast, --hybrid, --conservative")
@@ -118,10 +119,9 @@ def main() -> int:
         if not math.isfinite(args.search_seconds) or args.search_seconds<=0:raise ValueError('search seconds must be positive and finite')
         if not all(math.isfinite(t) for t in [args.start_temperature,args.end_temperature]) or not 0<args.end_temperature<=args.start_temperature:
             raise ValueError('temperatures must satisfy 0 < end <= start')
-        budget=args.max_compiles if args.max_compiles is not None else max(100,3*len(sources))
         initial_groups=load_best(args.resume,sources.values()) if args.resume else None
         initial_count=len(initial_groups) if initial_groups is not None else len(sources)
-        if args.optimize and budget<initial_count:raise ValueError('--max-compiles must cover initial group checks')
+        precheck=use_initial_checks(args.initial_check,args.initializer,args.checker=='compiler',args.resume is not None)
         directory=args.working_directory or original_directory
         if not args.working_directory and 'working_directory' in config:
             if not isinstance(config['working_directory'],str):raise ValueError('working_directory must be a string')
@@ -137,12 +137,14 @@ def main() -> int:
                 raise ValueError('indexed analysis requires clang++ (GCC-style arguments); use --checker compiler to run without Clang')
         settings={'checker':args.checker,'compiler':command,'analyzer':analyzer,'working_directory':str(directory),
                   'sources':[str(p) for p in sources.values()],'jobs':args.jobs,'analysis_jobs':args.analysis_jobs,
-                  'timeout_seconds':timeout,'max_compiles':budget,'start_temperature':args.start_temperature,'end_temperature':args.end_temperature}
+                  'timeout_seconds':timeout,'start_temperature':args.start_temperature,'end_temperature':args.end_temperature}
         settings['resume']=str(args.resume) if args.resume else None
         settings['initial_group_count']=initial_count
         settings['audit_rejections']=args.audit_rejections
         settings['initializer']=args.initializer
         settings['anneal']=args.anneal=='on'
+        settings['initial_check']=args.initial_check
+        settings['initial_check_performed']=precheck
         if args.print_config:
             emit(settings);return 0
         os.chdir(directory)
@@ -154,7 +156,7 @@ def main() -> int:
                            + (f'(resume from {args.resume}; reverify with current settings)' if args.resume else '(one source per group)'))
             progress.write(f'SA SETTINGS initializer={args.initializer}, anneal={args.anneal}, seed={args.seed}, iterations={args.iterations}, search_seconds={args.search_seconds:g}, '
                            f'temperature={args.start_temperature:g}->{args.end_temperature:g} (exponential), '
-                           f'max_compiles={budget}, jobs={args.jobs}, analysis_jobs={args.analysis_jobs}')
+                           f'jobs={args.jobs}, analysis_jobs={args.analysis_jobs}')
         preparation_started = time.perf_counter()
         checker=None;cache_hits=0
         if analyzer is not None:
@@ -183,12 +185,13 @@ def main() -> int:
             audit=RejectionAudit(args.audit_rejections,args.audit_log) if args.audit_rejections else None
             result = optimize_async(list(sources.values()), fast, command, seed=args.seed,
                               iterations=args.iterations, seconds=args.search_seconds,
-                              max_compiles=budget, compile_timeout=timeout,
+                              compile_timeout=timeout,
                               start_temperature=args.start_temperature,end_temperature=args.end_temperature,
                               workers=args.jobs, failure_log=args.failure_log,on_event=progress.event,on_phase=progress.phase,
                               on_progress=progress.update_search,
                               initial_groups=initial_groups,
                               initializer=args.initializer,anneal=args.anneal=='on',
+                              initial_check=args.initial_check,
                               on_rejection=audit.offer if audit else None,
                               on_improvement=lambda event:progress.write(f"BEST {event['groups']} groups, iteration={event['iteration']}"))
             result["preparation_seconds"] = preparation_wall
@@ -199,14 +202,16 @@ def main() -> int:
             result['approximate_checker_used']=checker is not None
             if audit:
                 result['rejection_audit']=audit.run(fast,command,args.jobs,timeout,progress)
-            if args.output_dir:
+            if args.output_dir and result['verified']:
                 result['jumbo_files']=[str(p) for p in export_partition(result,args.output_dir,command)]
+            elif args.output_dir:
+                result['export_skipped']='initialization incomplete: no fully verified partition'
             result['run_seconds']=time.perf_counter()-run_started
             progress.finish_display()
             emit(result)
             progress.summary(result)
             progress.write(f"DONE verified={result['verified']}, groups={result['best_group_count']}, compiles={result['compile_calls']}")
-            return 0
+            return 0 if result['verified'] else 2
         progress.phase('checking configured groups')
         results = []
         for group in groups:

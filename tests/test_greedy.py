@@ -28,7 +28,7 @@ class GreedyTests(unittest.TestCase):
                     with lock:active-=1
             with patch('jumbo_helper.verification.compile_group',side_effect=compile_),patch('jumbo_helper.async_anneal.neighbor') as neighbor:
                 result=optimize_async(paths,CompilerOnlyChecker(),['compiler'],initializer='greedy',anneal=False,
-                                      workers=workers,max_compiles=30)
+                                      workers=workers,)
             neighbor.assert_not_called()
             self.assertTrue(result['verified'])
             self.assertEqual(result['stats']['attempted'],0)
@@ -40,13 +40,13 @@ class GreedyTests(unittest.TestCase):
         self.assertEqual(outputs[0],outputs[1])
         self.assertEqual(outputs[0],[[str(paths[0])],[str(paths[i]) for i in [1,2,3]]])
 
-    def test_budget_preserves_verified_unprocessed_items(self):
+    def test_greedy_processes_all_items_without_compile_cap(self):
         paths=[(Path('/tmp/greedy')/str(i)).resolve() for i in range(4)]
         with patch('jumbo_helper.verification.compile_group',return_value=Compilation('pass',0,'')):
-            result=optimize_async(paths,CompilerOnlyChecker(),['compiler'],initializer='greedy',anneal=False,max_compiles=5)
-        self.assertEqual(result['compile_calls'],5)
-        self.assertEqual(result['best_group_count'],3)
-        self.assertEqual(result['greedy']['stop_reason'],'compile_budget')
+            result=optimize_async(paths,CompilerOnlyChecker(),['compiler'],initializer='greedy',anneal=False,)
+        self.assertEqual(result['compile_calls'],7)
+        self.assertEqual(result['best_group_count'],1)
+        self.assertEqual(result['greedy']['stop_reason'],'completed')
         self.assertEqual(sorted(p for g in result['best_groups'] for p in g),sorted(map(str,paths)))
         self.assertTrue(result['verified'])
 
@@ -55,7 +55,7 @@ class GreedyTests(unittest.TestCase):
         initial=(tuple(paths[:2]),tuple(paths[2:]))
         with patch('jumbo_helper.verification.compile_group',return_value=Compilation('pass',0,'')):
             result=optimize_async(paths,CompilerOnlyChecker(),['compiler'],initializer='greedy',initial_groups=initial,
-                                  anneal=True,max_compiles=3)
+                                  anneal=True,)
         self.assertEqual(result['initial_group_count'],2)
         self.assertEqual(result['anneal_initial_group_count'],1)
         self.assertEqual(result['best_group_count'],1)
@@ -71,7 +71,7 @@ class GreedyTests(unittest.TestCase):
         paths=[(Path('/tmp/greedy')/str(i)).resolve() for i in range(3)]
         rejected=[]
         with patch('jumbo_helper.verification.compile_group',return_value=Compilation('pass',0,'')):
-            result=optimize_async(paths,Reject(),['compiler'],initializer='greedy',anneal=False,max_compiles=10,
+            result=optimize_async(paths,Reject(),['compiler'],initializer='greedy',anneal=False,
                                   on_rejection=lambda g,status:rejected.append((g,status)))
         self.assertEqual(result['best_group_count'],3)
         self.assertEqual(result['compile_calls'],3)
@@ -101,7 +101,7 @@ class GreedyTests(unittest.TestCase):
             return Compilation('pass',0,'')
         with patch('jumbo_helper.verification.compile_group',side_effect=compile_):
             result=optimize_async(paths,CompilerOnlyChecker(),['compiler'],initializer='greedy',anneal=False,
-                                  workers=8,max_compiles=17)
+                                  workers=8,)
         self.assertEqual(result['best_group_count'],1)
         self.assertEqual(result['greedy']['peak_active_compiles'],8)
         self.assertEqual(result['greedy']['processed_sources'],9)
@@ -129,7 +129,7 @@ class GreedyTests(unittest.TestCase):
         with patch('jumbo_helper.verification.compile_group',side_effect=compile_) as compiler, patch(
                 'jumbo_helper.async_anneal.neighbor',return_value=(((b,a,c),),'reorder')):
             result=optimize_async([a,b,c],CompilerOnlyChecker(),['compiler'],initializer='greedy',
-                                  anneal=True,iterations=1,max_compiles=20)
+                                  anneal=True,iterations=1,)
         self.assertEqual(result['anneal_initial_group_count'],2)
         self.assertEqual(result['best_groups'],[[str(p) for p in [b,a,c]]])
         self.assertEqual(result['stats']['attempted'],1)

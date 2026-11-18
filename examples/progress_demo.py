@@ -51,12 +51,15 @@ def main():
     config.write_text(json.dumps({'sources':[f'{i:03}.cpp' for i in range(args.files)],'compiler':wrapper,
                                   'working_directory':'.','timeout_seconds':args.delay+60}),encoding='utf-8')
     print(f'DEMO: {args.files} files, {args.jobs} workers, {args.delay:g}s artificial delay per compile.',flush=True)
-    print(f'Initial verification alone takes at least {math.ceil(args.files/args.jobs)*args.delay:g}s. Not a performance measurement.',flush=True)
+    if args.initializer=='split':
+        print('Upfront checks are skipped; start by compiling the whole range. Not a performance measurement.',flush=True)
+    else:
+        print(f'Initial verification alone takes at least {math.ceil(args.files/args.jobs)*args.delay:g}s. Not a performance measurement.',flush=True)
     print(f'Log: {output/"run.log"}\nResult: {output/"result.json"}',flush=True)
     sys.argv=['jumbo_helper','--config',str(config),'--checker','compiler','--optimize','--jobs',str(args.jobs),
               '--initializer',args.initializer,'--anneal',args.anneal,
               '--search-seconds',str(args.search_seconds),'--iterations','1000000000',
-              '--max-compiles',str(args.files+24),'--console',args.console,'--progress-interval','1',
+              '--console',args.console,'--progress-interval','1',
               '--result-file',str(output/'result.json'),'--log-file',str(output/'run.log')]
     return run()
 

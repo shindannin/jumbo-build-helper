@@ -108,7 +108,7 @@ def main():
     def improved(event):
         print('best',event,flush=True)
     report['result'] = optimize_async(paths,fast,compiler,seed=args.seed,iterations=200000,
-        seconds=args.seconds,max_compiles=len(paths)+2000,workers=args.jobs,compile_timeout=180,
+        seconds=args.seconds,workers=args.jobs,compile_timeout=180,
         failure_log=failure_log,on_improvement=improved)
     save()
     print('search done',report['result']['best_group_count'],flush=True)

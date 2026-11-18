@@ -15,7 +15,7 @@ class RangeInitializerTests(unittest.TestCase):
         def compile_(group,*args):return Compilation('pass' if predicate(tuple(group)) else 'fail',0,'test')
         with patch('jumbo_helper.verification.compile_group',side_effect=compile_):
             return optimize_async(paths,CompilerOnlyChecker(),['compiler'],initializer=mode,anneal=False,
-                                  max_compiles=kwargs.pop('max_compiles',1000),**kwargs)
+                                  initial_check='on',**kwargs)
 
     def test_all_compatible_reduces_compiles(self):
         paths=self.paths(64)
@@ -43,16 +43,15 @@ class RangeInitializerTests(unittest.TestCase):
             self.assertEqual(result['best_group_count'],1)
             self.assertTrue(any(len(c['sources'])==8 and c['status']=='pass' for c in result['checks']))
 
-    def test_budget_falls_back_to_verified_groups(self):
+    def test_all_ranges_complete_without_a_compile_cap(self):
         paths=self.paths(11)
         for mode in ['bisect','split']:
-            for budget in [11,12,14]:
-                result=self.run_mode(mode,paths,lambda g:len(g)<=3,max_compiles=budget)
-                self.assertLessEqual(result['compile_calls'],budget)
-                self.assertTrue(result['verified'])
-                self.assertEqual([p for g in result['best_groups'] for p in g],list(map(str,paths)))
-                actual={tuple(c['sources']):c['status'] for c in result['checks']}
-                self.assertTrue(all(actual[tuple(g)]=='pass' for g in result['best_groups']))
+            result=self.run_mode(mode,paths,lambda g:len(g)<=3)
+            self.assertGreater(result['compile_calls'],len(paths))
+            self.assertTrue(result['verified'])
+            self.assertEqual([p for g in result['best_groups'] for p in g],list(map(str,paths)))
+            actual={tuple(c['sources']):c['status'] for c in result['checks']}
+            self.assertTrue(all(actual[tuple(g)]=='pass' for g in result['best_groups']))
 
     def test_split_cleanup_tests_odd_boundaries(self):
         a,b,c,d=self.paths(4)
@@ -70,7 +69,7 @@ class RangeInitializerTests(unittest.TestCase):
                     barrier.wait(timeout=5)
                 return Compilation('pass' if mode=='bisect' or len(group)<=32 else 'fail',0,'')
             with patch('jumbo_helper.verification.compile_group',side_effect=compile_):
-                result=optimize_async(paths,CompilerOnlyChecker(),['compiler'],initializer=mode,anneal=False,max_compiles=1000)
+                result=optimize_async(paths,CompilerOnlyChecker(),['compiler'],initializer=mode,anneal=False,)
             self.assertEqual(result['initialization']['peak_active_compiles'],8)
 
     def test_resume_then_annealing_reuses_initial_checks(self):
@@ -78,7 +77,7 @@ class RangeInitializerTests(unittest.TestCase):
         for mode in ['bisect','split']:
             with patch('jumbo_helper.verification.compile_group',return_value=Compilation('pass',0,'')):
                 result=optimize_async(paths,CompilerOnlyChecker(),['compiler'],initializer=mode,
-                                      initial_groups=initial,max_compiles=3,anneal=True)
+                                      initial_groups=initial,anneal=True)
             self.assertEqual(result['best_group_count'],1)
             self.assertEqual(result['compile_calls'],3)
             self.assertEqual(result['initialization']['processed_sources'],6)

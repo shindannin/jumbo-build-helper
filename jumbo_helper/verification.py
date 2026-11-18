@@ -12,9 +12,9 @@ from .anneal import VerificationError
 
 
 class AsyncVerifier:
-    def __init__(self, compiler, workers, budget, timeout, fast, failure_log=None, on_event=None):
+    def __init__(self, compiler, workers, timeout, fast, failure_log=None, on_event=None):
         if workers<1:raise ValueError('workers must be positive')
-        self.compiler=list(compiler);self.workers=workers;self.budget=budget;self.timeout=timeout
+        self.compiler=list(compiler);self.workers=workers;self.timeout=timeout
         self.fast=fast;self.failure_log=Path(failure_log) if failure_log else None
         self.on_event=on_event
         self.pool=ThreadPoolExecutor(max_workers=workers)
@@ -36,7 +36,7 @@ class AsyncVerifier:
 
     def submit(self,group,*,predicted=False):
         if group in self.actual or group in self.running:return False
-        if self.started>=self.budget or len(self.running)>=self.workers:return False
+        if len(self.running)>=self.workers:return False
         self.running[group]=(self.pool.submit(self._compile,group),predicted and getattr(self.fast,'is_approximate',True))
         self.started+=1
         return True
@@ -86,7 +86,7 @@ class AsyncVerifier:
         remaining=iter(groups);next_group=next(remaining,None)
         while next_group is not None or self.running:
             while next_group is not None and len(self.running)<self.workers:
-                if not self.submit(next_group):raise VerificationError('initial compile budget exhausted')
+                if not self.submit(next_group):raise VerificationError('could not submit initial verification')
                 next_group=next(remaining,None)
             self.poll(block=True)
         if any(self.actual[g]!='pass' for g in groups):
