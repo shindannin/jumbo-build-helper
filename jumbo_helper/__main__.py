@@ -20,6 +20,7 @@ from .config import compiler_command, arguments, CompilerOnlyChecker
 from .profile_cache import ProfileCache
 from .progress import ProgressLog
 from .resume import load_best
+from .rejection_audit import RejectionAudit
 
 
 def main() -> int:
@@ -45,6 +46,8 @@ def main() -> int:
     parser.add_argument('--log-file', type=Path, default=Path('out/run.log'), help='append progress and full compiler diagnostics as UTF-8 (default: out/run.log)')
     parser.add_argument('--progress-interval', type=float, default=10, help='heartbeat interval in seconds (default: 10)')
     parser.add_argument('--console', choices=['auto','live','scroll'], default='auto', help='auto/live: one-line status on a terminal; scroll: detailed console log (files always keep full logs)')
+    parser.add_argument('--audit-rejections',type=int,default=0,metavar='N',help='sample up to N distinct heuristic-rejected groups and compile them after search (extra budget)')
+    parser.add_argument('--audit-log',type=Path,default=Path('out/rejection-audit.jsonl'),help='append sampled and checked rejection cases as JSONL')
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--iterations", type=int, default=20000)
     parser.add_argument("--search-seconds", type=float, default=30)
@@ -66,10 +69,12 @@ def main() -> int:
         parser.error("--output-dir requires --optimize")
     if args.resume and not args.optimize:
         parser.error('--resume requires --optimize')
+    if args.audit_rejections<0 or (args.audit_rejections and (not args.optimize or args.checker!='indexed')):
+        parser.error('--audit-rejections must be nonnegative and requires --optimize --checker indexed')
     original_directory=Path.cwd()
     run_started=time.perf_counter()
     progress=None
-    for name in ['config','output_dir','failure_log','result_file','profile_cache','working_directory','log_file','resume']:
+    for name in ['config','output_dir','failure_log','result_file','profile_cache','working_directory','log_file','resume','audit_log']:
         value=getattr(args,name)
         if value is not None:setattr(args,name,value.resolve())
     def emit(value):
@@ -85,6 +90,8 @@ def main() -> int:
             raise ValueError('--log-file must differ from config, result-file and failure-log')
         if args.resume and args.resume in [args.log_file,args.result_file,args.failure_log]:
             raise ValueError('--resume must differ from log-file, result-file and failure-log; preserve the previous result')
+        if args.audit_rejections and args.audit_log in [args.config,args.result_file,args.log_file,args.failure_log,args.resume]:
+            raise ValueError('--audit-log must differ from other inputs and logs')
         if not args.print_config:progress=ProgressLog(args.log_file,args.progress_interval,args.console)
         if args.output_dir and args.output_dir.exists():
             raise ValueError('output directory already exists: '+str(args.output_dir))
@@ -129,11 +136,13 @@ def main() -> int:
                   'timeout_seconds':timeout,'max_compiles':budget,'start_temperature':args.start_temperature,'end_temperature':args.end_temperature}
         settings['resume']=str(args.resume) if args.resume else None
         settings['initial_group_count']=initial_count
+        settings['audit_rejections']=args.audit_rejections
         if args.print_config:
             emit(settings);return 0
         os.chdir(directory)
         progress.write('CONFIG '+json.dumps(settings,ensure_ascii=False))
         progress.write('LOG FILE '+str(args.log_file))
+        progress.set_totals(initial_count,len(sources))
         if args.optimize:
             progress.write(f'START sources={len(sources)}, initial_groups={initial_count} '
                            + (f'(resume from {args.resume}; reverify with current settings)' if args.resume else '(one source per group)'))
@@ -151,8 +160,10 @@ def main() -> int:
                     profile=cache.load(path)
                     if profile:
                         checker.profiles[path]=profile;cache_hits+=1
+                        progress.analysis_completed(len(checker.profiles))
                         progress.write('ANALYSIS CACHE HIT '+str(path))
             def prepared(profile):
+                progress.analysis_completed(len(checker.profiles))
                 progress.write(f'ANALYSIS PASS {len(checker.profiles)}/{len(sources)} ({profile.elapsed_seconds:.2f}s) {profile.path}')
                 progress.phase(f'Clang analysis {len(checker.profiles)}/{len(sources)}')
                 if cache:cache.save(profile)
@@ -163,6 +174,7 @@ def main() -> int:
         hybrid = HybridChecker(checker, config.get("frontend")) if args.hybrid else None
         fast = CompilerOnlyChecker() if analyzer is None else FastChecker(checker) if not args.hybrid and not args.conservative else None
         if args.optimize:
+            audit=RejectionAudit(args.audit_rejections,args.audit_log) if args.audit_rejections else None
             result = optimize_async(list(sources.values()), fast, command, seed=args.seed,
                               iterations=args.iterations, seconds=args.search_seconds,
                               max_compiles=budget, compile_timeout=timeout,
@@ -170,6 +182,7 @@ def main() -> int:
                               workers=args.jobs, failure_log=args.failure_log,on_event=progress.event,on_phase=progress.phase,
                               on_progress=progress.update_search,
                               initial_groups=initial_groups,
+                              on_rejection=audit.offer if audit else None,
                               on_improvement=lambda event:progress.write(f"BEST {event['groups']} groups, iteration={event['iteration']}"))
             result["preparation_seconds"] = preparation_wall
             result["preparation_worker_seconds"] = sum(p.elapsed_seconds for p in checker.profiles.values()) if checker else 0
@@ -177,6 +190,8 @@ def main() -> int:
             result['configuration']=settings
             result['cache_hits']=cache_hits
             result['approximate_checker_used']=checker is not None
+            if audit:
+                result['rejection_audit']=audit.run(fast,command,args.jobs,timeout,progress)
             if args.output_dir:
                 result['jumbo_files']=[str(p) for p in export_partition(result,args.output_dir,command)]
             result['run_seconds']=time.perf_counter()-run_started

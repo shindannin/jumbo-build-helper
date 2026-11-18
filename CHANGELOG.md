@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.4 — progress bars, slow console demo, and false-rejection auditing
+
+- Show phase-specific progress bars with independent live refresh.
+- Display failed compilation/analysis diagnostics immediately in live mode while
+  keeping normal details in the log file.
+- Add a slow real-compilation demo with optional collision cases for UI inspection.
+- Add opt-in `--audit-rejections N` to collect heuristic rejections and check them
+  with bounded extra compilation after search; save reasons and diagnostics as JSONL.
+
 ## 0.2.3 — restart from a previous best and live console status
 
 - Add `--resume RESULT.json` to start a new annealing run from saved best groups.

@@ -20,6 +20,19 @@ binaries, integration, support, or additional features, while respecting these
 rights. This repository does not implement payment collection, license keys,
 or restrictions on the MIT-covered implementation.
 
+## 0.2.4 progress and rejection-audit validation
+
+- Linux suite: 85 passed, one Windows-only skip (86 tests).
+- Windows: eight progress tests, six toolchain tests (one GCC-only skip), and two
+  rejection-audit tests passed. The audit tests include an injected heuristic false
+  rejection that real Clang compilation disproves, without changing the saved best.
+- Native MSVC: audited five rejected groups, confirming five compilation failures;
+  all cases retained reasons, diagnostics and source/dependency metadata as JSONL.
+- The default 48-source MSVC demo took about 30 seconds (about 20 seconds initial
+  verification), with artificial three-second delays and eight workers.
+- Linux PTY tests verified bars with no normal-output scrolling, plus visible real
+  GCC collision diagnostics in the collision demo.
+
 ## 0.2.3 resume and console validation
 
 - Linux: 82 passed, one Windows-only skip (83 tests).

@@ -18,6 +18,11 @@ class ProgressLog:
         self.completed = 0
         self.failed = 0
         self.search = None
+        self.search_updated = 0.0
+        self.initial_total = 0
+        self.analysis_total = 0
+        self.analysis_done = 0
+        self.kind = 'working'
         self.live = console != 'scroll' and sys.stderr.isatty()
         self.finished = False
         self.last_render = 0.0
@@ -35,7 +40,11 @@ class ProgressLog:
             line = f'[{time.monotonic()-self.started:8.1f}s] {message}\n'
             self.output.write(line)
             self.output.flush()
-            if self.live and not message.startswith(('SUMMARY','DONE','ERROR')):
+            if self.live and message.startswith(('COMPILE FAIL','COMPILE TIMEOUT','COMPILE ERROR','ANALYSIS FAIL','AUDIT FALSE_REJECTION')):
+                self._clear_line()
+                self._console(line)
+                if not self.finished:self._render(force=True)
+            elif self.live and not message.startswith(('SUMMARY','DONE','ERROR')):
                 if not self.finished:self._render()
             else:
                 if self.live:self.finish_display()
@@ -51,50 +60,91 @@ class ProgressLog:
         now=time.monotonic()
         if not force and now-self.last_render<.1:return
         self.last_render=now
-        try:width=max(1,os.get_terminal_size(sys.stderr.fileno()).columns-1)
+        try:width=max(1,(os.get_terminal_size(sys.stderr.fileno()).columns or 80)-1)
         except (OSError,ValueError,AttributeError):width=79
         groups=(f" cur={self.search['current_groups']} best={self.search['best_groups']}"
                 if self.search else '')
-        stage=self.stage
-        for prefix,label in [('annealing:','search'),('initial verification:','initial compile'),
-                             ('waiting for candidate','candidate compile'),('building checker','index')]:
-            if stage.startswith(prefix):stage=label;break
-        text=(f'{now-self.started:.0f}s {stage[:24]}{groups} '
-              f'jobs={len(self.active)} done={self.completed} fail={self.failed}')
+        bar,detail=self._bar(now)
+        text=(f'{now-self.started:.0f}s {self.kind} {bar}{detail}{groups} '
+              f'run={len(self.active)} fail={self.failed}')
         if self.search:text+=f" n={self.search['attempted']}"
         # ASCII status ensures byte/character widths agree even in legacy Windows consoles.
         text=text.encode('ascii',errors='backslashreplace').decode()
         self.line_width=width
         self._console('\r'+text[:width].ljust(width))
 
+    def set_totals(self, initial, analysis):
+        with self.lock:
+            self.initial_total=initial
+            self.analysis_total=analysis
+
+    def analysis_completed(self, count):
+        with self.lock:
+            self.analysis_done=count
+
+    def _bar(self, now):
+        fraction=None;detail=''
+        if self.kind=='initial' and self.initial_total:
+            fraction=self.completed/self.initial_total
+            detail=f' {self.completed}/{self.initial_total}'
+        elif self.kind=='analysis' and self.analysis_total:
+            fraction=self.analysis_done/self.analysis_total
+            detail=f' {self.analysis_done}/{self.analysis_total}'
+        elif self.kind=='search' and self.search and 'search_limit_seconds' in self.search:
+            elapsed=self.search['search_elapsed_seconds']+max(0,now-self.search_updated)
+            fraction=max(self.search['attempted']/self.search['iteration_limit'],
+                         elapsed/self.search['search_limit_seconds'])
+        if fraction is None:
+            # Unknown remaining work (index construction / final verification).
+            position=int((now-self.started)*5)%10
+            return '['+' '*position+'>'+ ' '*(9-position)+'] --%',detail
+        fraction=max(0,min(1,fraction));filled=int(fraction*10)
+        return '['+'#'*filled+'-'*(10-filled)+f'] {int(fraction*100):3d}%',detail
+
     def finish_display(self):
         with self.lock:
             if self.live and not self.finished:
-                self._console('\r'+' '*self.line_width+'\r')
+                self._clear_line()
             self.finished=True
+
+    def _clear_line(self):
+        self._console('\r'+' '*self.line_width+'\r')
 
     def phase(self, message):
         with self.lock:
             self.stage = message
+            for prefix,kind in [('Clang','analysis'),('initial verification:','initial'),
+                                ('annealing:','search'),('waiting for candidate','verify'),
+                                ('rejection audit:','audit'),
+                                ('building checker','index')]:
+                if message.startswith(prefix):self.kind=kind;break
+            else:self.kind='working'
             self.write('PHASE ' + message)
+            if self.live and not self.finished:self._render(force=True)
 
     def event(self, event):
         with self.lock:
             sources = tuple(event['sources'])
             if event['event'] == 'compile_start':
                 self.active[sources] = time.monotonic()
-                self.write('COMPILE START\n  ' + '\n  '.join(sources))
+                self.write('COMPILE START'+(' ['+event['purpose']+']' if event.get('purpose') else '')+'\n  ' + '\n  '.join(sources))
             else:
                 self.active.pop(sources, None)
                 self.completed += 1
                 self.failed += event['status'] != 'pass'
-                self.write(f"COMPILE {event['status'].upper()} ({event['seconds']:.2f}s)\n  "
+                self.write(f"COMPILE {event['status'].upper()} ({event['seconds']:.2f}s)"
+                           +(' ['+event['purpose']+']' if event.get('purpose') else '')+'\n  '
                            + '\n  '.join(sources)
                            + ('\n' + event['diagnostics'].rstrip() if event['diagnostics'] else ''))
 
     def _heartbeat(self):
-        while not self.stop.wait(self.interval):
+        next_log=time.monotonic()+self.interval
+        while not self.stop.wait(min(.2,self.interval)):
             with self.lock:
+                now=time.monotonic()
+                if self.live and not self.finished:self._render()
+                if now<next_log:continue
+                next_log=now+self.interval
                 detail = ''.join(f'\n  running {time.monotonic()-start:.1f}s: ' + ', '.join(paths)
                                  for paths, start in self.active.items())
                 search = (f"; initial={self.search['initial_groups']}, current(provisional)={self.search['current_groups']}, "
@@ -107,6 +157,7 @@ class ProgressLog:
     def update_search(self, snapshot):
         with self.lock:
             self.search = dict(snapshot)
+            self.search_updated=time.monotonic()
             if self.live and not self.finished:self._render()
 
     def summary(self, result):
@@ -130,6 +181,11 @@ class ProgressLog:
             f"  Stop reason: {result['stop_reason']}; verified={result['verified']}",
             f'  Full log: {self.log_path}',
         ]))
+        if 'rejection_audit' in result:
+            audit=result['rejection_audit']
+            self.write(f"SUMMARY audit: extra_compiles={audit['compile_calls']}, false_rejections={audit['false_rejection']}, "
+                       f"confirmed_rejections={audit['confirmed_rejection']}, inconclusive={audit['inconclusive']}, "
+                       f"wall={audit['seconds']:.2f}s; log={audit['log_file']}")
 
     def close(self):
         self.stop.set()

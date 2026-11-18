@@ -15,7 +15,7 @@ from jumbo_helper.progress import ProgressLog
 
 
 class ProgressTests(unittest.TestCase):
-    def test_live_console_keeps_details_in_file_without_scrolling(self):
+    def test_live_console_suppresses_success_but_displays_errors(self):
         class Terminal(io.StringIO):
             def isatty(self):return True
         with tempfile.TemporaryDirectory() as directory, contextlib.redirect_stderr(Terminal()) as screen:
@@ -24,15 +24,39 @@ class ProgressTests(unittest.TestCase):
             try:
                 log.phase('initial verification: 2 sources')
                 log.event({'event':'compile_start','sources':['a.cpp']})
+                self.assertNotIn('\n',screen.getvalue())
                 log.event({'event':'compile_end','sources':['a.cpp'],'status':'fail',
                            'seconds':1,'diagnostics':'error C2065: full diagnostic\nsecond line'})
                 log._render(force=True)
-                self.assertNotIn('\n',screen.getvalue())
                 self.assertIn('fail=1',screen.getvalue())
-                self.assertNotIn('error C2065',screen.getvalue())
+                self.assertIn('error C2065',screen.getvalue())
+                self.assertIn('a.cpp',screen.getvalue())
+                self.assertFalse(log.finished)
                 self.assertIn('error C2065',path.read_text(encoding='utf-8'))
+                log.event({'event':'compile_end','sources':['b.cpp'],'status':'pass','seconds':1,'diagnostics':'success detail'})
+                self.assertNotIn('success detail',screen.getvalue())
+                self.assertIn('success detail',path.read_text(encoding='utf-8'))
                 log.write('DONE verified=True')
                 self.assertIn('DONE verified=True\n',screen.getvalue())
+            finally:log.close()
+
+    def test_bars_use_phase_work_and_search_budget_not_solution_quality(self):
+        with tempfile.TemporaryDirectory() as directory, contextlib.redirect_stderr(io.StringIO()):
+            log=ProgressLog(Path(directory)/'run.log',interval=60)
+            try:
+                log.set_totals(8,20)
+                log.phase('Clang preparation: 20 sources')
+                log.analysis_completed(5)
+                self.assertEqual(log._bar(time.monotonic()),('[##--------]  25%',' 5/20'))
+                log.phase('initial verification: 8 groups')
+                log.completed=4
+                self.assertEqual(log._bar(time.monotonic()),('[#####-----]  50%',' 4/8'))
+                log.phase('annealing: initial best=8 groups')
+                log.update_search({'current_groups':1,'best_groups':8,'attempted':25,
+                                   'iteration_limit':100,'search_limit_seconds':10,'search_elapsed_seconds':5})
+                self.assertIn('50%',log._bar(log.search_updated)[0])
+                log.phase('waiting for candidate verification')
+                self.assertIn('--%',log._bar(time.monotonic())[0])
             finally:log.close()
 
     def test_redirected_live_mode_uses_plain_log(self):

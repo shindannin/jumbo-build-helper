@@ -16,7 +16,7 @@ def split_failed_groups(state, actual):
 
 def optimize_async(paths,fast,compiler,*,seed=0,iterations=100000,seconds=90,
                    start_temperature=1.442695,end_temperature=0.02,max_compiles=500,
-                   compile_timeout=120,workers=8,failure_log=None,on_improvement=None,on_event=None,on_phase=None,on_progress=None,initial_groups=None):
+                   compile_timeout=120,workers=8,failure_log=None,on_improvement=None,on_event=None,on_phase=None,on_progress=None,initial_groups=None,on_rejection=None):
     paths=tuple(Path(p).resolve() for p in paths)
     if not paths or len(set(paths))!=len(paths):raise ValueError('distinct sources required')
     initial=validate_partition(initial_groups,paths) if initial_groups is not None else tuple((p,) for p in paths)
@@ -43,7 +43,9 @@ def optimize_async(paths,fast,compiler,*,seed=0,iterations=100000,seconds=90,
         if force or now>=next_report:
             on_progress({'initial_groups':len(initial),'current_groups':len(current),
                          'best_groups':len(best),'attempted':stats['attempted'],
-                         'accepted':stats['accepted'],'temperature':temperature})
+                         'accepted':stats['accepted'],'temperature':temperature,
+                         'iteration_limit':iterations,'search_limit_seconds':seconds,
+                         'search_elapsed_seconds':now-search_start})
             next_report=now+1.0
     def settle():
         nonlocal pending,best,current,history,processed_checks
@@ -119,7 +121,10 @@ def optimize_async(paths,fast,compiler,*,seed=0,iterations=100000,seconds=90,
                 if g not in quick:
                     ts=time.perf_counter();quick[g]=check_status(list(g))
                     quick_seconds+=time.perf_counter()-ts;stats['quick_calls']+=1
-                if quick[g]!='pass':stats['fast_rejected']+=1;feasible=False;break
+                if quick[g]!='pass':
+                    stats['fast_rejected']+=1;feasible=False
+                    if on_rejection:on_rejection(g,quick[g])
+                    break
             if not feasible:continue
             current=candidate;stats['accepted']+=1
             stats['accepted_worse']+=int(delta>0);stats['accepted_equal']+=int(delta==0)
