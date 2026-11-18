@@ -10,7 +10,7 @@ from jumbo_helper.config import CompilerOnlyChecker
 
 
 class GreedyTests(unittest.TestCase):
-    def test_parallel_first_fit_matches_serial_despite_completion_order(self):
+    def test_parallel_contiguous_merging_matches_serial_despite_completion_order(self):
         paths=[(Path('/tmp/greedy')/str(i)).resolve() for i in range(4)]
         outputs=[]
         for workers in [1,8]:
@@ -21,8 +21,8 @@ class GreedyTests(unittest.TestCase):
                     active+=1
                     if len(group)>1:peak=max(peak,active)
                 try:
-                    # Candidate for the first bin completes later than the second bin.
-                    time.sleep(.02 if paths[0] in group else .002)
+                    # The first extension completes later than speculative longer ones.
+                    time.sleep(.02 if len(group)==2 else .002)
                     return Compilation('fail' if paths[0] in group and paths[1] in group else 'pass',0,'')
                 finally:
                     with lock:active-=1
@@ -38,7 +38,7 @@ class GreedyTests(unittest.TestCase):
             outputs.append(result['best_groups'])
             if workers==8:self.assertGreater(peak,1)
         self.assertEqual(outputs[0],outputs[1])
-        self.assertEqual(outputs[0],[[str(paths[i]) for i in [0,2,3]],[str(paths[1])]])
+        self.assertEqual(outputs[0],[[str(paths[0])],[str(paths[i]) for i in [1,2,3]]])
 
     def test_budget_preserves_verified_unprocessed_items(self):
         paths=[(Path('/tmp/greedy')/str(i)).resolve() for i in range(4)]
@@ -61,6 +61,8 @@ class GreedyTests(unittest.TestCase):
         self.assertEqual(result['best_group_count'],1)
         self.assertEqual(result['compile_calls'],3)
         self.assertEqual(result['stop_reason'],'one_group')
+        self.assertEqual(result['greedy']['processed_sources'],4)
+        self.assertEqual(result['greedy']['completed_items'],2)
 
     def test_indexed_rejection_is_auditable_without_compiling_that_candidate(self):
         class Reject:
@@ -73,8 +75,52 @@ class GreedyTests(unittest.TestCase):
                                   on_rejection=lambda g,status:rejected.append((g,status)))
         self.assertEqual(result['best_group_count'],3)
         self.assertEqual(result['compile_calls'],3)
-        self.assertEqual(result['greedy']['fast_rejected'],3)
-        self.assertEqual(len(rejected),3)
+        self.assertEqual(result['greedy']['fast_rejected'],2)
+        self.assertEqual(len(rejected),2)
+
+    def test_larger_speculative_success_cannot_override_earlier_failure(self):
+        a,b,c=[(Path('/tmp/greedy')/str(i)).resolve() for i in range(3)]
+        def compile_(group,*args):
+            return Compilation('fail' if tuple(group)==(a,b) else 'pass',0,'')
+        snapshots=[]
+        with patch('jumbo_helper.verification.compile_group',side_effect=compile_):
+            result=optimize_async([a,b,c],CompilerOnlyChecker(),['compiler'],initializer='greedy',anneal=False,
+                                  workers=8,on_progress=snapshots.append)
+        self.assertEqual(result['best_groups'],[[str(a)],[str(b),str(c)]])
+        self.assertEqual(result['greedy']['discarded_candidates'],1)
+        greedy=[s for s in snapshots if 'greedy_groups' in s]
+        self.assertEqual([s['greedy_done'] for s in greedy],[1,2,3,3])
+        self.assertEqual(greedy[-1]['greedy_total'],3)
+        self.assertEqual(greedy[-1]['greedy_groups'],2)
+
+    def test_eight_workers_are_used_even_for_one_growing_group(self):
+        paths=[(Path('/tmp/greedy')/str(i)).resolve() for i in range(9)]
+        barrier=threading.Barrier(8)
+        def compile_(group,*args):
+            if len(group)>1:barrier.wait(timeout=5)
+            return Compilation('pass',0,'')
+        with patch('jumbo_helper.verification.compile_group',side_effect=compile_):
+            result=optimize_async(paths,CompilerOnlyChecker(),['compiler'],initializer='greedy',anneal=False,
+                                  workers=8,max_compiles=17)
+        self.assertEqual(result['best_group_count'],1)
+        self.assertEqual(result['greedy']['peak_active_compiles'],8)
+        self.assertEqual(result['greedy']['processed_sources'],9)
+        self.assertEqual(result['greedy']['formed_groups'],1)
+
+    def test_progress_advances_before_later_speculative_jobs_finish(self):
+        paths=[(Path('/tmp/greedy')/str(i)).resolve() for i in range(3)]
+        progress_seen=threading.Event()
+        def compile_(group,*args):
+            if len(group)==3 and not progress_seen.wait(2):
+                raise AssertionError('progress was held until the entire batch completed')
+            return Compilation('pass',0,'')
+        def update(snapshot):
+            if snapshot.get('greedy_done')==2:progress_seen.set()
+        with patch('jumbo_helper.verification.compile_group',side_effect=compile_):
+            result=optimize_async(paths,CompilerOnlyChecker(),['compiler'],initializer='greedy',anneal=False,
+                                  workers=2,on_progress=update)
+        self.assertTrue(progress_seen.is_set())
+        self.assertEqual(result['best_group_count'],1)
 
     def test_annealing_refines_greedy_result_without_new_baseline(self):
         a,b,c=[(Path('/tmp/greedy')/str(i)).resolve() for i in range(3)]

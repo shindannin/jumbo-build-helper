@@ -18,6 +18,8 @@ def main():
     parser.add_argument('--jobs',type=int,default=8)
     parser.add_argument('--search-seconds',type=float,default=8)
     parser.add_argument('--console',choices=['auto','live','scroll'],default='auto')
+    parser.add_argument('--initializer',choices=['single','greedy'],default='single')
+    parser.add_argument('--anneal',choices=['on','off'],default='on')
     parser.add_argument('--output-root',type=Path,default=Path('out/progress-demo'))
     parser.add_argument('--collision',action='store_true',help='include real collisions to inspect error display')
     parser.add_argument('--worker',action='store_true',help=argparse.SUPPRESS)
@@ -52,6 +54,7 @@ def main():
     print(f'Initial verification alone takes at least {math.ceil(args.files/args.jobs)*args.delay:g}s. Not a performance measurement.',flush=True)
     print(f'Log: {output/"run.log"}\nResult: {output/"result.json"}',flush=True)
     sys.argv=['jumbo_helper','--config',str(config),'--checker','compiler','--optimize','--jobs',str(args.jobs),
+              '--initializer',args.initializer,'--anneal',args.anneal,
               '--search-seconds',str(args.search_seconds),'--iterations','1000000000',
               '--max-compiles',str(args.files+24),'--console',args.console,'--progress-interval','1',
               '--result-file',str(output/'result.json'),'--log-file',str(output/'run.log')]

@@ -64,10 +64,12 @@ class ProgressLog:
         except (OSError,ValueError,AttributeError):width=79
         groups=(f" cur={self.search['current_groups']} best={self.search['best_groups']}"
                 if self.search else '')
+        if self.kind=='greedy' and self.search and 'greedy_groups' in self.search:
+            groups=f" groups={self.search['greedy_groups']}"
         bar,detail=self._bar(now)
         text=(f'{now-self.started:.0f}s {self.kind} {bar}{detail}{groups} '
               f'run={len(self.active)} fail={self.failed}')
-        if self.search:text+=f" n={self.search['attempted']}"
+        if self.search and self.kind!='greedy':text+=f" n={self.search['attempted']}"
         # ASCII status ensures byte/character widths agree even in legacy Windows consoles.
         text=text.encode('ascii',errors='backslashreplace').decode()
         self.line_width=width
@@ -96,7 +98,7 @@ class ProgressLog:
                          elapsed/self.search['search_limit_seconds'])
         elif self.kind=='greedy' and self.search and 'greedy_total' in self.search:
             fraction=self.search['greedy_done']/self.search['greedy_total']
-            detail=f" {self.search['greedy_done']}/{self.search['greedy_total']}"
+            detail=f" files={self.search['greedy_done']}/{self.search['greedy_total']}"
         if fraction is None:
             # Unknown remaining work (index construction / final verification).
             position=int((now-self.started)*5)%10
@@ -155,6 +157,9 @@ class ProgressLog:
                           f"best(verified)={self.search['best_groups']}, neighbors={self.search['attempted']}, "
                           f"accepted={self.search['accepted']}, temperature={self.search['temperature']:.6g}"
                           if self.search else '')
+                if self.kind=='greedy' and self.search and 'greedy_groups' in self.search:
+                    search=(f"; files={self.search['greedy_done']}/{self.search['greedy_total']}, "
+                            f"formed_groups={self.search['greedy_groups']}")
                 self.write(f'WORKING {self.stage}{search}; compile completed={self.completed}, '
                            f'failed={self.failed}, active={len(self.active)}' + detail)
 
@@ -187,7 +192,11 @@ class ProgressLog:
             f'  Full log: {self.log_path}',
         ]))
         if result.get('greedy'):
-            self.write('SUMMARY greedy: '+', '.join(f'{key}={value}' for key,value in result['greedy'].items()))
+            g=result['greedy']
+            self.write(f"SUMMARY greedy: files={g['processed_sources']}/{g['total_sources']}, formed_groups={g['formed_groups']}, "
+                       f"merged={g['merged']}, attempts={g['attempted']}, fast_rejected={g['fast_rejected']}, "
+                       f"compile_calls={g['compile_calls']}, peak_parallel={g['peak_active_compiles']}, "
+                       f"discarded_lookahead={g['discarded_candidates']}, stop={g['stop_reason']}")
         if 'rejection_audit' in result:
             audit=result['rejection_audit']
             self.write(f"SUMMARY audit: extra_compiles={audit['compile_calls']}, false_rejections={audit['false_rejection']}, "

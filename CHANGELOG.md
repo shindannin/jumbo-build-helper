@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.1 — contiguous greedy partitions and parallel lookahead
+
+- Change greedy initialization to cut at the first failed extension and start the
+  next group at that file; never revisit earlier groups.
+- Verify consecutive extensions in parallel, but ignore later speculative results
+  after the first failure, even if a longer extension compiled successfully.
+- Display processed/total source counts, formed groups, active compiles and measured
+  greedy peak parallelism; expose greedy mode in the slow console demo.
+
 ## 0.3.0 — parallel ordered greedy initialization
 
 - Add `--initializer greedy` for ordered first-fit merging with bounded parallel checks.

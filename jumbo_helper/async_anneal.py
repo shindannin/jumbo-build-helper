@@ -100,7 +100,7 @@ def optimize_async(paths,fast,compiler,*,seed=0,iterations=100000,seconds=90,
         events.append({'iteration':0,'groups':len(best),'seconds':baseline_seconds})
         greedy_stats=None;greedy_seconds=0.0
         if initializer=='greedy':
-            if on_phase:on_phase(f'greedy initialization: {len(initial)} items, ordered first-fit')
+            if on_phase:on_phase(f'greedy initialization: {len(paths)} sources, contiguous merging, lookahead={workers}')
             greedy_start=time.perf_counter()
             def greedy_update(partition,detail):
                 nonlocal best,current
@@ -112,7 +112,8 @@ def optimize_async(paths,fast,compiler,*,seed=0,iterations=100000,seconds=90,
                 current=partition
                 if on_progress:on_progress({'initial_groups':len(initial),'current_groups':len(current),
                     'best_groups':len(best),'attempted':0,'accepted':0,'temperature':start_temperature,
-                    'greedy_done':detail['completed_items'],'greedy_total':len(initial)})
+                    'greedy_done':detail['processed_sources'],'greedy_total':detail['total_sources'],
+                    'greedy_groups':detail['formed_groups']})
             best,greedy_stats=build_greedy(initial,verifier,check_status,on_rejection,greedy_update)
             greedy_stats['compile_calls']=len(verifier.checks)-len(initial)
             current=best;greedy_seconds=time.perf_counter()-greedy_start

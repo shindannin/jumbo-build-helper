@@ -20,6 +20,18 @@ binaries, integration, support, or additional features, while respecting these
 rights. This repository does not implement payment collection, license keys,
 or restrictions on the MIT-covered implementation.
 
+## 0.3.1 contiguous greedy validation
+
+- Linux: 93 passed, one Windows-only skip (94 tests).
+- Windows: eight progress tests, six toolchain tests (one GCC-only skip), and eight
+  greedy tests passed. The nine-source MSVC demo used eight simultaneous compilers
+  in the greedy phase itself, ending at one group with files=9/9.
+- Tests cover serial/parallel equivalence, cutting at AB failure even when ABC
+  succeeds, progress updates before later jobs finish, resumed source counts,
+  budget exhaustion and eight-way lookahead for a single growing group.
+- A real Linux PTY run showed processed/total sources and formed groups without
+  normal-output scrolling; actual GCC greedy peak parallelism was eight.
+
 ## 0.3.0 greedy initialization validation
 
 - Linux: 90 passed, one Windows-only skip (91 tests).

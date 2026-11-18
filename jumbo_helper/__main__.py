@@ -31,7 +31,7 @@ def main() -> int:
     parser.add_argument("--fast", action="store_true", help="compiler-free approximate risk scoring")
     parser.add_argument("--conservative", action="store_true", help="legacy checker with unknown results")
     parser.add_argument("--optimize", action="store_true", help="anneal group count; verify improvements with configured compiler")
-    parser.add_argument('--initializer',choices=['single','greedy'],default='single',help='single: current initial partition; greedy: ordered first-fit merging before annealing')
+    parser.add_argument('--initializer',choices=['single','greedy'],default='single',help='single: current initial partition; greedy: contiguous merging, cut at first failure')
     parser.add_argument('--anneal',choices=['on','off'],default='on',help='run simulated annealing after initialization (default: on)')
     parser.add_argument('--checker', choices=['indexed','compiler'], default='indexed', help='indexed: Clang preparation and fast checks; compiler: no Clang, real verification only')
     parser.add_argument('--compiler', choices=['clang','gcc','msvc'], help='select a compiler preset')

@@ -20,10 +20,12 @@ class AsyncVerifier:
         self.pool=ThreadPoolExecutor(max_workers=workers)
         self.actual={};self.running={};self.checks=[];self.started=0
         self.failures=[];self.peak_active=0;self.active=0;self.lock=threading.Lock()
+        self.phase_peak_active=0
 
     def _compile(self,group):
         with self.lock:
             self.active+=1;self.peak_active=max(self.peak_active,self.active)
+            self.phase_peak_active=max(self.phase_peak_active,self.active)
         try:
             if self.on_event:self.on_event({'event':'compile_start','sources':[str(p) for p in group]})
             result=compile_group(list(group),self.compiler,self.timeout)
