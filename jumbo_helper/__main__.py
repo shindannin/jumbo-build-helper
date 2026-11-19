@@ -97,7 +97,7 @@ def main() -> int:
             raise ValueError('--resume must differ from log-file, result-file and failure-log; preserve the previous result')
         if args.audit_rejections and args.audit_log in [args.config,args.result_file,args.log_file,args.failure_log,args.resume]:
             raise ValueError('--audit-log must differ from other inputs and logs')
-        if not args.print_config:progress=ProgressLog(args.log_file,args.progress_interval,args.console)
+        if not args.print_config:progress=ProgressLog(args.log_file,args.progress_interval,args.console,workers=args.jobs)
         if args.output_dir and args.output_dir.exists():
             raise ValueError('output directory already exists: '+str(args.output_dir))
         config = json.loads(args.config.read_text(encoding='utf-8-sig'))

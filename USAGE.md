@@ -164,7 +164,7 @@ python -m jumbo_helper --config jumbo.json --checker compiler --optimize --resum
 
 貪欲法の進捗は `files=処理済みソース数/全ソース数 groups=作成済みグループ数`。
 グループ数には現在伸ばしているグループも含め、未処理分は含めない。
-`run`は実行中コンパイル数、最後の `peak_parallel` は貪欲法だけの実測最大並列数。
+`run`は「現在実行中のコンパイル数/指定した最大並列数」（例: `run=3/8`）、最後の `peak_parallel` は貪欲法だけの実測最大並列数。
 `--resume`時もファイル進捗は元.cpp数で数え、グループ項目数とは区別する。
 
 `indexed`モードは簡易判定に通った統合案だけをコンパイルし、誤棄却診断も併用可能。

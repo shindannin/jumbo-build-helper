@@ -20,10 +20,12 @@ class ProgressTests(unittest.TestCase):
             def isatty(self):return True
         with tempfile.TemporaryDirectory() as directory, contextlib.redirect_stderr(Terminal()) as screen:
             path=Path(directory)/'run.log'
-            log=ProgressLog(path,interval=60,console='live')
+            log=ProgressLog(path,interval=60,console='live',workers=12)
             try:
                 log.phase('initial verification: 2 sources')
                 log.event({'event':'compile_start','sources':['a.cpp']})
+                log._render(force=True)
+                self.assertIn('run=1/12',screen.getvalue())
                 self.assertNotIn('\n',screen.getvalue())
                 log.event({'event':'compile_end','sources':['a.cpp'],'status':'fail',
                            'seconds':1,'diagnostics':'error C2065: full diagnostic\nsecond line'})

@@ -8,7 +8,8 @@ import time
 
 
 class ProgressLog:
-    def __init__(self, path, interval=10, console='auto'):
+    def __init__(self, path, interval=10, console='auto', workers=8):
+        self.workers = workers
         self.started = time.monotonic()
         self.interval = interval
         self.lock = threading.RLock()
@@ -71,7 +72,7 @@ class ProgressLog:
             bar=bar.split(']')[0]+']'
             if self.search and 'greedy_groups' in self.search:groups=f" g={self.search['greedy_groups']}"
         text=(f'{now-self.started:.0f}s {self.kind} {bar}{detail}{groups} '
-              f'run={len(self.active)} fail={self.failed}')
+              f'run={len(self.active)}/{self.workers} fail={self.failed}')
         if self.search and self.kind not in {'greedy','bisect','split','cleanup'}:text+=f" n={self.search['attempted']}"
         # ASCII status ensures byte/character widths agree even in legacy Windows consoles.
         text=text.encode('ascii',errors='backslashreplace').decode()
@@ -177,7 +178,7 @@ class ProgressLog:
                             f"merged={self.search['cleanup_merges']+self.search.get('cleanup_pass_merges',0)}, "
                             f"groups={self.search['greedy_groups']}")
                 self.write(f'WORKING {self.stage}{search}; compile completed={self.completed}, '
-                           f'failed={self.failed}, active={len(self.active)}' + detail)
+                           f'failed={self.failed}, active={len(self.active)}/{self.workers}' + detail)
 
     def update_search(self, snapshot):
         with self.lock:
