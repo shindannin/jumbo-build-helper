@@ -59,6 +59,48 @@ python -m jumbo_helper --config examples/msvc.json --checker indexed --optimize 
 `compiler` モードで使う。WSLのPythonからWindowsの `cl.exe` へ渡すパスや環境の
 自動変換は実装していないので、VC++にはWindows版Pythonを使う。
 
+## 警告と検証の範囲
+
+**verified=True は、指定したコンパイラ・引数・環境で全グループのコンパイルが
+成功したことを表す。Visual Studioプロジェクト全体のビルド、リンク、実行時の
+動作の同一性を保証するものではない。** 元プロジェクトの警告レベル、警告の抑制・
+エラー化、マクロ定義、インクルードパス、PCH、構成・プラットフォームも揃える。
+VSで /WX を使っているなら、本ツールにも必ず同じ設定を渡す。
+
+プリセットの既定ではMSVCに /we4005、Clangに -Werror=macro-redefined を追加し、
+マクロ再定義をエラーとして扱う。GCCにはこのClang用オプションを追加しない。
+GCCでマクロ再定義警告もエラー化したい場合は --warnings-as-errors を指定する。
+独自argv配列は変更しないため、/we4005・/WX・-Werrorなどを自分で指定する。
+
+~~~bat
+python -m jumbo_helper --config jumbo.json --checker compiler --optimize --initializer split --jobs 8 --warnings-as-errors
+~~~
+
+|指定|動作|
+|---|---|
+|--warnings-as-errors|プリセットで全ての有効な警告をエラー化（MSVC: /WX、Clang/GCC: -Werror）|
+|--no-warnings-as-errors|設定ファイルによる上記自動追加を解除|
+|--macro-redefinition error|MSVC/Clangのマクロ再定義をエラー化（両プリセットの既定）|
+|--macro-redefinition default|マクロ再定義のエラー化フラグを自動追加しない|
+
+JSONでは compiler プリセット内に "warnings_as_errors": true と
+"macro_redefinition": "error" または "default" を指定できる。CLI指定を優先する。
+解除指定はユーザーが flags に直接書いた /WX・/we4005・-Werror 等を除去しない。
+GCCのmacro-only error指定と、独自argvへの自動エラー化指定は設定エラーになる。
+全警告のエラー化は既存の無関係な警告でも単独確認を失敗させるため、既定では無効。
+
+自動追加フラグはプリセットの flags と --compiler-arg の後ろに配置する。
+ただし、ソースのpragma、応答ファイルや環境変数による指定なども診断に影響する。
+抑制済みの警告まで必ず検出できる保証ではない。ログのコンパイラ診断も確認する。
+結果JSONの configuration.warning_policy、--print-config、ログの WARNING POLICY に
+選択したポリシーと追加フラグを記録する。独自argvは management=external と表示し、
+内部で指定された警告フラグを解析した結果とは区別する。
+
+警告文字列の単純検索は行わず、コンパイラの終了コードで判断する。
+マクロ漏洩で後続.cppの #ifdef が変わっても再定義が発生しなければ警告は出ないため、
+本設定だけで全てのUnity/Jumbo由来の動作変更を検出できるわけではない。
+コンパイラ設定を変えた後は再検証する。--resumeでも前回グループを現在の設定で再確認する。
+
 ## 自分のプロジェクトの設定
 
 以下の例のソース一覧・フラグは自分のプロジェクトに合わせて変更する。

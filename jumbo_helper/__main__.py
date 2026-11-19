@@ -16,7 +16,7 @@ from .fast import FastChecker
 from .anneal import VerificationError
 from .async_anneal import optimize_async
 from .export import export_partition
-from .config import compiler_command, arguments, CompilerOnlyChecker
+from .config import warning_policy, compiler_command, arguments, CompilerOnlyChecker
 from .profile_cache import ProfileCache
 from .progress import ProgressLog
 from .resume import load_best
@@ -39,6 +39,8 @@ def main() -> int:
     parser.add_argument('--compiler', choices=['clang','gcc','msvc'], help='select a compiler preset')
     parser.add_argument('--compiler-executable', help='override compiler executable path')
     parser.add_argument('--compiler-arg', action='append', default=[], help='extra compiler argument; use --compiler-arg=-O2')
+    parser.add_argument('--macro-redefinition',choices=['error','default'],help='preset macro redefinition policy; default disables automatic promotion (MSVC/Clang default: error)')
+    parser.add_argument('--warnings-as-errors',action=argparse.BooleanOptionalAction,default=None,help='promote all enabled compiler warnings with /WX or -Werror (presets only)')
     parser.add_argument('--analyzer-executable', help='override the Clang analysis executable')
     parser.add_argument('--analyzer-arg', action='append', default=[], help='extra analysis argument; use --analyzer-arg=-Iinclude')
     parser.add_argument('--working-directory', type=Path, help='compiler working directory; CLI path is relative to caller')
@@ -127,7 +129,9 @@ def main() -> int:
             if not isinstance(config['working_directory'],str):raise ValueError('working_directory must be a string')
             directory=(base/config['working_directory']).resolve()
         if not directory.is_dir():raise ValueError('working directory does not exist: '+str(directory))
-        command=compiler_command(config.get('compiler'),args.compiler,args.compiler_executable,args.compiler_arg)
+        policy=warning_policy(config.get('compiler'),args.compiler,args.macro_redefinition,args.warnings_as_errors)
+        command=compiler_command(config.get('compiler'),args.compiler,args.compiler_executable,args.compiler_arg,
+                                 macro_redefinition=args.macro_redefinition,warnings_as_errors=args.warnings_as_errors)
         analyzer=None
         if args.checker=='indexed':
             analyzer=arguments(config.get('analyzer',['clang++','-std=c++17']),'analyzer')
@@ -135,7 +139,7 @@ def main() -> int:
             analyzer.extend(args.analyzer_arg)
             if Path(analyzer[0]).name.lower() in {'cl','cl.exe','gcc','gcc.exe','g++','g++.exe','clang-cl','clang-cl.exe'}:
                 raise ValueError('indexed analysis requires clang++ (GCC-style arguments); use --checker compiler to run without Clang')
-        settings={'checker':args.checker,'compiler':command,'analyzer':analyzer,'working_directory':str(directory),
+        settings={'warning_policy':policy,'verification_scope':'configured_compile_only','checker':args.checker,'compiler':command,'analyzer':analyzer,'working_directory':str(directory),
                   'sources':[str(p) for p in sources.values()],'jobs':args.jobs,'analysis_jobs':args.analysis_jobs,
                   'timeout_seconds':timeout,'start_temperature':args.start_temperature,'end_temperature':args.end_temperature}
         settings['resume']=str(args.resume) if args.resume else None
@@ -149,6 +153,8 @@ def main() -> int:
             emit(settings);return 0
         os.chdir(directory)
         progress.write('CONFIG '+json.dumps(settings,ensure_ascii=False))
+        progress.write('WARNING POLICY '+json.dumps(policy,ensure_ascii=False))
+        progress.write('VERIFICATION SCOPE: configured compilation only; match project flags; no link or behavioral equivalence guarantee')
         progress.write('LOG FILE '+str(args.log_file))
         progress.set_totals(initial_count,len(sources))
         if args.optimize:

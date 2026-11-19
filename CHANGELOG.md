@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.6.0 — compiler warning policies
+
+- Treat macro redefinition as an error by default in MSVC and Clang presets;
+  allow opting out with --macro-redefinition default.
+- Add --warnings-as-errors / --no-warnings-as-errors for preset compilers.
+- Record requested warning policies and explain configured-compilation-only verification.
+- Keep custom command arrays explicit; do not infer warnings from diagnostic text.
+- Add native compiler tests for warning-only macro collisions and strict partitions.
+
 ## 0.5.3 — distribution refresh
 
 - Include the current/maximum compile worker display in the wheel distribution.

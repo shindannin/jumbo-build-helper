@@ -272,3 +272,13 @@ python3 -m pip wheel --no-build-isolation --no-deps . -w out/dist
 ```
 
 実装は [MIT License](LICENSE)。有償配布・商用利用に使える一方、受領者にも改変・再配布の権利を認める。[MITの原文](https://opensource.org/license/mit)を参照。第三者コードの実験用スナップショットは各プロジェクトのライセンスを維持する（[一覧](THIRD_PARTY_NOTICES.md)）。
+
+
+### 警告を含む検証条件
+
+MSVC・Clangプリセットはマクロ再定義を既定でエラー化する
+（/we4005・-Werror=macro-redefined）。解除は --macro-redefinition default。
+全警告をエラー化するには --warnings-as-errors を指定する（MSVC: /WX、Clang/GCC: -Werror）。
+独自argvは警告フラグを明示する。VSプロジェクトと警告設定も揃えること。
+verified=True は指定条件でのコンパイル成功を意味し、リンクや動作の同一性は保証しない。
+詳細は [警告と検証の範囲](USAGE.md#警告と検証の範囲) を参照。

@@ -1,7 +1,27 @@
 {
   "working_directory": ".",
-  "sources": ["a.cpp", "b.cpp", "c.cpp"],
-  "analyzer": ["clang++", "--target=x86_64-pc-windows-msvc", "-std=c++17", "-fms-extensions"],
-  "compiler": {"kind": "msvc", "flags": ["/std:c++17", "/EHsc", "/MD", "/O2", "/utf-8"]},
+  "sources": [
+    "a.cpp",
+    "b.cpp",
+    "c.cpp"
+  ],
+  "analyzer": [
+    "clang++",
+    "--target=x86_64-pc-windows-msvc",
+    "-std=c++17",
+    "-fms-extensions"
+  ],
+  "compiler": {
+    "kind": "msvc",
+    "flags": [
+      "/std:c++17",
+      "/EHsc",
+      "/MD",
+      "/O2",
+      "/utf-8"
+    ],
+    "warnings_as_errors": false,
+    "macro_redefinition": "error"
+  },
   "timeout_seconds": 120
 }
