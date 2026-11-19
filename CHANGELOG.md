@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.3 — distribution refresh
+
+- Include the current/maximum compile worker display in the wheel distribution.
+- Build the distribution from runtime sources and package metadata only; exclude
+  experiment reports, local logs, and Git history.
+
 ## 0.5.2 — continuous cleanup scheduling and progress
 
 - Refill free compilation slots during adjacent-merge sweeps without batch barriers.
