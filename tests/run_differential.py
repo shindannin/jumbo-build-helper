@@ -12,6 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from jumbo_helper import Checker, PreparationError
 from jumbo_helper.compiler import compile_group, compile_source
+from jumbo_helper.diagnostics import compile_codes
 from jumbo_helper.fast import FastChecker
 from cases import CASES
 
@@ -68,6 +69,7 @@ def main() -> int:
                     errors.append(f'{case.name}/{direction}: compiler infrastructure result: {actual.status}')
                 rows.append({'name': case.name, 'direction': direction, 'expected_success': case.succeeds if direction == 'forward' else None,
                              'prediction': asdict(predicted), 'compiler': asdict(actual),
+                             'diagnostic_codes': compile_codes(actual.diagnostics,len(ordered)) if actual.status == 'fail' else [],
                              'preparation_seconds': sum(p.elapsed_seconds for p in checker.profiles.values()) if direction == 'forward' else 0})
                 print(f'{case.name}/{direction}: {predicted.status} / {actual.status}', flush=True)
     known = [r for r in rows if r['prediction']['status'] != 'unknown']

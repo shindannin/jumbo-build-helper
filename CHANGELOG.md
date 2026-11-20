@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.3 — classify original compiler fixtures
+
+- Extend compile diagnostic codes through C113 and document both orders of all 134 synthetic cases for Clang, GCC and MSVC.
+
 ## 0.6.2 — compile and link diagnostic codes
 
 - Classify failed compiles in progress logs and result JSON, and annotate saved linker logs for duplicate definitions.

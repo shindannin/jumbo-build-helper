@@ -8,21 +8,45 @@ _MSVC_ERROR = re.compile(r":\s*(?:fatal\s+error|error|エラー|致命的なエ�
 _GNU_ERROR = re.compile(r":\s*(?:fatal )?error:\s*(.*)", re.I)
 
 
+# Specific declaration mismatches precede generic "redefinition" messages.
+_RULES = [
+    ("JBH-C104", {"C2572"}, r"default argument (?:given|for)|redefinition of default argument"),
+    ("JBH-C105", {"C2382", "C2475"}, r"exception specifi(?:er|cation)|(?:constexpr|non-constexpr) declaration of .* follows|differs in .*constexpr.* from previous declaration"),
+    ("JBH-C106", {"C2732"}, r"different language linkage|conflicting declaration .* linkage|static declaration .* follows non-static|was declared .*extern.* and later .*static"),
+    ("JBH-C107", {"C2371", "C2556", "C2733"}, r"differ only in their return type|ambiguating new declaration|redeclaration .* with a different type|type alias redefinition with different types|conflicting (?:types|declaration)"),
+    ("JBH-C108", {"C2365", "C2377", "C2378", "C2757", "C2869"}, r"different kind of (?:entity|symbol)|conflicts with a previous declaration"),
+    ("JBH-C109", {"C3431", "C3433"}, r"tag type that does not match|different underlying type|previously declared as (?:scoped|unscoped)|scoped/unscoped mismatch|tag used in naming|referred to as (?:.enum.|.struct.|enum)"),
+    ("JBH-C110", {"C2607", "C2338"}, r"static assertion failed"),
+    ("JBH-C111", {"C2065", "C4430"}, r"unknown type name|does not name a type|must use .* tag to refer to type|undeclared identifier"),
+    ("JBH-C112", {"C2062", "C2143", "C2146", "C2447", "C2632"}, r"^expected (?:unqualified-id|identifier|[‘'\"])|multiple types in one declaration|cannot combine with previous .* declaration specifier"),
+    ("JBH-C113", {"C1189"}, r"^#error(?:\s|$)"),
+    ("JBH-C101", {"C4005"}, r"macro redefined|redefined.*\[-W.*macro-redefined|[‘'\"“].+?[’'\"”] redefined"),
+    ("JBH-C102", {"C2011", "C2084", "C2374", "C2086", "C2953"}, r"\b(?:redefinition|multiple definition) of\b|^symbol .+ is already defined$"),
+    ("JBH-C103", {"C2668", "C2872"}, r"\bambiguous\b"),
+]
+_RULES = [(code, native, re.compile(pattern)) for code, native, pattern in _RULES]
+_ERROR_DIRECTIVE = re.compile(r"^\s*(?:\d+\s*\|\s*)?#\s*error\b")
+
+
 def compile_codes(diagnostics, source_count):
-    codes = set()
     if source_count == 1:
         return ["JBH-C000"]
-    for line in diagnostics.splitlines():
+    codes = set()
+    lines = diagnostics.splitlines()
+    for index, line in enumerate(lines):
         msvc = _MSVC_ERROR.search(line)
-        native = msvc[1] if msvc else ""
         gnu = _GNU_ERROR.search(line)
-        message = gnu[1] if gnu else ""
-        if native == "C4005" or re.search(r"(?:macro redefined|redefined.*\[-W.*macro-redefined|[‘'\"“].+?[’'\"”] redefined)", message):
-            codes.add("JBH-C101")
-        elif native in {"C2011", "C2084", "C2374", "C2086"} or re.search(r"\bredefinition of\b", message):
-            codes.add("JBH-C102")
-        elif native in {"C2668", "C2872"} or re.search(r"\bambiguous\b", message):
-            codes.add("JBH-C103")
+        if not (msvc or gnu):
+            continue
+        # Clang prints the user-supplied #error text as the entire message.
+        # Require its echoed directive, not just a keyword in that message.
+        if gnu and index + 1 < len(lines) and _ERROR_DIRECTIVE.match(lines[index + 1]):
+            codes.add("JBH-C113")
+            continue
+        for code, native, pattern in _RULES:
+            if (msvc and msvc[1] in native) or (gnu and pattern.search(gnu[1])):
+                codes.add(code)
+                break
     return sorted(codes) or ["JBH-C199"]
 
 
