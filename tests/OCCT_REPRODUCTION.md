@@ -42,3 +42,17 @@ python3 tests/report_occt_anneal.py out/occt-339-0.json out/occt-1186-0.json
 出力は `out/occt-<size>-<seed>.json`、誤判定の原データは
 `out/false-passes/occt-*.jsonl`。ソース全文を含むログは上流ライセンスに従い
 管理する。公開レポートには主に診断・順序・測定値を収録する。
+
+## 7ライブラリの分割から利用側のリンクまで検証する
+
+上記と同じ OCCT チェックアウトを用意し、Jumbo Build Helper のリポジトリ直下で実行する。
+測定環境は Linux x86-64、Python 3、Clang 18（clang++-18 と clang-18）、
+GCC 13 の標準ライブラリ、GNU ar と GNU 互換リンカー。出力先には新しいディレクトリを指定する。
+
+```sh
+python3 tests/run_occt_library_build.py /tmp/jbh-occt /tmp/occt-library-build
+```
+
+各ライブラリの設定、探索結果、ログ、ジャンボソース、オブジェクト、アーカイブを
+出力先に保存する。全体の集計は rows.json に保存する。
+[1,186ファイルの実測結果](../reports/occt-library-build.md)
