@@ -101,6 +101,21 @@ GCCのmacro-only error指定と、独自argvへの自動エラー化指定は設
 本設定だけで全てのUnity/Jumbo由来の動作変更を検出できるわけではない。
 コンパイラ設定を変えた後は再検証する。--resumeでも前回グループを現在の設定で再確認する。
 
+## 同じジャンボで失敗した組合せを調べる
+
+~~~bat
+py -m jumbo_helper --config jumbo.json --checker compiler --optimize --initializer split --anneal off --jobs 8 --explain-conflicts --result-file out/result.json --output-dir out/fixed
+~~~
+
+出力先には新規ディレクトリを指定する。split は失敗範囲を二分し、コンパイルを通った最終分割を出力する。
+元のファイルを修正する手掛かりは結果JSONの conflicts に保存する。sources は失敗時の取り込み順、
+singleton_status は同じ順の単独検証結果（unchecked は未確認）、final_group_indices は best_groups の
+0始まりの添字（検証済み分割がない場合は null）。診断で入力.cppの位置を読み取れた場合は
+locations に該当行のコードと診断を記録する。ヘッダーや位置を解析できない診断も
+checks[check_index].diagnostics に原文が残る。コードを含むため結果JSONは社内で取り扱う。
+追加コンパイルは行わない。全ての単独結果も必要なら --initial-check on を指定する。
+複数ファイルの失敗は、その並びで失敗したという意味であり、全ペアが衝突したという意味ではない。
+
 ## 自分のプロジェクトの設定
 
 以下の例のソース一覧・フラグは自分のプロジェクトに合わせて変更する。

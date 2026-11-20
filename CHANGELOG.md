@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.1 — explain failed jumbo combinations
+
+- Add optional diagnostic source lines, observed singleton results and final group assignments to optimization JSON.
+
 ## 0.6.0 — compiler warning policies
 
 - Treat macro redefinition as an error by default in MSVC and Clang presets;

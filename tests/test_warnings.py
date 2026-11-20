@@ -9,6 +9,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
+from jumbo_helper.conflicts import explain_conflicts
 from jumbo_helper.compiler import compile_group, compile_source
 from jumbo_helper.config import compiler_command, warning_policy
 from jumbo_helper.async_anneal import optimize_async
@@ -59,6 +60,11 @@ class WarningPolicyTests(unittest.TestCase):
             result=optimize_async([a,b],CompilerOnlyChecker(),strict,initializer='split',anneal=False)
             self.assertTrue(result['verified'])
             self.assertEqual(result['best_group_count'],2)
+            cases=explain_conflicts(result)
+            self.assertEqual(len(cases),1)
+            self.assertEqual(cases[0]['singleton_status'],['pass','pass'])
+            self.assertEqual(cases[0]['final_group_indices'],[0,1])
+            self.assertIn('#define LOCAL_VALUE 2',[loc['code'] for loc in cases[0]['locations']])
             # All-warning policy also rejects an unrelated explicit warning.
             other=root/'other.cpp'
             other.write_text('#if defined(_MSC_VER) && !defined(__clang__)\n#pragma warning(1:4101)\nint f(){int unused;return 0;}\n#else\n#warning intentional test warning\nint f(){return 0;}\n#endif\n')

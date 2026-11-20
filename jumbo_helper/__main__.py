@@ -10,6 +10,7 @@ import sys
 import time
 
 from .checker import Checker, PreparationError
+from .conflicts import explain_conflicts
 from .compiler import compile_group
 from .hybrid import HybridChecker
 from .fast import FastChecker
@@ -63,7 +64,11 @@ def main() -> int:
     parser.add_argument("--analysis-jobs", type=int, default=1, help="parallel initial Clang analyses")
     parser.add_argument("--failure-log", type=Path, default=Path("out/false-passes.jsonl"))
     parser.add_argument("--output-dir", type=Path, help="write verified jumbo files and manifest into a new directory")
+    parser.add_argument('--explain-conflicts', action='store_true',
+                        help='include source lines and final group indices for failed combinations in optimization JSON')
     args = parser.parse_args()
+    if args.explain_conflicts and not args.optimize:
+        parser.error('--explain-conflicts requires --optimize')
     if not args.optimize and (args.initializer!='single' or args.anneal!='on' or args.initial_check!='auto'):
         parser.error('--initializer and --anneal require --optimize')
     if sum([args.fast, args.hybrid, args.conservative]) > 1:
@@ -200,6 +205,9 @@ def main() -> int:
                               initial_check=args.initial_check,
                               on_rejection=audit.offer if audit else None,
                               on_improvement=lambda event:progress.write(f"BEST {event['groups']} groups, iteration={event['iteration']}"))
+            if args.explain_conflicts:
+                result['conflicts'] = explain_conflicts(result)
+                progress.write(f"CONFLICT REPORT {len(result['conflicts'])} failed combinations in result JSON")
             result["preparation_seconds"] = preparation_wall
             result["preparation_worker_seconds"] = sum(p.elapsed_seconds for p in checker.profiles.values()) if checker else 0
             result["index_seconds"] = fast.index_seconds
