@@ -37,6 +37,14 @@ CASES = [
      "Bの識別子が展開されて int void; となる。診断コードは展開後の型指定エラーを表す。"),
     ("C113", "明示的な #error", "#define LOCAL_MODE", '#ifdef LOCAL_MODE\n#error unexpected local mode\n#endif',
      "AのマクロでBの条件分岐に入り、プリプロセッサが停止する。"),
+    ("C114", "関数形式マクロの引数個数不一致", "#define bind_method(x,y,z,w) 0", "struct API { static int bind_method(int, int); };",
+     "マクロはクラスのスコープを区別しない。Bのメンバー宣言にも4引数のマクロが適用される。"),
+    ("C115", "代入・変換の型不一致", "#define READ_ONLY const", "#ifndef READ_ONLY\n#define READ_ONLY\n#endif\nvoid f(READ_ONLY char *p) { char *q; q = p; }",
+     "結合時だけ引数が const char* になり、char* への代入で const が失われる。"),
+    ("C116", "呼び出しに適合する候補がない", '#define ARG "abc"', "#ifndef ARG\n#define ARG 1\n#endif\nvoid take(int);\nvoid f() { take(ARG); }",
+     "Aの定義が見えるとBの引数型が変わり、適合する関数が見つからない。コンストラクタにも同じ分類を使う。"),
+    ("C117", "メンバー参照の失敗", "#define ALTERNATE", "struct Item {\n#ifndef ALTERNATE\n  int tri;\n#endif\n};\nint f(Item item) { return item.tri; }",
+     "Aの定義が見えるとItemからtriが消え、Bのメンバー参照が失敗する。"),
     ("C199", "その他の結合失敗", "#define USE_DELETED", "void f() = delete;\n#ifdef USE_DELETED\nvoid g() { f(); }\n#endif",
      "結合すると削除済み関数の呼び出しが有効になる。現在の分類表に専用番号がない診断の一例。"),
     ("C000", "単独コンパイル失敗", "int value = ;", "int other;",
@@ -99,9 +107,9 @@ tbody th{min-width:155px}td:last-child{min-width:270px}pre{font:14px/1.5 monospa
 td pre{min-width:180px}a,summary{color:#07596a}summary{cursor:pointer}p{margin:.4em 0 1em}tr:target{background:#fff6cf}
 @media print{main{padding:0}tr{break-inside:avoid}body,pre{font-size:10pt}}</style><main>
 <h1>ジャンボビルドの診断コードと再現例</h1>
-<p>各列は独立したファイルの全文。C101～C113とC199は、A.cpp・B.cppを単独でコンパイルした後、A.cpp → B.cpp の順で
+<p>各列は独立したファイルの全文。C101～C117とC199は、A.cpp・B.cppを単独でコンパイルした後、A.cpp → B.cpp の順で
 #include したジャンボをコンパイルした。C000は単独失敗、L200・L201はオブジェクトをリンクする段階の例。</p>
-<p>実測条件はLinux x86-64、Clang 18、C++17、-Werror=macro-redefined。番号はJumbo Build Helper 0.6.3の分類。
+<p>実測条件はLinux x86-64、Clang 18、C++17、-Werror=macro-redefined。
 他のコンパイラでは診断・分類が異なる場合がある。各行の「実測した診断」で代表の診断行を確認できる。</p>
 <section><table><thead><tr><th>診断コード</th><th>A.cpp</th><th>B.cpp</th><th>結果と原因</th></tr></thead><tbody>"""
     path = ROOT / "reports/diagnostic-examples.html"

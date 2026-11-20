@@ -10,6 +10,10 @@ _GNU_ERROR = re.compile(r":\s*(?:fatal )?error:\s*(.*)", re.I)
 
 # Specific declaration mismatches precede generic "redefinition" messages.
 _RULES = [
+    ("JBH-C114", set(), r"^(?:too (?:few|many) arguments (?:provided|passed) to function-like macro invocation|macro .+ requires \d+ arguments?, but only \d+ given|macro .+ passed \d+ arguments?, but takes just \d+)"),
+    ("JBH-C115", set(), r"^(?:assigning to .* (?:discards qualifiers|from incompatible type)|no viable conversion from |invalid conversion from )"),
+    ("JBH-C116", set(), r"^no matching (?:constructor for initialization of |function for call to )"),
+    ("JBH-C117", set(), r"^(?:no member named |member reference base type .* is not a structure or union)"),
     ("JBH-C104", {"C2572"}, r"default argument (?:given|for)|redefinition of default argument"),
     ("JBH-C105", {"C2382", "C2475"}, r"exception specifi(?:er|cation)|(?:constexpr|non-constexpr) declaration of .* follows|differs in .*constexpr.* from previous declaration"),
     ("JBH-C106", {"C2732"}, r"different language linkage|conflicting declaration .* linkage|static declaration .* follows non-static|was declared .*extern.* and later .*static"),
@@ -17,12 +21,12 @@ _RULES = [
     ("JBH-C108", {"C2365", "C2377", "C2378", "C2757", "C2869"}, r"different kind of (?:entity|symbol)|conflicts with a previous declaration"),
     ("JBH-C109", {"C3431", "C3433"}, r"tag type that does not match|different underlying type|previously declared as (?:scoped|unscoped)|scoped/unscoped mismatch|tag used in naming|referred to as (?:.enum.|.struct.|enum)"),
     ("JBH-C110", {"C2607", "C2338"}, r"static assertion failed"),
-    ("JBH-C111", {"C2065", "C4430"}, r"unknown type name|does not name a type|must use .* tag to refer to type|undeclared identifier"),
-    ("JBH-C112", {"C2062", "C2143", "C2146", "C2447", "C2632"}, r"^expected (?:unqualified-id|identifier|[‘'\"])|multiple types in one declaration|cannot combine with previous .* declaration specifier"),
+    ("JBH-C111", {"C2065", "C4430"}, r"unknown type name|does not name a type|must use .* tag to refer to type|undeclared identifier|^a type specifier is required for all declarations"),
+    ("JBH-C112", {"C2062", "C2143", "C2146", "C2447", "C2632"}, r"^expected (?:unqualified-id|identifier|member name|[‘'\"])|multiple types in one declaration|cannot combine with previous .* declaration specifier"),
     ("JBH-C113", {"C1189"}, r"^#error(?:\s|$)"),
     ("JBH-C101", {"C4005"}, r"macro redefined|redefined.*\[-W.*macro-redefined|[‘'\"“].+?[’'\"”] redefined"),
-    ("JBH-C102", {"C2011", "C2084", "C2374", "C2086", "C2953"}, r"\b(?:redefinition|multiple definition) of\b|^symbol .+ is already defined$"),
-    ("JBH-C103", {"C2668", "C2872"}, r"\bambiguous\b"),
+    ("JBH-C102", {"C2011", "C2084", "C2374", "C2086", "C2953"}, r"\b(?:redefinition|multiple definition) of\b|^duplicate member |^symbol .+ is already defined$"),
+    ("JBH-C103", {"C2668", "C2872"}, r"\bambiguous\b|^reference to overloaded function could not be resolved"),
 ]
 _RULES = [(code, native, re.compile(pattern)) for code, native, pattern in _RULES]
 _ERROR_DIRECTIVE = re.compile(r"^\s*(?:\d+\s*\|\s*)?#\s*error\b")

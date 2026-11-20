@@ -7,9 +7,9 @@ tbody th{min-width:155px}td:last-child{min-width:270px}pre{font:14px/1.5 monospa
 td pre{min-width:180px}a,summary{color:#07596a}summary{cursor:pointer}p{margin:.4em 0 1em}tr:target{background:#fff6cf}
 @media print{main{padding:0}tr{break-inside:avoid}body,pre{font-size:10pt}}</style><main>
 <h1>ジャンボビルドの診断コードと再現例</h1>
-<p>各列は独立したファイルの全文。C101～C113とC199は、A.cpp・B.cppを単独でコンパイルした後、A.cpp → B.cpp の順で
+<p>各列は独立したファイルの全文。C101～C117とC199は、A.cpp・B.cppを単独でコンパイルした後、A.cpp → B.cpp の順で
 #include したジャンボをコンパイルした。C000は単独失敗、L200・L201はオブジェクトをリンクする段階の例。</p>
-<p>実測条件はLinux x86-64、Clang 18、C++17、-Werror=macro-redefined。番号はJumbo Build Helper 0.6.3の分類。
+<p>実測条件はLinux x86-64、Clang 18、C++17、-Werror=macro-redefined。
 他のコンパイラでは診断・分類が異なる場合がある。各行の「実測した診断」で代表の診断行を確認できる。</p>
 <section><table><thead><tr><th>診断コード</th><th>A.cpp</th><th>B.cpp</th><th>結果と原因</th></tr></thead><tbody><tr id="C101"><th scope="row"><a href="#C101">JBH-C101</a><br>マクロの再定義</th><td><pre>#define SIZE 8</pre></td><td><pre>#define SIZE 16</pre></td><td><b>単独は両方成功 → A+Bで失敗</b><p>AのマクロがBまで有効。異なる置換内容の再定義を検証フラグでエラー化する。</p><details><summary>実測した診断</summary><pre>./B.cpp:1:9: error: &#x27;SIZE&#x27; macro redefined [-Werror,-Wmacro-redefined]</pre></details></td></tr>
 <tr id="C102"><th scope="row"><a href="#C102">JBH-C102</a><br>ファイル内定数の再定義</th><td><pre>namespace cfg {
@@ -38,6 +38,22 @@ Item value;</pre></td><td><b>単独は両方成功 → A+Bで失敗</b><p>Aの�
 <tr id="C113"><th scope="row"><a href="#C113">JBH-C113</a><br>明示的な #error</th><td><pre>#define LOCAL_MODE</pre></td><td><pre>#ifdef LOCAL_MODE
 #error unexpected local mode
 #endif</pre></td><td><b>単独は両方成功 → A+Bで失敗</b><p>AのマクロでBの条件分岐に入り、プリプロセッサが停止する。</p><details><summary>実測した診断</summary><pre>./B.cpp:2:2: error: unexpected local mode</pre></details></td></tr>
+<tr id="C114"><th scope="row"><a href="#C114">JBH-C114</a><br>関数形式マクロの引数個数不一致</th><td><pre>#define bind_method(x,y,z,w) 0</pre></td><td><pre>struct API { static int bind_method(int, int); };</pre></td><td><b>単独は両方成功 → A+Bで失敗</b><p>マクロはクラスのスコープを区別しない。Bのメンバー宣言にも4引数のマクロが適用される。</p><details><summary>実測した診断</summary><pre>./B.cpp:1:45: error: too few arguments provided to function-like macro invocation</pre></details></td></tr>
+<tr id="C115"><th scope="row"><a href="#C115">JBH-C115</a><br>代入・変換の型不一致</th><td><pre>#define READ_ONLY const</pre></td><td><pre>#ifndef READ_ONLY
+#define READ_ONLY
+#endif
+void f(READ_ONLY char *p) { char *q; q = p; }</pre></td><td><b>単独は両方成功 → A+Bで失敗</b><p>結合時だけ引数が const char* になり、char* への代入で const が失われる。</p><details><summary>実測した診断</summary><pre>./B.cpp:4:42: error: assigning to &#x27;char *&#x27; from &#x27;const char *&#x27; discards qualifiers</pre></details></td></tr>
+<tr id="C116"><th scope="row"><a href="#C116">JBH-C116</a><br>呼び出しに適合する候補がない</th><td><pre>#define ARG &quot;abc&quot;</pre></td><td><pre>#ifndef ARG
+#define ARG 1
+#endif
+void take(int);
+void f() { take(ARG); }</pre></td><td><b>単独は両方成功 → A+Bで失敗</b><p>Aの定義が見えるとBの引数型が変わり、適合する関数が見つからない。コンストラクタにも同じ分類を使う。</p><details><summary>実測した診断</summary><pre>./B.cpp:5:12: error: no matching function for call to &#x27;take&#x27;</pre></details></td></tr>
+<tr id="C117"><th scope="row"><a href="#C117">JBH-C117</a><br>メンバー参照の失敗</th><td><pre>#define ALTERNATE</pre></td><td><pre>struct Item {
+#ifndef ALTERNATE
+  int tri;
+#endif
+};
+int f(Item item) { return item.tri; }</pre></td><td><b>単独は両方成功 → A+Bで失敗</b><p>Aの定義が見えるとItemからtriが消え、Bのメンバー参照が失敗する。</p><details><summary>実測した診断</summary><pre>./B.cpp:6:32: error: no member named &#x27;tri&#x27; in &#x27;Item&#x27;</pre></details></td></tr>
 <tr id="C199"><th scope="row"><a href="#C199">JBH-C199</a><br>その他の結合失敗</th><td><pre>#define USE_DELETED</pre></td><td><pre>void f() = delete;
 #ifdef USE_DELETED
 void g() { f(); }
