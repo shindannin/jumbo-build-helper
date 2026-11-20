@@ -1,0 +1,49 @@
+<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ジャンボビルドの診断コードと再現例</title>
+<style>*{box-sizing:border-box}body{font:16px/1.65 system-ui,sans-serif;color:#172e3a;background:#f7f9fa;margin:0}
+main{max-width:1540px;margin:auto;padding:24px}h1{line-height:1.25}section{overflow-x:auto}table{border-collapse:collapse;background:white;width:100%}
+th,td{padding:12px;border:1px solid #cbd7dc;text-align:left;vertical-align:top}thead th{background:#193b47;color:white}
+tbody th{min-width:155px}td:last-child{min-width:270px}pre{font:14px/1.5 monospace;margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+td pre{min-width:180px}a,summary{color:#07596a}summary{cursor:pointer}p{margin:.4em 0 1em}tr:target{background:#fff6cf}
+@media print{main{padding:0}tr{break-inside:avoid}body,pre{font-size:10pt}}</style><main>
+<h1>ジャンボビルドの診断コードと再現例</h1>
+<p>各列は独立したファイルの全文。C101～C113とC199は、A.cpp・B.cppを単独でコンパイルした後、A.cpp → B.cpp の順で
+#include したジャンボをコンパイルした。C000は単独失敗、L200・L201はオブジェクトをリンクする段階の例。</p>
+<p>実測条件はLinux x86-64、Clang 18、C++17、-Werror=macro-redefined。番号はJumbo Build Helper 0.6.3の分類。
+他のコンパイラでは診断・分類が異なる場合がある。各行の「実測した診断」で代表の診断行を確認できる。</p>
+<section><table><thead><tr><th>診断コード</th><th>A.cpp</th><th>B.cpp</th><th>結果と原因</th></tr></thead><tbody><tr id="C101"><th scope="row"><a href="#C101">JBH-C101</a><br>マクロの再定義</th><td><pre>#define SIZE 8</pre></td><td><pre>#define SIZE 16</pre></td><td><b>単独は両方成功 → A+Bで失敗</b><p>AのマクロがBまで有効。異なる置換内容の再定義を検証フラグでエラー化する。</p><details><summary>実測した診断</summary><pre>./B.cpp:1:9: error: &#x27;SIZE&#x27; macro redefined [-Werror,-Wmacro-redefined]</pre></details></td></tr>
+<tr id="C102"><th scope="row"><a href="#C102">JBH-C102</a><br>ファイル内定数の再定義</th><td><pre>namespace cfg {
+  const int Limit = 8;
+}</pre></td><td><pre>namespace cfg {
+  const int Limit = 16;
+}</pre></td><td><b>単独は両方成功 → A+Bで失敗</b><p>単独なら各翻訳単位の内部リンケージ。同じジャンボでは cfg::Limit を同じスコープで二度定義する。</p><details><summary>実測した診断</summary><pre>./B.cpp:2:13: error: redefinition of &#x27;Limit&#x27;</pre></details></td></tr>
+<tr id="C103"><th scope="row"><a href="#C103">JBH-C103</a><br>名前参照が曖昧</th><td><pre>namespace left { int x; }
+using namespace left;</pre></td><td><pre>namespace right { int x; }
+using namespace right;
+int get() { return x; }</pre></td><td><b>単独は両方成功 → A+Bで失敗</b><p>Bの x の候補に left::x が加わり、どちらを指すか決められない。</p><details><summary>実測した診断</summary><pre>./B.cpp:3:20: error: reference to &#x27;x&#x27; is ambiguous</pre></details></td></tr>
+<tr id="C104"><th scope="row"><a href="#C104">JBH-C104</a><br>デフォルト引数の再指定</th><td><pre>int read(int n = 1);</pre></td><td><pre>int read(int n = 1);</pre></td><td><b>単独は両方成功 → A+Bで失敗</b><p>関数の再宣言は可能でも、すでに見えているデフォルト引数を同じスコープで再指定している。</p><details><summary>実測した診断</summary><pre>./B.cpp:1:14: error: redefinition of default argument</pre></details></td></tr>
+<tr id="C105"><th scope="row"><a href="#C105">JBH-C105</a><br>例外指定の不一致</th><td><pre>int run() noexcept;</pre></td><td><pre>int run();</pre></td><td><b>単独は両方成功 → A+Bで失敗</b><p>同じ関数の宣言が同時に見え、例外指定の違いが診断される。</p><details><summary>実測した診断</summary><pre>./B.cpp:1:5: error: &#x27;run&#x27; is missing exception specification &#x27;noexcept&#x27;</pre></details></td></tr>
+<tr id="C106"><th scope="row"><a href="#C106">JBH-C106</a><br>リンケージの不一致</th><td><pre>extern &quot;C&quot; int run();</pre></td><td><pre>extern &quot;C++&quot; int run();</pre></td><td><b>単独は両方成功 → A+Bで失敗</b><p>同じ関数に異なる言語リンケージを指定している。</p><details><summary>実測した診断</summary><pre>./B.cpp:1:18: error: declaration of &#x27;run&#x27; has a different language linkage</pre></details></td></tr>
+<tr id="C107"><th scope="row"><a href="#C107">JBH-C107</a><br>戻り値型の衝突</th><td><pre>int read();</pre></td><td><pre>double read();</pre></td><td><b>単独は両方成功 → A+Bで失敗</b><p>同じ名前・引数の関数を戻り値型だけで区別できない。</p><details><summary>実測した診断</summary><pre>./B.cpp:1:8: error: functions that differ only in their return type cannot be overloaded</pre></details></td></tr>
+<tr id="C108"><th scope="row"><a href="#C108">JBH-C108</a><br>異なる種類の名前が衝突</th><td><pre>int item();</pre></td><td><pre>int item = 1;</pre></td><td><b>単独は両方成功 → A+Bで失敗</b><p>先に見えた関数と同じ名前を、Bが同じスコープで変数として定義する。</p><details><summary>実測した診断</summary><pre>./B.cpp:1:5: error: redefinition of &#x27;item&#x27; as different kind of symbol</pre></details></td></tr>
+<tr id="C109"><th scope="row"><a href="#C109">JBH-C109</a><br>型の宣言種別が衝突</th><td><pre>struct Item;</pre></td><td><pre>union Item;</pre></td><td><b>単独は両方成功 → A+Bで失敗</b><p>同じ型名を struct と union の両方で宣言している。</p><details><summary>実測した診断</summary><pre>./B.cpp:1:1: error: use of &#x27;Item&#x27; with tag type that does not match previous declaration</pre></details></td></tr>
+<tr id="C110"><th scope="row"><a href="#C110">JBH-C110</a><br>static_assert 失敗</th><td><pre>#pragma pack(1)</pre></td><td><pre>struct Packet { char c; int n; };
+static_assert(sizeof(Packet) &gt; 5);</pre></td><td><b>単独は両方成功 → A+Bで失敗</b><p>検証環境では通常のサイズは8。Aのパッキング指定がBに漏れ、サイズが5になり検査に失敗する。</p><details><summary>実測した診断</summary><pre>./B.cpp:2:15: error: static assertion failed due to requirement &#x27;sizeof(Packet) &gt; 5&#x27;</pre></details></td></tr>
+<tr id="C111"><th scope="row"><a href="#C111">JBH-C111</a><br>型が見えない</th><td><pre>#define ITEM_DEFINED</pre></td><td><pre>#ifndef ITEM_DEFINED
+#define ITEM_DEFINED
+struct Item {};
+#endif
+Item value;</pre></td><td><b>単独は両方成功 → A+Bで失敗</b><p>AのマクロでBの型定義だけがスキップされ、最後の宣言で型名が見つからない。</p><details><summary>実測した診断</summary><pre>./B.cpp:5:1: error: unknown type name &#x27;Item&#x27;</pre></details></td></tr>
+<tr id="C112"><th scope="row"><a href="#C112">JBH-C112</a><br>マクロ展開後の構文エラー</th><td><pre>#define VALUE void</pre></td><td><pre>int VALUE;</pre></td><td><b>単独は両方成功 → A+Bで失敗</b><p>Bの識別子が展開されて int void; となる。診断コードは展開後の型指定エラーを表す。</p><details><summary>実測した診断</summary><pre>./B.cpp:1:5: error: cannot combine with previous &#x27;int&#x27; declaration specifier</pre></details></td></tr>
+<tr id="C113"><th scope="row"><a href="#C113">JBH-C113</a><br>明示的な #error</th><td><pre>#define LOCAL_MODE</pre></td><td><pre>#ifdef LOCAL_MODE
+#error unexpected local mode
+#endif</pre></td><td><b>単独は両方成功 → A+Bで失敗</b><p>AのマクロでBの条件分岐に入り、プリプロセッサが停止する。</p><details><summary>実測した診断</summary><pre>./B.cpp:2:2: error: unexpected local mode</pre></details></td></tr>
+<tr id="C199"><th scope="row"><a href="#C199">JBH-C199</a><br>その他の結合失敗</th><td><pre>#define USE_DELETED</pre></td><td><pre>void f() = delete;
+#ifdef USE_DELETED
+void g() { f(); }
+#endif</pre></td><td><b>単独は両方成功 → A+Bで失敗</b><p>結合すると削除済み関数の呼び出しが有効になる。現在の分類表に専用番号がない診断の一例。</p><details><summary>実測した診断</summary><pre>./B.cpp:3:12: error: call to deleted function &#x27;f&#x27;</pre></details></td></tr>
+<tr id="C000"><th scope="row"><a href="#C000">JBH-C000</a><br>単独コンパイル失敗</th><td><pre>int value = ;</pre></td><td><pre>int other;</pre></td><td><b>A単独で失敗・B単独は成功</b><p>この番号の条件は単独での失敗。Aだけで初期化式が欠けており、分割では修復できない。</p><details><summary>実測した診断</summary><pre>A.cpp:1:13: error: expected expression</pre></details></td></tr>
+<tr id="L200"><th scope="row"><a href="#L200">JBH-L200</a><br>リンク時の重複定義</th><td><pre>extern const int Limit = 8;
+int main() { return 0; }</pre></td><td><pre>extern const int Limit = 16;</pre></td><td><b>個別にコンパイル成功 → リンク失敗</b><p>A.o と B.o をリンク。外部定数が重複し、診断行から異なるジャンボ名2個を特定できない。</p><details><summary>実測した診断</summary><pre>/usr/bin/ld: B.o:(.rodata+0x0): multiple definition of `Limit&#x27;; A.o:(.rodata+0x0): first defined here</pre></details></td></tr>
+<tr id="L201"><th scope="row"><a href="#L201">JBH-L201</a><br>別ジャンボ間の重複定義</th><td><pre>extern const int Limit = 8;
+int main() { return 0; }</pre></td><td><pre>extern const int Limit = 16;</pre></td><td><b>個別にコンパイル成功 → リンク失敗</b><p>A・Bを別々のジャンボに取り込み、jumbo_0030.o と jumbo_0038.o をリンク。両方の名前が診断行にあるためL201になる。</p><details><summary>実測した診断</summary><pre>/usr/bin/ld: jumbo_0038.o:(.rodata+0x0): multiple definition of `Limit&#x27;; jumbo_0030.o:(.rodata+0x0): first defined here</pre></details></td></tr></tbody></table></section></main></html>
