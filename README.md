@@ -250,6 +250,7 @@ Get-Content out\rejection-audit.jsonl -Encoding UTF8 | ForEach-Object { $_ | Con
 - [Bulletの見逃し修正](tests/BULLET_FALSE_PASS_FIX.md): 保存した5件を実コンパイルで再現し、判定規則の修正後は5件とも検出できた。
 - [Ninjaの衝突を含む8ソース](reports/ninja-anneal.html): 3seedとも8→2グループ、最終再コンパイル成功。
 - [簡易判定の回帰評価](tests/CHECKER_REGRESSION_RESULTS.md): 人工268ケースは一致244、見逃し24、誤った失敗予測0。OCCTの保存済み失敗375件を全件検出し、成功32グループも全件一致。すべて実コンパイルで再確認した。成功32件の平均は簡易判定70ms、実コンパイル5.21秒（8並列の各ジョブ時間）。
+- Godot 4.4 のLinuxエディタ構成で1,957本のC++入力を118本に集約し、8並列のクリーンコンパイルは15分11秒から3分00秒になった。[実測レポート](reports/godot-4.4.md)
 - [OCCT大規模実験](reports/occt-anneal.html): 339→7、1,186→25グループ。既存ターゲットの全ソースを使い、全出力グループの独立再コンパイルに成功。初回解析とキャッシュ再利用の時間はレポートに分けて記載。[再現手順](tests/OCCT_REPRODUCTION.md)。
 
 実験スクリプトは通常のオブジェクト生成で確認する。最終分割を別途再コンパイルし、未確認の分割を成功結果として報告しない。
