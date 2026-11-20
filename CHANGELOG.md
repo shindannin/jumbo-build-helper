@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.2 — compile and link diagnostic codes
+
+- Classify failed compiles in progress logs and result JSON, and annotate saved linker logs for duplicate definitions.
+
 ## 0.6.1 — explain failed jumbo combinations
 
 - Add optional diagnostic source lines, observed singleton results and final group assignments to optimization JSON.

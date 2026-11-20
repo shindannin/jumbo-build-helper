@@ -8,6 +8,7 @@ import threading
 import time
 
 from .compiler import compile_group
+from .diagnostics import compile_codes
 from .anneal import VerificationError
 
 
@@ -73,7 +74,10 @@ class AsyncVerifier:
             if not future.done():continue
             del self.running[group]
             result=future.result()
-            self.checks.append({'sources':[str(p) for p in group],**asdict(result)})
+            check = {'sources':[str(p) for p in group], **asdict(result)}
+            if result.status == 'fail':
+                check['diagnostic_codes'] = compile_codes(result.diagnostics, len(group))
+            self.checks.append(check)
             if result.status not in {'pass','fail'}:
                 raise VerificationError(result.status+': '+', '.join(str(p) for p in group)+'\n'+result.diagnostics)
             self.actual[group]=result.status

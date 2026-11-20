@@ -1,4 +1,5 @@
 """Thread-safe, flushed progress on stderr and in a persistent UTF-8 log."""
+from .diagnostics import compile_codes
 from datetime import datetime
 from pathlib import Path
 import os
@@ -150,7 +151,9 @@ class ProgressLog:
                 self.active.pop(sources, None)
                 self.completed += 1
                 self.failed += event['status'] != 'pass'
-                self.write(f"COMPILE {event['status'].upper()} ({event['seconds']:.2f}s)"
+                codes = compile_codes(event['diagnostics'], len(sources)) if event['status'] == 'fail' else []
+                labels = ''.join(f' [{code}]' for code in codes)
+                self.write(f"COMPILE {event['status'].upper()} ({event['seconds']:.2f}s){labels}"
                            +(' ['+event['purpose']+']' if event.get('purpose') else '')+'\n  '
                            + '\n  '.join(sources)
                            + ('\n' + event['diagnostics'].rstrip() if event['diagnostics'] else ''))

@@ -518,3 +518,28 @@ MSBuildを使うなら、候補をClCompile入力に組み込み、IntDirやPDB�
 [プロパティシート](https://learn.microsoft.com/en-us/cpp/build/create-reusable-property-configurations)、
 [MSVCコンパイラオプション](https://learn.microsoft.com/en-us/cpp/build/reference/compiler-options-listed-alphabetically)、
 [ClangのMSVC互換性](https://clang.llvm.org/docs/MSVCCompatibility.html)。
+
+### コンパイル時とリンク時の診断コード
+
+探索の COMPILE FAIL 行と結果JSONの checks[].diagnostic_codes に分類を記録する。
+
+| コード | 観測した診断 |
+|---|---|
+| JBH-C101 | 複数ソースのコンパイルでマクロ再定義 |
+| JBH-C102 | 変数・関数・型などの再定義 |
+| JBH-C103 | 名前参照やオーバーロードの曖昧性 |
+| JBH-C199 | 複数ソースのその他・未分類のコンパイル失敗 |
+| JBH-C000 | 単独グループのコンパイル失敗 |
+| JBH-L200 | ライブラリ作成・リンク時の重複定義。診断行からジャンボ2個は特定できない |
+| JBH-L201 | 重複定義の診断行に異なるジャンボのオブジェクト名が2個以上ある |
+
+同じ定数名でも、内部リンケージなら同一ジャンボ内でC102、外部リンケージなら別ジャンボのリンクでL201となることがある。
+コードは発生段階と診断内容を示す。単独で通るかは単独検証結果で確認する。
+外部ビルド後、テキストログを次のコマンドで読み込み、該当行・元の診断を別のログに保存する。
+
+~~~bat
+py -m jumbo_helper.diagnostics build.log > conflicts.log
+~~~
+
+MSVCのLNK4006（通常は警告）・LNK2005や英語のmultiple definition of / duplicate symbol: を対象とする。
+件数は診断行の数。入力はUTF-8、BOM付きUTF-16、日本語CP932に対応する。0件はリンク成功を意味しない。
