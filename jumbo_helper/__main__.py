@@ -12,7 +12,6 @@ from .cli import parse_args
 from .checker import Checker, PreparationError
 from .conflicts import explain_conflicts
 from .compiler import compile_group
-from .hybrid import HybridChecker
 from .fast import FastChecker
 from .anneal import VerificationError
 from .async_anneal import optimize_async
@@ -154,7 +153,6 @@ def main() -> int:
                             on_error=lambda path,exc:progress.write(f'ANALYSIS FAIL {path}\n{exc}'))
         preparation_wall = time.perf_counter() - preparation_started
         progress.phase('building checker index' if checker else 'compiler-only mode (no Clang preparation)')
-        hybrid = HybridChecker(checker, config.get("frontend")) if args.hybrid else None
         fast = CompilerOnlyChecker() if analyzer is None else FastChecker(checker) if not args.hybrid and not args.conservative else None
         if args.optimize:
             audit=RejectionAudit(args.audit_rejections,args.audit_log) if args.audit_rejections else None
@@ -208,6 +206,10 @@ def main() -> int:
             progress.write(f"DONE verified={result['verified']}, groups={result['best_group_count']}, compiles={result['compile_calls']}")
             return 0 if result['verified'] else 2
         progress.phase('checking configured groups')
+        hybrid = None
+        if args.hybrid:
+            from .hybrid import HybridChecker
+            hybrid = HybridChecker(checker, config.get('frontend'))
         results = []
         for group in groups:
             paths = [sources[name] for name in group]

@@ -10,7 +10,7 @@ ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT))
 from jumbo_helper import Checker, FastChecker
 from jumbo_helper.compiler import compile_group,compile_source
-from jumbo_helper.anneal import optimize
+from tests.legacy_anneal import optimize
 
 root=ROOT/'.tmp/external/ninja'
 revision='2daa09ba270b0a43e1929d29b073348aa985dfaa'

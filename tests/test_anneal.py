@@ -3,7 +3,8 @@ from types import SimpleNamespace
 import random
 import unittest
 from unittest.mock import patch
-from jumbo_helper.anneal import neighbor,optimize,VerificationError
+from jumbo_helper.anneal import neighbor, VerificationError
+from tests.legacy_anneal import optimize
 from jumbo_helper.compiler import Compilation
 
 
@@ -25,7 +26,7 @@ class AnnealTests(unittest.TestCase):
         def compile_(group,*args):
             status='fail' if paths[0] in group and paths[1] in group else 'pass'
             return Compilation(status,0,'actual collision' if status=='fail' else '')
-        with patch('jumbo_helper.anneal.compile_group',side_effect=compile_):
+        with patch('tests.legacy_anneal.compile_group',side_effect=compile_):
             result=optimize(paths,fast,['compiler'],seed=3,iterations=2000,seconds=30,)
         self.assertEqual(result['best_group_count'],2)
         self.assertGreater(result['stats']['compiler_rejected'],0)
@@ -37,7 +38,7 @@ class AnnealTests(unittest.TestCase):
     def test_search_continues_past_initial_compiles(self):
         paths=[Path('/tmp/anneal-test')/str(i) for i in range(3)]
         fast=SimpleNamespace(check=lambda group:SimpleNamespace(status='pass'))
-        with patch('jumbo_helper.anneal.compile_group',return_value=Compilation('pass',0,'')):
+        with patch('tests.legacy_anneal.compile_group',return_value=Compilation('pass',0,'')):
             result=optimize(paths,fast,['compiler'],iterations=100,)
         self.assertEqual(result['best_group_count'],1)
         self.assertGreater(result['compile_calls'],3)
@@ -45,5 +46,5 @@ class AnnealTests(unittest.TestCase):
 
     def test_infrastructure_failure_is_not_invalid_partition(self):
         fast=SimpleNamespace(check=lambda group:SimpleNamespace(status='pass'))
-        with patch('jumbo_helper.anneal.compile_group',return_value=Compilation('timeout',0,'')):
+        with patch('tests.legacy_anneal.compile_group',return_value=Compilation('timeout',0,'')):
             with self.assertRaises(VerificationError):optimize([Path('/tmp/a')],fast,['compiler'])

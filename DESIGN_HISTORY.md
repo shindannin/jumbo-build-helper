@@ -328,3 +328,5 @@ jumbo-build-helper --config examples/check.json --optimize --jobs 8
 大規模実験スクリプトは `ProfileCache` に解析結果をJSONで保存する。再利用時にソース・依存ファイルのハッシュ、解析引数、解析実行ファイルの更新情報、作業ディレクトリと主要なインクルード環境変数を確認する。キャッシュを読んだ後はセッション中の入力を変更しない。コンパイララッパーなど外部環境を変更した場合はキャッシュを削除して再解析する。
 
 Bulletで保存した5件の見逃しは、ヘッダーの条件付き定義の照合を追加して全件検出できた。[修正・再現結果](tests/BULLET_FALSE_PASS_FIX.md)。
+
+初期の Bullet・Ninja 実験で使った逐次版の焼きなましは、再現用に `tests/legacy_anneal.py` に保存しています。通常の CLI は `jumbo_helper/async_anneal.py` の並列版を使用します。

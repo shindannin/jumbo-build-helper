@@ -14,7 +14,7 @@ ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT))
 from jumbo_helper import Checker,FastChecker
 from jumbo_helper.compiler import compile_group
-from jumbo_helper.anneal import optimize
+from tests.legacy_anneal import optimize
 
 
 def main():
