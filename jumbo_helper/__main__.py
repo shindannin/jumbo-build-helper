@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import argparse
 from dataclasses import asdict
 import json
 import math
@@ -9,6 +8,7 @@ from pathlib import Path
 import sys
 import time
 
+from .cli import parse_args
 from .checker import Checker, PreparationError
 from .conflicts import explain_conflicts
 from .compiler import compile_group
@@ -27,69 +27,7 @@ from .initial_checks import use_initial_checks
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Optimize C++ jumbo groups with GCC, MSVC, or Clang verification.")
-    parser.add_argument("--config", type=Path, required=True, help="JSON analyzer/compiler argv; paths resolved from this file")
-    parser.add_argument("--compare", action="store_true", help="also compile each group and report agreement")
-    parser.add_argument("--hybrid", action="store_true", help="resolve unknown groups with frontend analysis (starts compiler)")
-    parser.add_argument("--fast", action="store_true", help="compiler-free approximate risk scoring")
-    parser.add_argument("--conservative", action="store_true", help="legacy checker with unknown results")
-    parser.add_argument("--optimize", action="store_true", help="anneal group count; verify improvements with configured compiler")
-    parser.add_argument('--initializer',choices=['single','greedy','bisect','split'],default='single',help='initial partition: unchanged, contiguous greedy, exponential/binary probes, or recursive split and adjacent merges')
-    parser.add_argument('--anneal',choices=['on','off'],default='on',help='run simulated annealing after initialization (default: on)')
-    parser.add_argument('--initial-check',choices=['auto','on','off'],default='auto',help='auto skips upfront checks for compiler-only split without resume; on restores them')
-    parser.add_argument('--checker', choices=['indexed','compiler'], default='indexed', help='indexed: Clang preparation and fast checks; compiler: no Clang, real verification only')
-    parser.add_argument('--compiler', choices=['clang','gcc','msvc'], help='select a compiler preset')
-    parser.add_argument('--compiler-executable', help='override compiler executable path')
-    parser.add_argument('--compiler-arg', action='append', default=[], help='extra compiler argument; use --compiler-arg=-O2')
-    parser.add_argument('--macro-redefinition',choices=['error','default'],help='preset macro redefinition policy; default disables automatic promotion (MSVC/Clang default: error)')
-    parser.add_argument('--warnings-as-errors',action=argparse.BooleanOptionalAction,default=None,help='promote all enabled compiler warnings with /WX or -Werror (presets only)')
-    parser.add_argument('--analyzer-executable', help='override the Clang analysis executable')
-    parser.add_argument('--analyzer-arg', action='append', default=[], help='extra analysis argument; use --analyzer-arg=-Iinclude')
-    parser.add_argument('--working-directory', type=Path, help='compiler working directory; CLI path is relative to caller')
-    parser.add_argument('--timeout', type=float, help='seconds per analysis or compile process (config default: 60)')
-    parser.add_argument('--profile-cache', type=Path, help='reuse validated Clang preparation profiles')
-    parser.add_argument('--print-config', action='store_true', help='print resolved settings without launching a compiler')
-    parser.add_argument('--result-file', type=Path, help='write JSON to this file instead of stdout; create parent directories')
-    parser.add_argument('--resume', type=Path, help='restart from best_groups in a previous verified result JSON; recompile initial groups')
-    parser.add_argument('--log-file', type=Path, default=Path('out/run.log'), help='append progress and full compiler diagnostics as UTF-8 (default: out/run.log)')
-    parser.add_argument('--progress-interval', type=float, default=10, help='heartbeat interval in seconds (default: 10)')
-    parser.add_argument('--console', choices=['auto','live','scroll'], default='auto', help='auto/live: one-line status on a terminal; scroll: detailed console log (files always keep full logs)')
-    parser.add_argument('--audit-rejections',type=int,default=0,metavar='N',help='sample up to N distinct heuristic-rejected groups and compile them after search (additional diagnostic compiles)')
-    parser.add_argument('--audit-log',type=Path,default=Path('out/rejection-audit.jsonl'),help='append sampled and checked rejection cases as JSONL')
-    parser.add_argument("--seed", type=int, default=0)
-    parser.add_argument("--iterations", type=int, default=20000)
-    parser.add_argument("--search-seconds", type=float, default=30)
-    parser.add_argument('--start-temperature', type=float, default=1.442695)
-    parser.add_argument('--end-temperature', type=float, default=0.02)
-    parser.add_argument("--jobs", type=int, default=8, help="parallel verification compilers")
-    parser.add_argument("--analysis-jobs", type=int, default=1, help="parallel initial Clang analyses")
-    parser.add_argument("--failure-log", type=Path, default=Path("out/false-passes.jsonl"))
-    parser.add_argument("--output-dir", type=Path, help="write verified jumbo files and manifest into a new directory")
-    parser.add_argument('--explain-conflicts', action='store_true',
-                        help='include source lines and final group indices for failed combinations in optimization JSON')
-    parser.add_argument('--standalone', action='append', default=[], metavar='SOURCE',
-                        help='compile this configured source directly and keep it out of jumbo files (repeatable)')
-    parser.add_argument('--final-build', action='store_true', help='rebuild the configured VC++ library and consumer')
-    parser.add_argument('--repair-link', action='store_true', help='verify final build and retry duplicate-symbol failures with original sources')
-    args = parser.parse_args()
-    if (args.final_build or args.repair_link or args.standalone) and not (args.optimize or args.print_config):
-        parser.error('final build and standalone options require --optimize')
-    if args.explain_conflicts and not args.optimize:
-        parser.error('--explain-conflicts requires --optimize')
-    if not args.optimize and (args.initializer!='single' or args.anneal!='on' or args.initial_check!='auto'):
-        parser.error('--initializer and --anneal require --optimize')
-    if sum([args.fast, args.hybrid, args.conservative]) > 1:
-        parser.error("choose one of --fast, --hybrid, --conservative")
-    if args.optimize and (args.hybrid or args.conservative):
-        parser.error("optimization uses the fast checker")
-    if args.checker=='compiler' and (args.compare or args.fast or args.hybrid or args.conservative or not(args.optimize or args.print_config)):
-        parser.error('--checker compiler requires --optimize (or --print-config) and no other checker mode')
-    if args.output_dir and not args.optimize:
-        parser.error("--output-dir requires --optimize")
-    if args.resume and not args.optimize:
-        parser.error('--resume requires --optimize')
-    if args.audit_rejections<0 or (args.audit_rejections and (not args.optimize or args.checker!='indexed')):
-        parser.error('--audit-rejections must be nonnegative and requires --optimize --checker indexed')
+    args = parse_args()
     original_directory=Path.cwd()
     run_started=time.perf_counter()
     progress=None

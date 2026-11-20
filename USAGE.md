@@ -1,5 +1,7 @@
 # 使い方と既存ビルド設定
 
+普段使うオプションは `python -m jumbo_helper --help`、詳細設定・診断・互換オプションを含む全一覧は `python -m jumbo_helper --help-all` で確認できます。
+
 ## ２つの実行モード
 
 |モード|初回解析|確認コンパイラ|Clangのインストール|
@@ -444,8 +446,8 @@ JSONLへ採取時の `sampled` と検証後の `checked` を追記する。
 |`--audit-rejections N`|簡易判定で拒否した最大Nグループを探索後に追加コンパイル。既定0（無効）|
 |`--audit-log FILE`|拒否ケース採取・検証結果のJSONL。out/rejection-audit.jsonl|
 |`--print-config`|解決済み設定だけを表示して終了|
-|`--compare`|設定内のgroupsを簡易判定・実コンパイルで比較（逐次実行）|
-|`--fast`|既定の簡易判定を明示|
+|`--compare`|設定内のgroupsを簡易判定・実コンパイルで比較（逐次実行）。indexed の最適化と同時指定すると警告を表示し、比較を省略|
+|`--fast`|互換用。indexed の既定の簡易判定と同じなので省略可能|
 |`--conservative`|旧保守判定。unknownを返す場合がある|
 |`--hybrid`|旧保守判定にClang構文確認を追加|
 
