@@ -557,3 +557,61 @@ MSVCのLNK4006（通常は警告）・LNK2005や英語のmultiple definition of 
 [初期134ケースの正順・逆順の分類一覧](tests/DIAGNOSTIC_CODES.md)。同じケースでもコンパイラによって診断や成否は異なる。例えばガード名の衝突とマクロの漏れはどちらも型名の欠落として現れ得る。実行時のコードは診断で区別できる範囲を示す。
 
 [診断コード別のC++再現例（HTML）](reports/diagnostic-examples.html)には、各入力ファイル、コンパイル順、実測した診断を掲載している。
+
+## 実プロジェクトで最終検証
+
+WindowsのVS Developer Command Promptで実行する。対象は静的ライブラリのvcxprojと、その.libを直接使うEXE/DLLのvcxproj各1件。
+両方のプロジェクトが同じ構成名・プラットフォームを使う例を示す。既存の設定JSONに次の項目を追加する。
+
+~~~json
+{
+  "standalone_sources": ["src/registration.cpp"],
+  "final_build": {
+    "project": "Core/Core.vcxproj",
+    "consumer": "Editor/Editor.vcxproj",
+    "configuration": "Release",
+    "platform": "x64",
+    "msbuild": "MSBuild.exe",
+    "timeout_seconds": 1800
+  }
+}
+~~~
+
+project・consumer・standalone_sourcesの相対パスは設定JSON基準。standalone_sourcesは任意で、各ファイルはsourcesにも列挙する。
+探索は従来の compiler 設定で実行する。最終検証では元プロジェクトの.propsとビルド設定を使う。
+同じジャンボに入れる.cppの個別コンパイル設定は揃えること。生成ジャンボは先頭.cppのコンパイル項目メタデータを引き継ぐ。
+PCH作成ファイルや異なる設定を必要とする.cppは単独固定する。
+
+~~~bat
+py -m jumbo_helper --config jumbo.json --checker compiler --optimize --initializer split --jobs 8 --final-build --result-file out/check.json --output-dir out/verified
+~~~
+
+検証対象の両プロジェクトを通常の出力・中間ディレクトリで Rebuild するため、専用作業コピーまたは専用構成を推奨する。
+依存プロジェクトは事前にビルドしておく。利用側では BuildProjectReferences=false を指定する。
+一時生成した.targetsを ForceImportAfterCppTargets で読み込み、今回の元.cppだけを候補に置換する。
+同プロパティを既に独自利用している構成はそのまま併用できない。ソリューション専用のプロパティはプロジェクト単体でも解決できるように設定する。
+各段階の終了コード、Lib/Linkターゲットの完了、成果物の存在、利用側が候補.libを参照した記録で確認する。
+参照確認には link.read.*.tlog または英語・日本語の /VERBOSE:LIB 検索行を使用する。
+LNK4006などの重複定義診断は終了コード0でも失敗として扱う。別プロセスのVSビルドと同時に実行しない。
+
+### 元ファイルの単独固定
+
+--standalone src/registration.cpp を繰り返すか、上記JSONで設定する。単独固定だけでも使用できる。
+探索時も元ファイルを直接コンパイルし、プロジェクト検証時は既存のClCompile項目を使う。
+manifest.json の build_inputs がビルドする順序付き入力一覧で、ジャンボは出力先からの相対パス、単独元ファイルは絶対パス。
+手動でVSに取り込む際は生成ジャンボに入った元.cppだけをビルドから外し、単独元ファイルを残す。
+--resume は前回の単独固定（自動修復で単独にしたものを含む）を引き継ぐ。
+
+### リンク衝突の自動修復
+
+上記の --final-build を --repair-link に替える。最初の最終検証で重複定義が出たら、
+診断行のジャンボ.obj番号から対象を特定し、片側・反対側・両側を元.cpp単位へ戻す候補を試す。
+グループ数が少ない候補から再ビルドし、特定範囲で解消できない場合は全ソースの単独ビルドも試す。
+通った単独元ファイルを元グループ内で順次再統合し、実ビルドで成功した変更だけを採用する。
+最少グループ数は保証しない。重複以外の単純なビルドエラーだけで修復探索を開始することはない。
+時間制限は各MSBuild起動ごとに適用する。探索時間とは別に、候補ごとに再ビルド時間がかかる。
+
+結果JSONの compile_verified は探索分割のコンパイル成否、final_build.verified は要求したプロジェクト検証の成否。
+final_build.attempts に各候補・単独元ファイル・段階別成否・診断を、selected_attempt に採用試行の0始まりの番号を記録する。
+検証を要求した実行で最終検証が失敗すると verified=false、終了コード2となり、未検証案はエクスポートしない。
+成功時のエクスポートには再利用できる candidate.targets も入る。通常のプロジェクト設定へ戻した後は通常条件でRebuildする。

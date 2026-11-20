@@ -7,15 +7,16 @@ from pathlib import Path
 import threading
 import time
 
-from .compiler import compile_group
+from .compiler import compile_group, compile_source
 from .diagnostics import compile_codes
 from .anneal import VerificationError
 
 
 class AsyncVerifier:
-    def __init__(self, compiler, workers, timeout, fast, failure_log=None, on_event=None):
+    def __init__(self, compiler, workers, timeout, fast, failure_log=None, on_event=None, standalone=()):
         if workers<1:raise ValueError('workers must be positive')
         self.compiler=list(compiler);self.workers=workers;self.timeout=timeout
+        self.standalone=frozenset(standalone)
         self.fast=fast;self.failure_log=Path(failure_log) if failure_log else None
         self.on_event=on_event
         self.pool=ThreadPoolExecutor(max_workers=workers)
@@ -29,7 +30,10 @@ class AsyncVerifier:
             self.phase_peak_active=max(self.phase_peak_active,self.active)
         try:
             if self.on_event:self.on_event({'event':'compile_start','sources':[str(p) for p in group]})
-            result=compile_group(list(group),self.compiler,self.timeout)
+            if len(group)==1 and group[0] in self.standalone:
+                result=compile_source(group[0],self.compiler,self.timeout)
+            else:
+                result=compile_group(list(group),self.compiler,self.timeout)
             if self.on_event:self.on_event({'event':'compile_end','sources':[str(p) for p in group],**asdict(result)})
             return result
         finally:

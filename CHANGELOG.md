@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.7.0 — final VC++ library and consumer verification
+
+- Rebuild the selected VC++ static library and link its designated consumer with generated MSBuild targets.
+- Pin original source files for standalone compilation and preserve them on resume.
+- Repair duplicate-symbol failures by trying original source files, then verified adjacent recombinations.
+
+
 ## 0.6.3 — classify original compiler fixtures
 
 - Extend compile diagnostic codes through C113 and document both orders of all 134 synthetic cases for Clang, GCC and MSVC.

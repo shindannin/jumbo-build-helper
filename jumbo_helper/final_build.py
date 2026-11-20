@@ -1,0 +1,232 @@
+"""Verify a concrete VC++ partition by rebuilding its library and consumer."""
+from collections import deque
+from itertools import combinations
+from pathlib import Path
+import locale
+import os
+import math
+import re
+import subprocess
+import tempfile
+import xml.etree.ElementTree as ET
+
+from .diagnostics import link_code
+from .export import export_partition
+
+
+def build_config(raw, base):
+    if not isinstance(raw, dict):
+        raise ValueError("final_build must be an object")
+    options = {}
+    for name in ("project", "consumer"):
+        if not isinstance(raw.get(name), str):
+            raise ValueError("final_build requires project (.vcxproj) and consumer (.vcxproj)")
+        path = (base / raw[name]).resolve()
+        if path.suffix.lower() != ".vcxproj" or not path.is_file():
+            raise ValueError(f"invalid final_build.{name}: {path}")
+        options[name] = str(path)
+    if options["project"] == options["consumer"]:
+        raise ValueError("consumer must be the EXE/DLL project using the library")
+    for name, default in (("configuration", "Release"), ("platform", "x64"), ("msbuild", "MSBuild.exe")):
+        value = raw.get(name, default)
+        if not isinstance(value, str) or not value.strip():
+            raise ValueError(f"invalid final_build.{name}")
+        options[name] = value
+    limit = raw.get("timeout_seconds", 1800)
+    if not isinstance(limit,(int,float)) or not math.isfinite(limit) or limit <= 0:
+        raise ValueError("invalid final_build.timeout_seconds")
+    options["timeout_seconds"] = limit
+    return options
+
+
+def msbuild_path(path):
+    # MSBuild unescapes percent sequences when assigning an item identity.
+    return ''.join('%'+format(ord(c),'02X') if c in "%$@();'*?" else c for c in str(path))
+
+
+def write_targets(directory, groups, direct, options):
+    project = ET.Element("Project", xmlns="http://schemas.microsoft.com/developer/msbuild/2003")
+    for field, build_target in (("project", "Lib"), ("consumer", "Link")):
+        scope = "'$(MSBuildProjectFullPath)' == '" + msbuild_path(options[field]) + "'"
+        stamp = ET.SubElement(project, "Target", Name="JBHVerified"+build_target,
+                              AfterTargets=build_target, Condition=scope)
+        ET.SubElement(stamp, "WriteLinesToFile", File=msbuild_path(directory/(field+".ok")),
+                      Lines="$(TargetPath)", Overwrite="true")
+        if field == "consumer":
+            link_options=ET.SubElement(project,"ItemDefinitionGroup",Condition=scope)
+            link=ET.SubElement(link_options,"Link")
+            ET.SubElement(link,"AdditionalOptions").text="%(AdditionalOptions) /VERBOSE:LIB"
+            # Rebuild creates fresh linker tracking logs. Require evidence that
+            # this consumer opened the library just produced by the first stage.
+            track=ET.SubElement(stamp,"ItemGroup")
+            ET.SubElement(track,"_JBHReads",Include="$(TLogLocation)link.read.*.tlog")
+            ET.SubElement(stamp,"Copy",SourceFiles="@(_JBHReads)",DestinationFolder=msbuild_path(directory))
+            continue
+        target = ET.SubElement(project,"Target",Name="JBHSelectInputs",BeforeTargets="PrepareForBuild",Condition=scope)
+        ET.SubElement(target,"WriteLinesToFile",File=msbuild_path(directory/"selected.ok"),Lines="candidate",Overwrite="true")
+        for index, group in enumerate(groups):
+            for offset, source in enumerate(group):
+                items = ET.SubElement(target,"ItemGroup")
+                ET.SubElement(items,"_JBHSource",Include=f"@(ClCompile->WithMetadataValue('FullPath','{msbuild_path(source)}'))")
+                ET.SubElement(target,"Error",Condition="'@(_JBHSource->Count())' != '1' Or '%(_JBHSource.ExcludedFromBuild)' == 'true'",
+                              Text="Missing, duplicate or excluded ClCompile item: "+source)
+                edits = ET.SubElement(target,"ItemGroup")
+                if source not in direct:
+                    ET.SubElement(edits,"ClCompile",Remove="@(_JBHSource)")
+                    if offset == 0:
+                        dest=msbuild_path(directory/f"jumbo_{index:04}.cpp")
+                        # Transform copies the first item's per-file compiler metadata.
+                        ET.SubElement(edits,"ClCompile",Include=f"@(_JBHSource->'{dest}')")
+                ET.SubElement(edits,"_JBHSource",Remove="@(_JBHSource)")
+    path = directory/"candidate.targets"
+    ET.ElementTree(project).write(path,encoding="utf-8",xml_declaration=True)
+    return path
+
+
+def attempt(groups, direct, options, directory, progress):
+    export_partition({"verified":True,"best_groups":groups,"standalone_sources":list(direct)},directory)
+    targets=write_targets(directory,groups,direct,options)
+    stages=[]
+    for field in ("project","consumer"):
+        progress.phase("final build: "+field+" "+Path(options[field]).name)
+        cmd=[options["msbuild"],options[field],"/nologo","/t:Rebuild","/v:minimal",
+             "/p:Configuration="+options["configuration"],"/p:Platform="+options["platform"],
+             "/p:ForceImportAfterCppTargets="+str(targets)]
+        # The library was just rebuilt. Do not rebuild it a second time as a reference.
+        if field=="consumer":
+            cmd.append("/p:BuildProjectReferences=false")
+        logfile=directory/(field+".log")
+        cmd.append("/flp:LogFile="+str(logfile)+";Encoding=UTF-8;Verbosity=minimal")
+        try:
+            run=subprocess.run(cmd,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,timeout=options["timeout_seconds"])
+            output=run.stdout.decode(locale.getpreferredencoding(False),errors="replace")
+            if logfile.is_file():
+                output=logfile.read_text(encoding="utf-8-sig",errors="replace")
+            rc=run.returncode
+        except (OSError,subprocess.TimeoutExpired) as exc:
+            output=str(exc)
+            rc=None
+        if output:
+            progress.write("FINAL BUILD OUTPUT\n"+output)
+        marker=directory/(field+".ok")
+        duplicates=[line for line in output.splitlines() if link_code(line)]
+        ok=rc==0 and marker.is_file() and not duplicates
+        if field=="project":
+            ok=ok and (directory/"selected.ok").is_file()
+        evidence=None
+        if field=="consumer" and ok:
+            library=os.path.normcase(os.path.normpath(stages[0]["target"]))
+            for tracking in directory.glob("link.read.*.tlog"):
+                lines=tracking.read_text(encoding="utf-16",errors="replace").splitlines()
+                if any(os.path.normcase(os.path.normpath(line))==library for line in lines):
+                    evidence=stages[0]["target"]
+                    break
+            if not evidence:
+                # LINK can omit explicit dependencies from link.read.tlog.
+                # With /VERBOSE:LIB it prints the actual search path on its own line.
+                for line in output.splitlines():
+                    if re.search(r"(?i)(?:searching|検索)",line):
+                        paths=re.findall(r'(?i)[a-z]:[\\/][^:"<>]*?\.lib(?=[:\s]|$)',line)
+                        if any(os.path.normcase(os.path.normpath(p))==library for p in paths):
+                            evidence=stages[0]["target"]
+                            break
+            ok=evidence is not None
+            if not ok:
+                progress.write("FINAL BUILD: consumer link tracking did not confirm the candidate library")
+        artifact=marker.read_text(encoding="utf-8-sig",errors="replace").strip() if marker.is_file() else None
+        expected_suffixes={".lib"} if field=="project" else {".exe",".dll"}
+        ok=ok and bool(artifact and Path(artifact).suffix.lower() in expected_suffixes and Path(artifact).is_file())
+        stages.append(dict(stage=field,project=options[field],returncode=rc,verified=ok,
+                           target=artifact,
+                           duplicates=duplicates,linked_library=evidence))
+        if not ok:
+            break
+    return stages
+
+
+def verify_partition(groups, pinned, options, repair, progress):
+    """Explore diagnosed sides, retaining the smallest successful tested plan."""
+    groups=[list(g) for g in groups]
+    queue=deque([frozenset()])
+    seen=set(queue)
+    attempts=[]
+    winner=None
+    selected=None
+    duplicate_seen=False
+    with tempfile.TemporaryDirectory(prefix="jbh-final-") as tmp:
+        while queue:
+            # Splitting a group into originals cannot reduce the unit count.
+            split=min(queue,key=lambda item: sum(len(groups[i])-1 for i in item))
+            queue.remove(split)
+            plan=[]
+            ids={}
+            direct=set(pinned)
+            for index,group in enumerate(groups):
+                if index in split:
+                    plan.extend([p] for p in group)
+                    direct.update(group)
+                else:
+                    ids[len(plan)]=index
+                    plan.append(group)
+            stages=attempt(plan,direct,options,Path(tmp)/str(len(attempts)),progress)
+            attempts.append(dict(groups=plan,standalone_sources=sorted(direct),stages=stages))
+            if stages[-1]["verified"]:
+                winner=(plan,sorted(direct))
+                selected=len(attempts)-1
+                break
+            diagnostics=stages[-1]["duplicates"]
+            duplicate_seen |= bool(diagnostics)
+            if not repair or not diagnostics:
+                continue
+            # For a given collision, try each implicated side, then both. Newly
+            # exposed collisions are handled by the same monotonic subdivision.
+            for line in diagnostics:
+                sides=sorted({ids[int(n)] for n in re.findall(r"\bjumbo_?(\d+)\.(?:obj|o)\b",line,re.I)
+                              if int(n) in ids and groups[ids[int(n)]][0] not in direct})
+                for size in (1,2):
+                    for subset in combinations(sides,size):
+                        candidate=split.union(subset)
+                        if candidate not in seen:
+                            seen.add(candidate)
+                            queue.append(candidate)
+        if repair and duplicate_seen and winner is None:
+            # Original non-jumbo baseline also handles diagnostics that omit both object names.
+            plan=[[p] for group in groups for p in group]
+            direct=sorted(g[0] for g in plan)
+            if not any(a["standalone_sources"]==direct for a in attempts):
+                stages=attempt(plan,direct,options,Path(tmp)/str(len(attempts)),progress)
+                attempts.append(dict(groups=plan,standalone_sources=direct,stages=stages))
+                if stages[-1]["verified"]:
+                    winner=(plan,direct)
+                    selected=len(attempts)-1
+        if repair and winner and selected:
+            # Recombine originals only inside their original search group. A
+            # failing enlarged pair is discarded, and later pairs are still tried.
+            plan,direct=winner
+            direct=set(direct)
+            for group in groups:
+                eligible=[p for p in group if p in direct and p not in pinned]
+                if len(eligible)<2:
+                    continue
+                current=[eligible[0]]
+                for path in eligible[1:]:
+                    expanded=current+[path]
+                    candidate=[expanded if g==current else g for g in plan if g!=[path]]
+                    fixed=direct.difference(expanded)
+                    stages=attempt(candidate,fixed,options,Path(tmp)/str(len(attempts)),progress)
+                    attempts.append(dict(groups=candidate,standalone_sources=sorted(fixed),stages=stages))
+                    if stages[-1]["verified"]:
+                        plan,direct,current=candidate,fixed,expanded
+                        selected=len(attempts)-1
+                    else:
+                        current=[path]
+            winner=(plan,sorted(direct))
+            # Failed probes may have replaced the on-disk project products.
+            if selected!=len(attempts)-1:
+                stages=attempt(plan,direct,options,Path(tmp)/str(len(attempts)),progress)
+                attempts.append(dict(groups=plan,standalone_sources=sorted(direct),stages=stages))
+                selected=len(attempts)-1 if stages[-1]["verified"] else None
+                if selected is None:
+                    winner=None
+    return {"verified":winner is not None,"selected_attempt":selected,"configuration":options["configuration"],"platform":options["platform"],
+            "attempts":attempts},winner

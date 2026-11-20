@@ -22,6 +22,7 @@ from .profile_cache import ProfileCache
 from .progress import ProgressLog
 from .resume import load_best
 from .rejection_audit import RejectionAudit
+from .final_build import build_config, verify_partition, write_targets
 from .initial_checks import use_initial_checks
 
 
@@ -66,7 +67,13 @@ def main() -> int:
     parser.add_argument("--output-dir", type=Path, help="write verified jumbo files and manifest into a new directory")
     parser.add_argument('--explain-conflicts', action='store_true',
                         help='include source lines and final group indices for failed combinations in optimization JSON')
+    parser.add_argument('--standalone', action='append', default=[], metavar='SOURCE',
+                        help='compile this configured source directly and keep it out of jumbo files (repeatable)')
+    parser.add_argument('--final-build', action='store_true', help='rebuild the configured VC++ library and consumer')
+    parser.add_argument('--repair-link', action='store_true', help='verify final build and retry duplicate-symbol failures with original sources')
     args = parser.parse_args()
+    if (args.final_build or args.repair_link or args.standalone) and not (args.optimize or args.print_config):
+        parser.error('final build and standalone options require --optimize')
     if args.explain_conflicts and not args.optimize:
         parser.error('--explain-conflicts requires --optimize')
     if not args.optimize and (args.initializer!='single' or args.anneal!='on' or args.initial_check!='auto'):
@@ -127,7 +134,23 @@ def main() -> int:
         if not all(math.isfinite(t) for t in [args.start_temperature,args.end_temperature]) or not 0<args.end_temperature<=args.start_temperature:
             raise ValueError('temperatures must satisfy 0 < end <= start')
         initial_groups=load_best(args.resume,sources.values()) if args.resume else None
-        initial_count=len(initial_groups) if initial_groups is not None else len(sources)
+        fixed=config.get('standalone_sources',[])
+        if not isinstance(fixed,list) or any(not isinstance(name,str) for name in fixed):
+            raise ValueError('standalone_sources must be a list of source paths')
+        pinned={(base/name).resolve() for name in fixed+args.standalone}
+        if args.resume:
+            prior=json.loads(args.resume.read_text(encoding='utf-8-sig'))
+            inherited=prior.get('standalone_sources',[])
+            if not isinstance(inherited,list) or any(not isinstance(p,str) for p in inherited):
+                raise ValueError('invalid standalone_sources in resume result')
+            pinned.update(Path(p).resolve() for p in inherited)
+        if not pinned.issubset(sources.values()):
+            raise ValueError('standalone sources must be listed in sources')
+        if pinned and not (args.optimize or args.print_config):
+            raise ValueError('standalone sources require --optimize')
+        final_options=build_config(config.get('final_build'),base) if args.final_build or args.repair_link else None
+        initial_count=(sum(len(pinned.intersection(group)) + bool(set(group)-pinned)
+                           for group in initial_groups) if initial_groups is not None else len(sources))
         precheck=use_initial_checks(args.initial_check,args.initializer,args.checker=='compiler',args.resume is not None)
         directory=args.working_directory or original_directory
         if not args.working_directory and 'working_directory' in config:
@@ -147,6 +170,9 @@ def main() -> int:
         settings={'warning_policy':policy,'verification_scope':'configured_compile_only','checker':args.checker,'compiler':command,'analyzer':analyzer,'working_directory':str(directory),
                   'sources':[str(p) for p in sources.values()],'jobs':args.jobs,'analysis_jobs':args.analysis_jobs,
                   'timeout_seconds':timeout,'start_temperature':args.start_temperature,'end_temperature':args.end_temperature}
+        if final_options:
+            settings['verification_scope']='configured_vcxproj_lib_and_consumer_link'
+        settings.update(standalone_sources=sorted(map(str,pinned)),final_build=final_options,repair_link=args.repair_link)
         settings['resume']=str(args.resume) if args.resume else None
         settings['initial_group_count']=initial_count
         settings['audit_rejections']=args.audit_rejections
@@ -159,7 +185,7 @@ def main() -> int:
         os.chdir(directory)
         progress.write('CONFIG '+json.dumps(settings,ensure_ascii=False))
         progress.write('WARNING POLICY '+json.dumps(policy,ensure_ascii=False))
-        progress.write('VERIFICATION SCOPE: configured compilation only; match project flags; no link or behavioral equivalence guarantee')
+        progress.write('VERIFICATION SCOPE '+settings['verification_scope'])
         progress.write('LOG FILE '+str(args.log_file))
         progress.set_totals(initial_count,len(sources))
         if args.optimize:
@@ -202,9 +228,23 @@ def main() -> int:
                               on_progress=progress.update_search,
                               initial_groups=initial_groups,
                               initializer=args.initializer,anneal=args.anneal=='on',
-                              initial_check=args.initial_check,
+                              initial_check=args.initial_check,standalone=pinned,
                               on_rejection=audit.offer if audit else None,
                               on_improvement=lambda event:progress.write(f"BEST {event['groups']} groups, iteration={event['iteration']}"))
+            result['standalone_sources']=sorted(map(str,pinned))
+            result['compile_verified']=result['verified']
+            if final_options and result['verified']:
+                report,winner=verify_partition(result['best_groups'],result['standalone_sources'],
+                                               final_options,args.repair_link,progress)
+                result['final_build']=report
+                result['search_best_groups']=result['best_groups']
+                if winner:
+                    result['best_groups'],result['standalone_sources']=winner
+                    result['best_group_count']=len(winner[0])
+                else:
+                    result.update(verified=False,best_groups=[],best_group_count=None,
+                                  stop_reason='final_build_failed')
+                progress.write(f"FINAL BUILD verified={report['verified']}, attempts={len(report['attempts'])}")
             if args.explain_conflicts:
                 result['conflicts'] = explain_conflicts(result)
                 progress.write(f"CONFLICT REPORT {len(result['conflicts'])} failed combinations in result JSON")
@@ -218,8 +258,11 @@ def main() -> int:
                 result['rejection_audit']=audit.run(fast,command,args.jobs,timeout,progress)
             if args.output_dir and result['verified']:
                 result['jumbo_files']=[str(p) for p in export_partition(result,args.output_dir,command)]
+                if final_options:
+                    result['msbuild_targets']=str(write_targets(args.output_dir,result['best_groups'],
+                                                                 set(result['standalone_sources']),final_options))
             elif args.output_dir:
-                result['export_skipped']='initialization incomplete: no fully verified partition'
+                result['export_skipped']=result['stop_reason']
             result['run_seconds']=time.perf_counter()-run_started
             progress.finish_display()
             emit(result)

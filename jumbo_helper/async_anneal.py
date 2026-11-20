@@ -19,16 +19,27 @@ def split_failed_groups(state, actual):
 
 def optimize_async(paths,fast,compiler,*,seed=0,iterations=100000,seconds=90,
                    start_temperature=1.442695,end_temperature=0.02,
-                   compile_timeout=120,workers=8,failure_log=None,on_improvement=None,on_event=None,on_phase=None,on_progress=None,initial_groups=None,on_rejection=None,initializer='single',anneal=True,initial_check='auto'):
+                   compile_timeout=120,workers=8,failure_log=None,on_improvement=None,on_event=None,on_phase=None,on_progress=None,initial_groups=None,on_rejection=None,initializer='single',anneal=True,initial_check='auto',standalone=()):
     paths=tuple(Path(p).resolve() for p in paths)
     if not paths or len(set(paths))!=len(paths):raise ValueError('distinct sources required')
     initial=validate_partition(initial_groups,paths) if initial_groups is not None else tuple((p,) for p in paths)
+    pinned=frozenset(Path(p).resolve() for p in standalone)
+    if not pinned.issubset(paths):
+        raise ValueError('standalone sources must belong to the partition')
+    if pinned and initial_groups is not None:
+        adjusted=[]
+        for group in initial:
+            remaining=tuple(p for p in group if p not in pinned)
+            if remaining:
+                adjusted.append(remaining)
+            adjusted.extend((p,) for p in group if p in pinned)
+        initial=tuple(adjusted)
     precheck=use_initial_checks(initial_check,initializer,getattr(fast,'is_approximate',True) is False,initial_groups is not None)
     if workers<1 or iterations<1 or seconds<=0:raise ValueError('invalid search limits')
     if not 0<end_temperature<=start_temperature:raise ValueError('invalid temperatures')
     if initializer not in {'single','greedy','bisect','split'}:raise ValueError('invalid initializer')
     started=time.perf_counter();rng=random.Random(seed)
-    verifier=AsyncVerifier(compiler,workers,compile_timeout,fast,failure_log,on_event)
+    verifier=AsyncVerifier(compiler,workers,compile_timeout,fast,failure_log,on_event,standalone=pinned)
     best=initial;current=best;pending=None;quick={};history=[]
     events=[];stats={'attempted':0,'accepted':0,'accepted_worse':0,'accepted_equal':0,
         'fast_rejected':0,'known_failure_rejected':0,'compiler_failed_groups':0,
@@ -36,6 +47,16 @@ def optimize_async(paths,fast,compiler,*,seed=0,iterations=100000,seconds=90,
         'iterations_while_compiling':0}
     quick_seconds=0.0
     check_status=getattr(fast, 'check_status', lambda group: fast.check(group).status)
+    if pinned:
+        predict=check_status
+        def check_status(group):
+            if len(group)>1 and not pinned.isdisjoint(group):
+                return 'fixed_standalone'
+            return 'pass' if len(group)==1 and group[0] in pinned else predict(group)
+        audit_rejection=on_rejection
+        def on_rejection(group,status):
+            if audit_rejection and status!='fixed_standalone':
+                audit_rejection(group,status)
     iteration=0
     processed_checks=0
     operations={name:0 for name in ['move','swap','merge','split','reorder']}
