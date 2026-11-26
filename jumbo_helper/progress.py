@@ -199,6 +199,8 @@ class ProgressLog:
         group_line=(f'  Groups: initial={initial} -> final(verified)={final}; reduction={initial-final} ({100*(initial-final)/initial:.1f}%)'
                     if result['verified'] else
                     f"  INCOMPLETE: verified_groups={len(result['partial_groups'])}, unchecked_groups={len(result['unverified_groups'])}, failed_groups={len(result['failed_groups'])}; no verified partition")
+        if result['stop_reason'].startswith('link_risk_'):
+            group_line = '  No partition exported: ' + result['stop_reason']
         self.write('\n'.join([
             'SUMMARY',
             group_line,

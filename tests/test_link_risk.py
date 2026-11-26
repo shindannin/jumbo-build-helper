@@ -129,3 +129,79 @@ class LinkRiskTests(unittest.TestCase):
             self.assertFalse(unresolved.exists())
             self.assertEqual(json.loads(output.getvalue())["collisions"][0]["review"],
                              "also_predicted_in_original_sources")
+
+    def test_additional_variable_patterns(self):
+        cases = [
+            ('namespace a { extern "C" { int token = 1; } }',
+             'namespace b { extern "C" int token = 2; }', True),
+            ('extern "C" int token;', 'extern "C" int token = 2;', False),
+            ('namespace a { extern "C" int token = 1; }',
+             'namespace b { extern "C" void token() {} }', True),
+            ('namespace t { struct X {}; } t::X obj{};',
+             'namespace t { struct X {}; } t::X obj{};', True),
+            ('struct X {}; const struct X obj{};', 'struct X {}; const struct X obj{};', False),
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for left, right, collision in cases:
+                paths = [root / n for n in ("a.cpp", "b.cpp")]
+                for path, code in zip(paths, (left, right)):
+                    path.write_text(code)
+                with self.subTest(left=left):
+                    self.assertEqual(bool(predict([[p] for p in paths])["collisions"]), collision)
+                    if sys.platform.startswith("linux") and shutil.which("clang++"):
+                        for p in paths:
+                            subprocess.run(["clang++", "-c", p, "-o", p.with_suffix(".o")], check=True)
+                        link = subprocess.run(["clang++", "-r", *(p.with_suffix(".o") for p in paths),
+                                               "-o", root / "both.o"], capture_output=True)
+                        self.assertEqual(link.returncode != 0, collision, link.stderr)
+
+    @unittest.skipUnless(sys.platform.startswith("linux") and shutil.which("clang++"), "Linux Clang link test")
+    def test_split_to_export_with_c_variable_linkage_repair(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            inc = root / "include"
+            inc.mkdir()
+            (inc / "api.h").write_text('namespace a { extern "C" int token; }')
+            texts = ['#include <api.h>\nstatic int barrier=1;', 'namespace a { int token=1; }',
+                     'static int barrier=2;', 'namespace b { extern "C" { int token=2; } }']
+            names = []
+            for i, text in enumerate(texts):
+                name = f"{i}.cpp"
+                (root / name).write_text(text)
+                names.append(name)
+            (root / "config.json").write_text(json.dumps({"sources": names, "working_directory": ".",
+                "compiler": {"kind": "clang", "flags": ["-I", "include"]}}))
+            cmd = [sys.executable, "-m", "jumbo_helper", "--config", str(root / "config.json"),
+                   "--checker", "compiler", "--optimize", "--initializer", "split", "--anneal", "off",
+                   "--jobs", "1", "--repair-link-risk", "--result-file", str(root / "result.json"),
+                   "--output-dir", str(root / "export"), "--log-file", str(root / "log")]
+            proc = subprocess.run(cmd, capture_output=True)
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            result = json.loads((root / "result.json").read_text())
+            self.assertTrue(result["verified"])
+            self.assertEqual(len(result["search_best_groups"]), 2)
+            self.assertEqual(result["best_group_count"], 3)
+            self.assertEqual(result["link_risk"]["repair"]["cuts"][0]["before_source"], str(root / names[1]))
+            manifest = json.loads((root / "export/manifest.json").read_text())
+            entry = root / "main.cpp"
+            entry.write_text('namespace a { extern int token; } extern "C" int token; int main(){return a::token+token-3;}')
+            subprocess.run(["clang++", "-nostdlib++", "-I", inc, entry,
+                            *(root / "export" / p for p in manifest["build_inputs"]), "-o", root / "app"], check=True)
+            subprocess.run([root / "app"], check=True)
+
+    def test_unresolved_risk_does_not_export(self):
+        from jumbo_helper.post_repair import repair_search_result
+        from unittest.mock import Mock
+        with tempfile.TemporaryDirectory() as tmp:
+            paths = [Path(tmp) / n for n in ("a.cpp", "b.cpp")]
+            for path in paths:
+                path.write_text('extern "C" int state = 0;')
+            original = [[str(p)] for p in paths]
+            result = {"best_groups": original, "verified": True}
+            with patch("subprocess.run", side_effect=AssertionError("unexpected compilation")):
+                repair_search_result(result, ["compiler"], 8, 60, Mock())
+            self.assertFalse(result["verified"])
+            self.assertEqual(result["best_groups"], [])
+            self.assertEqual(result["search_best_groups"], original)
+            self.assertEqual(result["stop_reason"], "link_risk_unresolved")

@@ -291,6 +291,7 @@ verified=True は指定条件でのコンパイル成功を意味し、リンク
 VS2022の開発者環境で、設定JSONの final_build に静的ライブラリと利用側EXE/DLLの
 vcxprojを指定すると、探索後に --final-build で両方を再ビルドできる。
 --standalone で特定の元.cppを単独に固定し、--repair-link で重複定義発生時の修復も試せる。
+split から簡易リンク検査・分割修復・出力まで一度に行うには、最適化コマンドに `--repair-link-risk` を追加する。
 保存済みの分割を再ビルドする前に、`python -m jumbo_helper.link_risk out/result.json` で外部変数・自由関数の重複候補をソースから調べられる。
 `--repair-dir out/jumbo-repaired` を付けると宣言と定義を分ける分割を試し、簡易検査を通った候補を別ディレクトリに出力する。
 設定と実行例は [実プロジェクトで最終検証](USAGE.md#実プロジェクトで最終検証) を参照。

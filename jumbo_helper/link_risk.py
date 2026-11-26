@@ -21,6 +21,12 @@ _VARIABLE = re.compile(
     rf'(?P<extern>extern )?(?:thread_local )?(?P<type>(?:{_BASIC} )+)(?P<name>[A-Za-z_]\w*)'
     r'(?: \[ (?:\d+ )?\])*'
 )
+# Explicit class/struct/enum spellings and namespace-qualified non-template types.
+_NAMED_VARIABLE = re.compile(
+    r'(?P<extern>extern )?(?:thread_local )?(?P<type>(?:(?:const|volatile|constexpr) )*'
+    r'(?:(?:struct|class|enum) \w+|[A-Za-z_]\w*(?: :: [A-Za-z_]\w*)+) '
+    r'(?:(?:const|volatile|\*) )*)(?P<name>[A-Za-z_]\w*)(?: \[ (?:\d+ )?\])*'
+)
 _FUNCTION = re.compile(
     rf'(?P<spec>(?:(?:extern|static|inline|constexpr|consteval) )*)'
     rf'(?P<return>(?:{_BASIC} )+)(?P<name>[A-Za-z_]\w*) \( (?P<params>.*?)\)(?: noexcept)?'
@@ -88,20 +94,24 @@ def file_events(path):
                 if specifiers.intersection({"static", "inline", "constexpr", "consteval"}):
                     kind = "local_or_inline_function"
                 events.append((kind, namespace, signature, explicit_c or _C_LINKAGE in scopes, number))
-            split = words.index("=") if "=" in words else len(words)
-            var = _VARIABLE.fullmatch(" ".join(words[:split]))
+            declarator, initialized, _ = declaration.partition(" = ")
+            # A brace can immediately follow "=" (no initializer tokens yet).
+            if declarator.endswith(" ="):
+                declarator = declarator[:-2]
+                initialized = True
+            var = _VARIABLE.fullmatch(declarator) or _NAMED_VARIABLE.fullmatch(declarator)
             if var:
                 types = var["type"].split()
                 # Top-level const qualifies the pointer only after the final star.
                 outer = types[len(types) - types[::-1].index("*"):] if "*" in types else types
                 internal = "constexpr" in types or ("const" in outer and "volatile" not in outer)
-                if word == ";" and split == len(words) and var["extern"]:
+                if word == ";" and not initialized and (var["extern"] or explicit_c):
                     kind = "extern"
-                elif var["extern"] or not internal:
+                elif var["extern"] or explicit_c or not internal:
                     kind = "external_definition"
                 else:
                     kind = "const_definition"
-                events.append((kind, namespace, var["name"], False, number))
+                events.append((kind, namespace, var["name"], explicit_c or _C_LINKAGE in scopes, number))
         if word == "{":
             ns = _NAMESPACE.fullmatch(" ".join(words))
             if words == ["extern", '"C"']:
@@ -158,12 +168,16 @@ def _predict(groups, include_dirs, events_for):
                         key = 'extern "C" ' + name.split("(")[0] if linkage_c else symbol
                         definitions[key].append({"group_index": index, **site,
                                                  "prior_declaration": previous[2] if previous else None})
-                elif kind == "extern":
-                    external[symbol] = site
-                elif kind == "external_definition" or symbol in external:
-                    definitions[symbol].append({"group_index": index, **site,
-                                                "prior_declaration": external.get(symbol)})
-                    external.setdefault(symbol, site)
+                else:
+                    previous = external.get(symbol)
+                    linkage_c = flag or _C_LINKAGE in prefix or (previous is not None and previous[0])
+                    if kind == "extern":
+                        external[symbol] = (linkage_c, site)
+                    elif kind == "external_definition" or previous:
+                        key = 'extern "C" ' + name if linkage_c else symbol
+                        definitions[key].append({"group_index": index, **site,
+                                                 "prior_declaration": previous[1] if previous else None})
+                        external.setdefault(symbol, (linkage_c, site))
         for source in group:
             visit(source, ())
     collisions = [{"symbol": name, "definitions": sites} for name, sites in sorted(definitions.items())

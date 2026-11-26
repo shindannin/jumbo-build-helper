@@ -66,6 +66,7 @@ def parse_args(argv=None):
     add = advanced_group("Final build and link verification")
     add('--standalone', action='append', default=[], metavar='SOURCE',
                         help='compile this configured source directly and keep it out of jumbo files (repeatable)')
+    add('--repair-link-risk', action='store_true', help='screen and repair cross-group symbol risks after optimization')
     add('--final-build', action='store_true', help='rebuild the configured VC++ library and consumer')
     add('--repair-link', action='store_true', help='verify final build and retry duplicate-symbol failures with original sources')
 
@@ -78,6 +79,8 @@ def parse_args(argv=None):
     args = parser.parse_args(argv)
     if (args.final_build or args.repair_link or args.standalone) and not (args.optimize or args.print_config):
         parser.error('final build and standalone options require --optimize')
+    if args.repair_link_risk and not args.optimize:
+        parser.error('--repair-link-risk requires --optimize')
     if args.explain_conflicts and not args.optimize:
         parser.error('--explain-conflicts requires --optimize')
     if not args.optimize and (args.initializer!='single' or args.anneal!='on' or args.initial_check!='auto'):

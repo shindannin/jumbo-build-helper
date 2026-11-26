@@ -17,6 +17,7 @@ from .anneal import VerificationError
 from .async_anneal import optimize_async
 from .export import export_partition
 from .config import warning_policy, compiler_command, arguments, CompilerOnlyChecker
+from .post_repair import repair_search_result
 from .profile_cache import ProfileCache
 from .progress import ProgressLog
 from .resume import load_best
@@ -110,6 +111,7 @@ def main() -> int:
         if final_options:
             settings['verification_scope']='configured_vcxproj_lib_and_consumer_link'
         settings.update(standalone_sources=sorted(map(str,pinned)),final_build=final_options,repair_link=args.repair_link)
+        settings['repair_link_risk']=args.repair_link_risk
         settings['resume']=str(args.resume) if args.resume else None
         settings['initial_group_count']=initial_count
         settings['audit_rejections']=args.audit_rejections
@@ -169,11 +171,13 @@ def main() -> int:
                               on_improvement=lambda event:progress.write(f"BEST {event['groups']} groups, iteration={event['iteration']}"))
             result['standalone_sources']=sorted(map(str,pinned))
             result['compile_verified']=result['verified']
+            if args.repair_link_risk and result['verified']:
+                repair_search_result(result, command, args.jobs, timeout, progress)
             if final_options and result['verified']:
                 report,winner=verify_partition(result['best_groups'],result['standalone_sources'],
                                                final_options,args.repair_link,progress)
                 result['final_build']=report
-                result['search_best_groups']=result['best_groups']
+                result.setdefault('search_best_groups', result['best_groups'])
                 if winner:
                     result['best_groups'],result['standalone_sources']=winner
                     result['best_group_count']=len(winner[0])

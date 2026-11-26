@@ -641,6 +641,8 @@ JSON の collisions にシンボル名、0始まりのグループ番号、定�
 |---|---|
 | 自由関数の本体が複数のジャンボに入る | 共通ヘッダーに `int read(int x) { return x; }` を定義。引数名や値渡しの最上位 const の違いも同じ関数として扱う |
 | C リンケージの関数名が重複 | 名前空間が違っても `extern "C" int run(...)` 同士が衝突。先に読んだ宣言から定義へ引き継ぐ場合やブロック形式も対象 |
+| C リンケージの外部変数 | 別名前空間でも同じ C 名の変数同士、または C 名が一致する変数と関数。先行する C リンケージ宣言が別.cppの定義に影響するケースも検査 |
+| ユーザー定義型の外部変数 | `struct Item slot;` や `model::Item slot{};` のような単純な宣言。const 定義の前に extern 宣言がある場合も対象 |
 | 配列・波括弧初期化・スレッドローカル変数の重複 | `int table[] = {1, 2};`、`int count{1};`、`thread_local int id{1};` |
 
 関数は基本型を使った単純な戻り値・引数宣言を対象にする。同名でも int と double のオーバーロード、別の名前空間の C++ 関数、static・inline・constexpr の関数は区別する。型エイリアスや等価な型表記すべての正規化には対応していない。
@@ -660,3 +662,13 @@ python -m jumbo_helper.link_risk out\result.json -I include --repair-dir out\jum
 検出候補がゼロになれば、新規ディレクトリにジャンボ.cppと manifest.json を出力する。ビルド入力は manifest の build_inputs を使う。結果は簡易検査なので verified_at_search_time は false。repair.cuts で分割箇所を確認できる。元の結果・ソースには書き込まない。
 
 候補が残る場合は終了コード1で、新しいジャンボは出力しない。collisions の review が also_predicted_in_original_sources なら、各.cppを単独にした場合も同じシンボルの重複を予測している。共有する定義は1か所に置いて他からは宣言を参照し、各ファイル専用なら内部リンケージにできるかを検討する。no_improving_cut_found は、この手法で改善する境界を見つけられなかったことを表す。実際のリンク成否は利用側プロジェクトで確認する。
+
+### split から簡易リンク修復、出力までを一度に実行する
+
+```bat
+python -m jumbo_helper --config jumbo_config.json --checker compiler --optimize --initializer split --jobs 8 --repair-link-risk --result-file out\result.json --output-dir out\jumbo
+```
+
+通常の探索後、採用した分割全体をソースから検査する。焼きなましを省くには `--anneal off` を付ける。作業ディレクトリと確認コンパイラに設定した `/I`・`-I` の検索パスを利用する。応答ファイルや .props の展開は行わない。修復で分割を変更した場合、探索中に成功済みの同一順序グループを再利用し、新しいグループだけを指定並列数まで実コンパイルする。結果JSONの link_risk に修復内容が入る。
+
+未解消の重複候補や修復案のコンパイル失敗があると終了コード2となり、ジャンボ出力を見送る。search_best_groups に修復前の探索結果を残す。出力先には新しいディレクトリを指定する。実際のVC++ライブラリと利用側リンクまで検証する場合は、final_build 設定を用意し、同じコマンドに `--final-build` を追加する。単体の link_risk --repair-dir は従来通りコンパイラなしで利用できる。
