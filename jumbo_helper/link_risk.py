@@ -6,6 +6,8 @@ import json
 from pathlib import Path
 import re
 
+from .export import write_partition_files
+
 # Strip comments and literals as tokens so braces in their contents do not
 # change scope. Keep preprocessor lines together (including macro continuations).
 _TOKEN = re.compile(
@@ -119,6 +121,10 @@ def file_events(path):
 
 def predict(groups, include_dirs=()):
     events_for = lru_cache(maxsize=None)(file_events)
+    return _predict(groups, include_dirs, events_for)
+
+
+def _predict(groups, include_dirs, events_for):
     definitions = defaultdict(list)
     missing = set()
     for index, group in enumerate(groups):
@@ -141,7 +147,7 @@ def predict(groups, include_dirs=()):
                         missing.add(name)
                     continue
                 symbol = "::".join((*namespace, name))
-                site = {"path": str(path), "line": line}
+                site = {"path": str(path), "line": line, "source": str(source)}
                 if kind in {"function_declaration", "function_definition", "local_or_inline_function"}:
                     previous = functions.get(symbol)
                     if previous and previous[0] == "local_or_inline_function":
@@ -166,11 +172,56 @@ def predict(groups, include_dirs=()):
             "collisions": collisions, "unresolved_includes": sorted(missing)}
 
 
+def _risk_sites(report):
+    # Group indices shift after a split. Compare stable source locations.
+    return {(item["symbol"], site["source"], site["path"], site["line"])
+            for item in report["collisions"] for site in item["definitions"]}
+
+
+def repair_partition(groups, include_dirs):
+    events_for = lru_cache(maxsize=None)(file_events)
+    report = _predict(groups, include_dirs, events_for)
+    cuts = []
+    original_count = len(report["collisions"])
+    while report["collisions"]:
+        original_sites = _risk_sites(report)
+        candidates = {}
+        for collision in report["collisions"]:
+            for site in collision["definitions"]:
+                prior = site["prior_declaration"]
+                if prior and prior["source"] != site["source"]:
+                    index = site["group_index"]
+                    offset = groups[index].index(Path(site["source"]))
+                    candidates[index, offset] = collision["symbol"]
+        for (index, offset), symbol in candidates.items():
+            group = groups[index]
+            trial = groups[:index] + [group[:offset], group[offset:]] + groups[index+1:]
+            checked = _predict(trial, include_dirs, events_for)
+            if _risk_sites(checked) < original_sites:
+                cuts.append({"symbol": symbol, "before_source": str(group[offset])})
+                report, groups = checked, trial
+                break
+        else:
+            break
+
+    if report["collisions"]:
+        singles = [[source] for group in groups for source in group]
+        baseline = _predict(singles, include_dirs, events_for)
+        persistent = {item["symbol"] for item in baseline["collisions"]}
+        for item in report["collisions"]:
+            item["review"] = ("also_predicted_in_original_sources" if item["symbol"] in persistent
+                              else "no_improving_cut_found")
+    report["repair"] = {"original_risk_count": original_count, "cuts": cuts,
+                        "remaining_risk_count": len(report["collisions"])}
+    return groups, report
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("partition", type=Path, help="result JSON or exported manifest.json")
     parser.add_argument("-I", dest="includes", type=Path, action="append", default=[],
                         help="header search directory (repeatable)")
+    parser.add_argument("--repair-dir", type=Path, help="split risky groups and export a clean heuristic candidate to a new directory")
     args = parser.parse_args()
     try:
         data = json.loads(args.partition.read_text(encoding="utf-8-sig"))
@@ -180,7 +231,21 @@ def main():
         for group in groups:
             if not isinstance(group, list) or not group or not all(isinstance(p, str) and Path(p).is_absolute() for p in group):
                 raise ValueError("expected nonempty groups of absolute source paths")
-        report = predict([[Path(p) for p in group] for group in groups], args.includes)
+        groups = [[Path(p) for p in group] for group in groups]
+        if args.repair_dir:
+            if args.repair_dir.exists():
+                raise ValueError(f"output directory already exists: {args.repair_dir}")
+            if len({p for group in groups for p in group}) != sum(map(len, groups)):
+                raise ValueError("duplicate source in partition")
+            groups, report = repair_partition(groups, args.includes)
+            if not report["collisions"]:
+                config = data.get("configuration", {})
+                write_partition_files(groups, args.repair_dir, data.get("standalone_sources", []),
+                                      data.get("compiler_template", config.get("compiler")), verified=False,
+                                      working_directory=data.get("working_directory", config.get("working_directory")))
+                report["repair"]["manifest"] = str((args.repair_dir / "manifest.json").resolve())
+        else:
+            report = predict(groups, args.includes)
     except (ValueError, OSError) as exc:
         parser.exit(2, str(exc) + "\n")
     print(json.dumps(report, ensure_ascii=False, indent=2))

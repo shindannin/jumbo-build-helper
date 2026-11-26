@@ -92,3 +92,40 @@ class LinkRiskTests(unittest.TestCase):
                             objects.append(obj)
                         link = subprocess.run(["clang++", "-r", *objects, "-o", root / "both.o"], capture_output=True)
                         self.assertEqual(link.returncode != 0, duplicate, link.stderr)
+
+    def test_repair_exports_only_clean_candidate_and_links(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            a, b, c = [root / name for name in ("a.cpp", "b.cpp", "c.cpp")]
+            (root / "decl.h").write_text("extern const int Limit;")
+            a.write_text('#include "decl.h"\n')
+            b.write_text("const int Limit=1; int get(){return Limit;}")
+            c.write_text("extern const int Limit=2;")
+            paths = [[str(a), str(b)], [str(c)]]
+            previous = root / "result.json"
+            previous.write_text(json.dumps({"best_groups": paths, "standalone_sources": [str(c)]}))
+            out = root / "fixed"
+            output = io.StringIO()
+            with patch.object(sys, "argv", ["check", str(previous), "--repair-dir", str(out)]), \
+                 patch("subprocess.run", side_effect=AssertionError("compiler invoked")), redirect_stdout(output):
+                self.assertEqual(main(), 0)
+            report = json.loads(output.getvalue())
+            self.assertEqual(report["repair"]["cuts"], [{"symbol": "Limit", "before_source": str(b)}])
+            manifest = json.loads((out / "manifest.json").read_text())
+            self.assertFalse(manifest["verified_at_search_time"])
+            self.assertEqual(manifest["groups"], [[str(a)], [str(b)], [str(c)]])
+            self.assertEqual(manifest["build_inputs"][-1], str(c))
+            if sys.platform.startswith("linux") and shutil.which("clang++"):
+                entry = root / "main.cpp"
+                entry.write_text("extern const int Limit; int get(); int main(){return Limit+get()-3;}")
+                subprocess.run(["clang++", "-nostdlib++", entry, *(out / p for p in manifest["build_inputs"]),
+                                "-o", root / "app"], check=True)
+                subprocess.run([root / "app"], check=True)
+            c.write_text("int get(){return 0;}")
+            unresolved = root / "unresolved"
+            output = io.StringIO()
+            with patch.object(sys, "argv", ["check", str(previous), "--repair-dir", str(unresolved)]), redirect_stdout(output):
+                self.assertEqual(main(), 1)
+            self.assertFalse(unresolved.exists())
+            self.assertEqual(json.loads(output.getvalue())["collisions"][0]["review"],
+                             "also_predicted_in_original_sources")
