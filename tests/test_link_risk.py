@@ -52,6 +52,43 @@ class LinkRiskTests(unittest.TestCase):
             for path in paths:
                 path.write_text('namespace cfg { const char * Name = "s"; const char * const Local = "s"; }\n'
                                 'namespace { int Hidden = 2; }\n'
-                                'inline int Shared = 1; static int File = 3; void f(){ int Local = 0; }')
+                                'inline int Shared = 1; static int File = 3; static void f(){ int Local = 0; }')
             report = predict([[p] for p in paths])
             self.assertEqual([c["symbol"] for c in report["collisions"]], ["cfg::Name"])
+
+    def test_cross_group_patterns_against_linker(self):
+        cases = [
+            ("same_function", "int read(int x){return x;}", "int read(const int y){return y;}", True),
+            ("c_linkage", 'namespace a { extern "C" int run(int){return 0;} }',
+             'namespace b { extern "C" { int run(double){return 1;} } }', True),
+            ("inherited_c_linkage", 'namespace a { extern "C" int run(int); int run(int){return 0;} }',
+             'namespace b { extern "C" int run(int){return 1;} }', True),
+            ("overload", "int run(int){return 0;}", "int run(double){return 1;}", False),
+            ("separate_namespaces", "namespace a { int run(){return 0;} }",
+             "namespace b { int run(){return 1;} }", False),
+            ("internal_function", "static int f(); int f(){return 0;}", "int f(){return 1;}", False),
+            ("inline_function", "inline int f(){return 1;}", "inline int f(){return 1;}", False),
+            ("anonymous_function", "namespace { int f(){return 1;} }", "int f(){return 1;}", False),
+            ("array", "int table[]={1,2};", "int table[2] = {3,4};", True),
+            ("const_array", "const int table[]={1};", "const int table[]={2};", False),
+            ("tls", "thread_local int id{1};", "thread_local int id{2};", True),
+            ("static_tls", "static thread_local int id{1};", "static thread_local int id{2};", False),
+            ("braced", "int count{1};", "int count{2};", True),
+            ("extern_decl", "extern int count;", "int count{2};", False),
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for label, left, right, duplicate in cases:
+                with self.subTest(label=label):
+                    sources = [root / "left.cpp", root / "right.cpp"]
+                    for source, contents in zip(sources, (left, right)):
+                        source.write_text(contents)
+                    self.assertEqual(bool(predict([[p] for p in sources])["collisions"]), duplicate)
+                    if sys.platform.startswith("linux") and shutil.which("clang++"):
+                        objects = []
+                        for source in sources:
+                            obj = source.with_suffix(".o")
+                            subprocess.run(["clang++", "-std=c++17", "-c", source, "-o", obj], check=True)
+                            objects.append(obj)
+                        link = subprocess.run(["clang++", "-r", *objects, "-o", root / "both.o"], capture_output=True)
+                        self.assertEqual(link.returncode != 0, duplicate, link.stderr)
