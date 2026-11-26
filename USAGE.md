@@ -623,3 +623,18 @@ manifest.json の build_inputs がビルドする順序付き入力一覧で、�
 final_build.attempts に各候補・単独元ファイル・段階別成否・診断を、selected_attempt に採用試行の0始まりの番号を記録する。
 検証を要求した実行で最終検証が失敗すると verified=false、終了コード2となり、未検証案はエクスポートしない。
 成功時のエクスポートには再利用できる candidate.targets も入る。通常のプロジェクト設定へ戻した後は通常条件でRebuildする。
+
+### コンパイルせず、別ジャンボ間の外部変数の重複候補を調べる
+
+同じ静的ライブラリの保存済み分割に対して実行する。VC++環境の初期化や consumer の指定は不要。
+
+```bat
+python -m jumbo_helper.link_risk out\result.json
+python -m jumbo_helper.link_risk out\jumbo\manifest.json -I include -I thirdparty\include
+```
+
+JSON の collisions にシンボル名、0始まりのグループ番号、定義元のファイル・行と先行宣言が出る。終了コードは検出あり1、該当なし0、入力エラー2。-I は実行ディレクトリ基準。best_groups または manifest の groups に保存された順で各ソースを読み、現在のソース内容を使用する。
+
+対象は名前空間またはグローバルスコープの基本型の変数とそのポインタの単純な宣言・定義。例えば、名前空間の const int が先に見えた extern 宣言によって外部リンケージになるケースを検出する。引用形式のヘッダーはソースと同じ場所、次に -I から探す。山括弧形式は -I から探す。同じヘッダーはグループごとに1回読む。
+
+これはソース上の候補を示す簡易検査。関数、テンプレート、複雑な宣言、マクロ展開、条件コンパイルや .props の設定、実際のオブジェクト・シンボル選択は再現しない。非アクティブな宣言を拾う場合や見逃しがある。未解決ヘッダーは unresolved_includes に記録する。no_match は対象パターンが見つからなかったという意味で、ライブラリ作成・リンクの成否は --final-build で確認する。

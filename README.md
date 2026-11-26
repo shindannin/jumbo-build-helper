@@ -291,4 +291,5 @@ verified=True は指定条件でのコンパイル成功を意味し、リンク
 VS2022の開発者環境で、設定JSONの final_build に静的ライブラリと利用側EXE/DLLの
 vcxprojを指定すると、探索後に --final-build で両方を再ビルドできる。
 --standalone で特定の元.cppを単独に固定し、--repair-link で重複定義発生時の修復も試せる。
+保存済みの分割を再ビルドする前に、`python -m jumbo_helper.link_risk out/result.json` で外部変数の重複候補をソースから調べられる。
 設定と実行例は [実プロジェクトで最終検証](USAGE.md#実プロジェクトで最終検証) を参照。
