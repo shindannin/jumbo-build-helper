@@ -568,8 +568,16 @@ MSVCのLNK4006（通常は警告）・LNK2005や英語のmultiple definition of 
 
 ## 実プロジェクトで最終検証
 
-WindowsのVS Developer Command Promptで実行する。対象は静的ライブラリのvcxprojと、その.libを直接使うEXE/DLLのvcxproj各1件。
-両方のプロジェクトが同じ構成名・プラットフォームを使う例を示す。既存の設定JSONに次の項目を追加する。
+Windows の VS Developer Command Prompt で実行する。例として、エディタ `Editor.exe` が静的ライブラリ `Core.lib` をリンクする構成を使う。
+
+| 設定JSONの項目 | 指定するファイル | 実行時のログと処理 |
+|---|---|---|
+| `final_build.project` | `Core/Core.vcxproj`（ジャンボ化したい静的ライブラリ） | `final build: project` で候補のジャンボを使って `Core.lib` を作る。ここで出た重複定義の警告 LNK4006 も検証失敗になる。 |
+| `final_build.consumer` | `Editor/Editor.vcxproj`（そのライブラリを直接リンクする EXE または DLL） | `final build: consumer` でエディタ側をリビルドし、今回作った `Core.lib` がリンクに使われたかを確認する。 |
+
+**どのプロジェクトを consumer に選ぶか。** 普段の Visual Studio ビルドで、その `.lib` を直接リンクしているアプリ、DLL、またはテスト実行ファイルの `.vcxproj` を指定する。リンク関係は利用側の既存のプロジェクト参照やリンカー設定（`.props` を含む）で用意しておく。たとえばアプリが DLL を使い、その DLL が `Core.lib` をリンクする構成なら、DLL のプロジェクトを選ぶ。利用側が複数ある場合、1回に検証できるのは指定した1件。別の利用側を確認するときは `consumer` を切り替える。
+
+次の例は `jumbo.json` と同じフォルダに `Core/`、`Editor/`、`src/` がある配置を想定する。既存の設定JSON（`sources` や `compiler` を設定済み）に次の項目を追加する。
 
 ~~~json
 {
@@ -601,6 +609,13 @@ py -m jumbo_helper --config jumbo.json --checker compiler --optimize --initializ
 各段階の終了コード、Lib/Linkターゲットの完了、成果物の存在、利用側が候補.libを参照した記録で確認する。
 参照確認には link.read.*.tlog または英語・日本語の /VERBOSE:LIB 検索行を使用する。
 LNK4006などの重複定義診断は終了コード0でも失敗として扱う。別プロセスのVSビルドと同時に実行しない。
+
+**設定やログで迷ったとき**
+
+- `invalid final_build.consumer` が出たら、メッセージ末尾の絶対パスに利用側の `.vcxproj` があるか確認する。設定JSONを `tools/` に置く配置なら、上の例のパスは `../Core/Core.vcxproj` と `../Editor/Editor.vcxproj` になる。
+- `consumer link tracking did not confirm the candidate library` が出たら、指定した構成・プラットフォームで利用側が参照する `.lib` のパスを確認する。別フォルダの同名ライブラリを使っている場合もある。
+- 静的ライブラリしか手元にない場合は `--repair-link-risk` で簡易検査・分割修復を実行できる。`--final-build` と `--repair-link` を使った実ビルド検証には、どちらも利用側のプロジェクトが必要。
+- `--repair-link` は実ビルド検証を含む。重複定義が出ると分割を変えて再ビルドするため、ログに何度も `project` や `consumer` が現れる。同じ `attempt` 番号は同じ分割案を表す。
 
 ### 元ファイルの単独固定
 

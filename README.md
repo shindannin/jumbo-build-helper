@@ -288,8 +288,9 @@ verified=True は指定条件でのコンパイル成功を意味し、リンク
 
 ### 静的ライブラリと利用側ターゲットのリンク検証
 
-VS2022の開発者環境で、設定JSONの final_build に静的ライブラリと利用側EXE/DLLの
-vcxprojを指定すると、探索後に --final-build で両方を再ビルドできる。
+たとえば `Editor.exe` が `Core.lib` をリンクする場合、設定JSONの `final_build.project` に `Core.vcxproj`、
+`final_build.consumer` に `Editor.vcxproj` を指定する。VS2022の開発者環境で `--final-build` を付けると、
+探索後にこの順で再ビルドする。ログの `final build: consumer` は、指定したエディタ側のビルドを表す。
 --standalone で特定の元.cppを単独に固定し、--repair-link で重複定義発生時の修復も試せる。
 split から簡易リンク検査・分割修復・出力まで一度に行うには、最適化コマンドに `--repair-link-risk` を追加する。
 保存済みの分割を再ビルドする前に、`python -m jumbo_helper.link_risk out/result.json` で外部変数・自由関数の重複候補をソースから調べられる。
