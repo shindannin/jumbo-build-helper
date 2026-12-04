@@ -672,3 +672,5 @@ python -m jumbo_helper --config jumbo_config.json --checker compiler --optimize 
 通常の探索後、採用した分割全体をソースから検査する。焼きなましを省くには `--anneal off` を付ける。作業ディレクトリと確認コンパイラに設定した `/I`・`-I` の検索パスを利用する。応答ファイルや .props の展開は行わない。修復で分割を変更した場合、探索中に成功済みの同一順序グループを再利用し、新しいグループだけを指定並列数まで実コンパイルする。結果JSONの link_risk に修復内容が入る。
 
 未解消の重複候補や修復案のコンパイル失敗があると終了コード2となり、ジャンボ出力を見送る。search_best_groups に修復前の探索結果を残す。出力先には新しいディレクトリを指定する。実際のVC++ライブラリと利用側リンクまで検証する場合は、final_build 設定を用意し、同じコマンドに `--final-build` を追加する。単体の link_risk --repair-dir は従来通りコンパイラなしで利用できる。
+
+最後の工程の表示は `link-scan`（ソースの簡易検査）、`repair-compile`（修復したグループのコンパイル）、`lib-build`（MSBuild のライブラリ作成）、`consumer-link`（利用側プロジェクトのビルド）に分かれる。link-scan は対象グループとソースを表示する。trial は現在の修復候補番号、cuts は採用済みの分割回数、baseline は単独ソースとの比較。MSBuild の attempt は分割案のビルド試行番号で、lib と consumer が同じ番号なら同じ案を検証中。別の PowerShell で `Get-Content .\out\run.log -Tail 15 -Wait -Encoding UTF8` を実行すると、すでに動いている旧版でも最新の WORKING 行に工程名が出る。

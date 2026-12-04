@@ -88,7 +88,7 @@ def attempt(groups, direct, options, directory, progress):
     targets=write_targets(directory,groups,direct,options)
     stages=[]
     for field in ("project","consumer"):
-        progress.phase("final build: "+field+" "+Path(options[field]).name)
+        progress.phase(f"final build: {field} attempt={int(directory.name) + 1} {Path(options[field]).name}")
         cmd=[options["msbuild"],options[field],"/nologo","/t:Rebuild","/v:minimal",
              "/p:Configuration="+options["configuration"],"/p:Platform="+options["platform"],
              "/p:ForceImportAfterCppTargets="+str(targets)]

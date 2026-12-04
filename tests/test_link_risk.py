@@ -205,3 +205,22 @@ class LinkRiskTests(unittest.TestCase):
             self.assertEqual(result["best_groups"], [])
             self.assertEqual(result["search_best_groups"], original)
             self.assertEqual(result["stop_reason"], "link_risk_unresolved")
+
+    def test_repair_skips_unchanged_group_scans(self):
+        from jumbo_helper.link_risk import repair_partition
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            groups = []
+            for i in range(3):
+                a, b, c = [root / f"{s}{i}.cpp" for s in "abc"]
+                a.write_text(f"extern const int value{i};")
+                b.write_text(f"const int value{i} = 1;")
+                c.write_text(f"extern const int value{i} = 2;")
+                groups.extend([[a, b], [c]])
+            updates = []
+            repaired, report = repair_partition(groups, (), updates.append)
+            self.assertEqual(len(report["repair"]["cuts"]), 3)
+            self.assertEqual(report["collisions"], predict(repaired)["collisions"])
+            # Source-level notifications are emitted only on traversal. A
+            # singleton unaffected by any of the three trials is visited once.
+            self.assertEqual(sum(s.endswith(" c0.cpp") for s in updates), 1)

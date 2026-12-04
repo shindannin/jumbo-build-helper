@@ -16,6 +16,7 @@ class ProgressLog:
         self.lock = threading.RLock()
         self.stop = threading.Event()
         self.stage = 'starting'
+        self.detail = ''
         self.active = {}
         self.completed = 0
         self.failed = 0
@@ -75,6 +76,10 @@ class ProgressLog:
         text=(f'{now-self.started:.0f}s {self.kind} {bar}{detail}{groups} '
               f'run={len(self.active)}/{self.workers} fail={self.failed}')
         if self.search and self.kind not in {'greedy','bisect','split','cleanup'}:text+=f" n={self.search['attempted']}"
+        if self.kind in {'link-scan', 'repair-compile', 'lib-build', 'consumer-link'}:
+            text = f'{now-self.started:.0f}s {self.kind} {self.detail}'
+            if self.kind == 'repair-compile':
+                text += f' run={len(self.active)}/{self.workers}'
         # ASCII status ensures byte/character widths agree even in legacy Windows consoles.
         text=text.encode('ascii',errors='backslashreplace').decode()
         self.line_width=width
@@ -126,15 +131,24 @@ class ProgressLog:
     def _clear_line(self):
         self._console('\r'+' '*self.line_width+'\r')
 
+    def task_detail(self, detail):
+        # Heartbeat renders and logs the latest item even during a long scan.
+        with self.lock:
+            self.detail = detail
+
     def phase(self, message):
         with self.lock:
             self.stage = message
+            self.detail = message.partition(": ")[2]
             for prefix,kind in [('Clang','analysis'),('initial verification:','initial'),
                                 ('annealing:','search'),('waiting for candidate','verify'),
                                 ('rejection audit:','audit'),
                                 ('greedy initialization:','greedy'),
                                 ('bisect initialization:','bisect'),('split initialization:','split'),
                                 ('split cleanup:','cleanup'),
+                                ('screening cross-jumbo','link-scan'),
+                                ('checking repaired partition','repair-compile'),
+                                ('final build: project','lib-build'),('final build: consumer','consumer-link'),
                                 ('building checker','index')]:
                 if message.startswith(prefix):self.kind=kind;break
             else:self.kind='working'
@@ -180,7 +194,8 @@ class ProgressLog:
                             f"pairs={self.search['cleanup_done']}/{self.search['cleanup_total']}, "
                             f"merged={self.search['cleanup_merges']+self.search.get('cleanup_pass_merges',0)}, "
                             f"groups={self.search['greedy_groups']}")
-                self.write(f'WORKING {self.stage}{search}; compile completed={self.completed}, '
+                task = ' ' + self.detail if self.kind == 'link-scan' else ''
+                self.write(f'WORKING {self.stage}{task}{search}; compile completed={self.completed}, '
                            f'failed={self.failed}, active={len(self.active)}/{self.workers}' + detail)
 
     def update_search(self, snapshot):

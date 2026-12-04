@@ -130,14 +130,24 @@ def file_events(path):
 
 
 def predict(groups, include_dirs=()):
+    return _make_predictor(include_dirs)(groups, {}, None)
+
+
+def _make_predictor(include_dirs):
     events_for = lru_cache(maxsize=None)(file_events)
-    return _predict(groups, include_dirs, events_for)
 
+    @lru_cache(maxsize=None)
+    def resolve(parent, name):
+        dirs = (parent, *include_dirs) if parent else include_dirs
+        for directory in dirs:
+            path = directory / name
+            if path.is_file():
+                return path.resolve()
+        return None
 
-def _predict(groups, include_dirs, events_for):
-    definitions = defaultdict(list)
-    missing = set()
-    for index, group in enumerate(groups):
+    def scan_group(group, on_source):
+        definitions = defaultdict(list)
+        missing = set()
         seen = set()
         external = {}
         functions = {}
@@ -149,10 +159,9 @@ def _predict(groups, include_dirs, events_for):
                 scope_path = prefix + scope
                 namespace = tuple(s for s in scope_path if s != _C_LINKAGE)
                 if kind == "include":
-                    dirs = (path.parent, *include_dirs) if flag else include_dirs
-                    header = next((d / name for d in dirs if (d / name).is_file()), None)
+                    header = resolve(path.parent if flag else None, name)
                     if header:
-                        visit(header.resolve(), scope_path)
+                        visit(header, scope_path)
                     else:
                         missing.add(name)
                     continue
@@ -166,7 +175,7 @@ def _predict(groups, include_dirs, events_for):
                     functions[symbol] = (kind, linkage_c, site)
                     if kind == "function_definition":
                         key = 'extern "C" ' + name.split("(")[0] if linkage_c else symbol
-                        definitions[key].append({"group_index": index, **site,
+                        definitions[key].append({**site,
                                                  "prior_declaration": previous[2] if previous else None})
                 else:
                     previous = external.get(symbol)
@@ -175,15 +184,40 @@ def _predict(groups, include_dirs, events_for):
                         external[symbol] = (linkage_c, site)
                     elif kind == "external_definition" or previous:
                         key = 'extern "C" ' + name if linkage_c else symbol
-                        definitions[key].append({"group_index": index, **site,
+                        definitions[key].append({**site,
                                                  "prior_declaration": previous[1] if previous else None})
                         external.setdefault(symbol, (linkage_c, site))
         for source in group:
+            if on_source:
+                on_source(source)
             visit(source, ())
-    collisions = [{"symbol": name, "definitions": sites} for name, sites in sorted(definitions.items())
-                  if len({site["group_index"] for site in sites}) > 1]
-    return {"prediction": "duplicate_risk" if collisions else "no_match", "verified": False,
-            "collisions": collisions, "unresolved_includes": sorted(missing)}
+        return definitions, missing
+
+    def evaluate(groups, cache, new_cache, on_group=None, wanted=None):
+        definitions = defaultdict(list)
+        missing = set()
+        for index, group in enumerate(groups):
+            key = tuple(group)
+            on_source = on_group(index, len(groups)) if on_group else None
+            snapshot = cache.get(key)
+            if snapshot is None:
+                snapshot = scan_group(group, on_source)
+            if new_cache is not None:
+                new_cache[key] = snapshot
+            sites, unresolved = snapshot
+            missing.update(unresolved)
+            for symbol, entries in sites.items():
+                if wanted is None or symbol in wanted:
+                    definitions[symbol].append((index, entries))
+        collisions = []
+        for name, owners in sorted(definitions.items()):
+            if len(owners) > 1:
+                sites = [dict(entry, group_index=index) for index, entries in owners for entry in entries]
+                collisions.append({"symbol": name, "definitions": sites})
+        return {"prediction": "duplicate_risk" if collisions else "no_match", "verified": False,
+                "collisions": collisions, "unresolved_includes": sorted(missing)}
+
+    return evaluate
 
 
 def _risk_sites(report):
@@ -192,9 +226,19 @@ def _risk_sites(report):
             for item in report["collisions"] for site in item["definitions"]}
 
 
-def repair_partition(groups, include_dirs):
-    events_for = lru_cache(maxsize=None)(file_events)
-    report = _predict(groups, include_dirs, events_for)
+def repair_partition(groups, include_dirs, on_progress=None):
+    evaluate = _make_predictor(include_dirs)
+    def tracking(label):
+        if not on_progress:
+            return None
+        def group_progress(index, count):
+            detail = f'{label} group={index + 1}/{count}'
+            on_progress(detail)
+            return lambda source: on_progress(f'{detail} {source.name}')
+        return group_progress
+
+    cache = {}
+    report = evaluate(groups, {}, cache, tracking('scan'))
     cuts = []
     original_count = len(report["collisions"])
     while report["collisions"]:
@@ -207,20 +251,23 @@ def repair_partition(groups, include_dirs):
                     index = site["group_index"]
                     offset = groups[index].index(Path(site["source"]))
                     candidates[index, offset] = collision["symbol"]
-        for (index, offset), symbol in candidates.items():
+        for attempt, ((index, offset), symbol) in enumerate(candidates.items(), 1):
             group = groups[index]
             trial = groups[:index] + [group[:offset], group[offset:]] + groups[index+1:]
-            checked = _predict(trial, include_dirs, events_for)
+            trial_cache = {}
+            label = f'cuts={len(cuts)} trial={attempt}/{len(candidates)}'
+            checked = evaluate(trial, cache, trial_cache, tracking(label))
             if _risk_sites(checked) < original_sites:
                 cuts.append({"symbol": symbol, "before_source": str(group[offset])})
-                report, groups = checked, trial
+                report, groups, cache = checked, trial, trial_cache
                 break
         else:
             break
 
     if report["collisions"]:
         singles = [[source] for group in groups for source in group]
-        baseline = _predict(singles, include_dirs, events_for)
+        baseline = evaluate(singles, cache, None, tracking("baseline"),
+                            wanted={item["symbol"] for item in report["collisions"]})
         persistent = {item["symbol"] for item in baseline["collisions"]}
         for item in report["collisions"]:
             item["review"] = ("also_predicted_in_original_sources" if item["symbol"] in persistent

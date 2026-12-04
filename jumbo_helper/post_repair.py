@@ -25,7 +25,8 @@ def include_directories(command):
 def repair_search_result(result, command, workers, timeout, progress):
     original = result["best_groups"]
     progress.phase("screening cross-jumbo link risks")
-    groups, report = repair_partition([[Path(p) for p in g] for g in original], include_directories(command))
+    groups, report = repair_partition([[Path(p) for p in g] for g in original], include_directories(command),
+                                      on_progress=progress.task_detail)
     result["link_risk"] = report
     if report["collisions"]:
         for issue in report["collisions"]:
