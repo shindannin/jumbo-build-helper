@@ -17,6 +17,11 @@ class ProgressLog:
         self.stop = threading.Event()
         self.stage = 'starting'
         self.detail = ''
+        self.phase_started = self.last_activity = self.started
+        self.observations = self.logged_observations = 0
+        self.build_log = None
+        self.build_bytes = 0
+        self.phase_completed = 0
         self.active = {}
         self.completed = 0
         self.failed = 0
@@ -77,7 +82,7 @@ class ProgressLog:
               f'run={len(self.active)}/{self.workers} fail={self.failed}')
         if self.search and self.kind not in {'greedy','bisect','split','cleanup'}:text+=f" n={self.search['attempted']}"
         if self.kind in {'link-scan', 'repair-compile', 'lib-build', 'consumer-link'}:
-            text = f'{now-self.started:.0f}s {self.kind} {self.detail}'
+            text = f'{now-self.started:.0f}s {self.kind} last_change={now-self.last_activity:.0f}s {self.detail}'
             if self.kind == 'repair-compile':
                 text += f' run={len(self.active)}/{self.workers}'
         # ASCII status ensures byte/character widths agree even in legacy Windows consoles.
@@ -92,6 +97,8 @@ class ProgressLog:
 
     def analysis_completed(self, count):
         with self.lock:
+            if self.analysis_done != count:
+                self._activity()
             self.analysis_done=count
 
     def _bar(self, now):
@@ -131,13 +138,45 @@ class ProgressLog:
     def _clear_line(self):
         self._console('\r'+' '*self.line_width+'\r')
 
+    def _activity(self):
+        self.last_activity = time.monotonic()
+        self.observations += 1
+
+    def watch_build_log(self, path):
+        with self.lock:
+            self.build_log = path
+            self.build_bytes = 0
+            self.detail = "waiting for MSBuild output"
+            self.write(f"MSBUILD LOG {path}")
+
+    def _observe_build_log(self):
+        # Read only the tail. The complete MSBuild log is collected at stage exit.
+        try:
+            with self.build_log.open("rb") as stream:
+                size = stream.seek(0, os.SEEK_END)
+                if size == self.build_bytes:
+                    return
+                self.build_bytes = size
+                stream.seek(max(0, size - 4096))
+                lines = stream.read().decode("utf-8-sig", errors="replace").strip().splitlines()
+        except OSError:
+            return
+        latest = lines[-1].strip()[:240] if lines else ""
+        self.task_detail(f"log_bytes={size} {latest}")
+
     def task_detail(self, detail):
         # Heartbeat renders and logs the latest item even during a long scan.
         with self.lock:
-            self.detail = detail
+            if detail != self.detail:
+                self._activity()
+                self.detail = detail
 
     def phase(self, message):
         with self.lock:
+            self.phase_started = self.last_activity = time.monotonic()
+            self.observations = self.logged_observations = 0
+            self.phase_completed = self.completed
+            self.build_log = None
             self.stage = message
             self.detail = message.partition(": ")[2]
             for prefix,kind in [('Clang','analysis'),('initial verification:','initial'),
@@ -158,6 +197,7 @@ class ProgressLog:
     def event(self, event):
         with self.lock:
             sources = tuple(event['sources'])
+            self._activity()
             if event['event'] == 'compile_start':
                 self.active[sources] = time.monotonic()
                 self.write('COMPILE START'+(' ['+event['purpose']+']' if event.get('purpose') else '')+'\n  ' + '\n  '.join(sources))
@@ -180,6 +220,13 @@ class ProgressLog:
                 if self.live and not self.finished:self._render()
                 if now<next_log:continue
                 next_log=now+self.interval
+                if self.build_log is not None:
+                    self._observe_build_log()
+                now = time.monotonic()
+                updates = self.observations - self.logged_observations
+                self.logged_observations = self.observations
+                activity = (f'phase_elapsed={now-self.phase_started:.1f}s; updates=+{updates}; '
+                            f'last_change={now-self.last_activity:.1f}s ago')
                 detail = ''.join(f'\n  running {time.monotonic()-start:.1f}s: ' + ', '.join(paths)
                                  for paths, start in self.active.items())
                 search = (f"; initial={self.search['initial_groups']}, current(provisional)={self.search['current_groups']}, "
@@ -194,12 +241,23 @@ class ProgressLog:
                             f"pairs={self.search['cleanup_done']}/{self.search['cleanup_total']}, "
                             f"merged={self.search['cleanup_merges']+self.search.get('cleanup_pass_merges',0)}, "
                             f"groups={self.search['greedy_groups']}")
-                task = ' ' + self.detail if self.kind == 'link-scan' else ''
-                self.write(f'WORKING {self.stage}{task}{search}; compile completed={self.completed}, '
+                if self.kind in {'link-scan', 'lib-build', 'consumer-link', 'repair-compile'}:
+                    detail = self.detail
+                    if self.kind == 'repair-compile':
+                        detail += f'; completed={self.completed-self.phase_completed}; active={len(self.active)}/{self.workers}'
+                    if self.kind == 'repair-compile':
+                        detail += ''.join(f'\n  running {now-start:.1f}s: ' + ', '.join(paths)
+                                          for paths, start in self.active.items())
+                    self.write(f'WORKING {self.stage}; {activity}; {detail}')
+                    continue
+                self.write(f'WORKING {self.stage}{search}; {activity}; compile completed={self.completed}, '
                            f'failed={self.failed}, active={len(self.active)}/{self.workers}' + detail)
 
     def update_search(self, snapshot):
         with self.lock:
+            metrics = ('attempted', 'greedy_done', 'cleanup_done', 'cleanup_round', 'cleanup_pass')
+            if not self.search or any(snapshot.get(k) != self.search.get(k) for k in metrics):
+                self._activity()
             self.search = dict(snapshot)
             self.search_updated=time.monotonic()
             if self.live and not self.finished:self._render()

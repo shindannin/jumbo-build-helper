@@ -96,7 +96,8 @@ def attempt(groups, direct, options, directory, progress):
         if field=="consumer":
             cmd.append("/p:BuildProjectReferences=false")
         logfile=directory/(field+".log")
-        cmd.append("/flp:LogFile="+str(logfile)+";Encoding=UTF-8;Verbosity=minimal")
+        cmd.append("/flp:LogFile="+str(logfile)+";Encoding=UTF-8;Verbosity=normal")
+        progress.watch_build_log(logfile)
         try:
             run=subprocess.run(cmd,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,timeout=options["timeout_seconds"])
             output=run.stdout.decode(locale.getpreferredencoding(False),errors="replace")

@@ -155,6 +155,8 @@ def _make_predictor(include_dirs):
             if path in seen:
                 return
             seen.add(path)
+            if on_source:
+                on_source(source_index, len(group), source, path)
             for kind, scope, name, flag, line in events_for(path):
                 scope_path = prefix + scope
                 namespace = tuple(s for s in scope_path if s != _C_LINKAGE)
@@ -187,9 +189,7 @@ def _make_predictor(include_dirs):
                         definitions[key].append({**site,
                                                  "prior_declaration": previous[1] if previous else None})
                         external.setdefault(symbol, (linkage_c, site))
-        for source in group:
-            if on_source:
-                on_source(source)
+        for source_index, source in enumerate(group, 1):
             visit(source, ())
         return definitions, missing
 
@@ -234,7 +234,12 @@ def repair_partition(groups, include_dirs, on_progress=None):
         def group_progress(index, count):
             detail = f'{label} group={index + 1}/{count}'
             on_progress(detail)
-            return lambda source: on_progress(f'{detail} {source.name}')
+            def visiting(number, total, source, path):
+                item = f'{detail} source={number}/{total} {source.name}'
+                if path != source:
+                    item += f' header={path}'
+                on_progress(item)
+            return visiting
         return group_progress
 
     cache = {}

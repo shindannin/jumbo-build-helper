@@ -42,6 +42,26 @@ class ProgressTests(unittest.TestCase):
                 self.assertIn('DONE verified=True\n',screen.getvalue())
             finally:log.close()
 
+    def test_msbuild_heartbeat_reports_growth_and_silence(self):
+        with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stderr(io.StringIO()):
+            path = Path(tmp) / 'run.log'
+            build = Path(tmp) / 'project.log'
+            log = ProgressLog(path, interval=0.03)
+            try:
+                log.phase('final build: project attempt=2 Engine.vcxproj')
+                log.watch_build_log(build)
+                build.write_text('compiling example.cpp\n', encoding='utf-8')
+                deadline = time.monotonic() + 3
+                while time.monotonic() < deadline:
+                    lines = [line for line in path.read_text().splitlines() if 'example.cpp' in line]
+                    if any('updates=+0' in line for line in lines):
+                        break
+                    time.sleep(0.02)
+                self.assertTrue(any('updates=+1' in line and 'log_bytes=' in line for line in lines))
+                self.assertTrue(any('updates=+0' in line and 'last_change=' in line for line in lines))
+            finally:
+                log.close()
+
     def test_bars_use_phase_work_and_search_budget_not_solution_quality(self):
         with tempfile.TemporaryDirectory() as directory, contextlib.redirect_stderr(io.StringIO()):
             log=ProgressLog(Path(directory)/'run.log',interval=60)
