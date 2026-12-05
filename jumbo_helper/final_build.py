@@ -48,6 +48,13 @@ def write_targets(directory, groups, direct, options):
     project = ET.Element("Project", xmlns="http://schemas.microsoft.com/developer/msbuild/2003")
     for field, build_target in (("project", "Lib"), ("consumer", "Link")):
         scope = "'$(MSBuildProjectFullPath)' == '" + msbuild_path(options[field]) + "'"
+        # Defaults apply to both original items and generated jumbo inputs;
+        # explicit per-file compiler metadata keeps precedence.
+        defaults = ET.SubElement(project, "ItemDefinitionGroup", Condition=scope)
+        cl = ET.SubElement(defaults, "ClCompile")
+        jobs = options.get("jobs", 1)
+        ET.SubElement(cl, "MultiProcessorCompilation").text = "true" if jobs > 1 else "false"
+        ET.SubElement(cl, "ProcessorNumber").text = str(jobs)
         stamp = ET.SubElement(project, "Target", Name="JBHVerified"+build_target,
                               AfterTargets=build_target, Condition=scope)
         ET.SubElement(stamp, "WriteLinesToFile", File=msbuild_path(directory/(field+".ok")),
@@ -88,7 +95,7 @@ def attempt(groups, direct, options, directory, progress):
     targets=write_targets(directory,groups,direct,options)
     stages=[]
     for field in ("project","consumer"):
-        progress.phase(f"final build: {field} attempt={int(directory.name) + 1} {Path(options[field]).name}")
+        progress.phase(f"final build: {field} attempt={int(directory.name) + 1} {Path(options[field]).name} compile_jobs={options.get('jobs', 1)}")
         cmd=[options["msbuild"],options[field],"/nologo","/t:Rebuild","/v:minimal",
              "/p:Configuration="+options["configuration"],"/p:Platform="+options["platform"],
              "/p:ForceImportAfterCppTargets="+str(targets)]

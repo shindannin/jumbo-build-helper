@@ -1,6 +1,7 @@
 """Predict duplicate external definitions in a saved jumbo partition without compiling."""
 import argparse
 from collections import defaultdict
+from concurrent.futures import ThreadPoolExecutor
 from functools import lru_cache
 import json
 from pathlib import Path
@@ -133,7 +134,7 @@ def predict(groups, include_dirs=()):
     return _make_predictor(include_dirs)(groups, {}, None)
 
 
-def _make_predictor(include_dirs):
+def _make_predictor(include_dirs, pool=None):
     events_for = lru_cache(maxsize=None)(file_events)
 
     @lru_cache(maxsize=None)
@@ -196,12 +197,19 @@ def _make_predictor(include_dirs):
     def evaluate(groups, cache, new_cache, on_group=None, wanted=None):
         definitions = defaultdict(list)
         missing = set()
-        for index, group in enumerate(groups):
-            key = tuple(group)
+        def scan(index, key):
             on_source = on_group(index, len(groups)) if on_group else None
+            return scan_group(key, on_source)
+
+        keys = [tuple(group) for group in groups]
+        pending = {}
+        if pool:
+            pending = {key: pool.submit(scan, index, key) for index, key in enumerate(keys)
+                       if key not in cache}
+        for index, key in enumerate(keys):
             snapshot = cache.get(key)
             if snapshot is None:
-                snapshot = scan_group(group, on_source)
+                snapshot = pending.pop(key).result() if pool else scan(index, key)
             if new_cache is not None:
                 new_cache[key] = snapshot
             sites, unresolved = snapshot
@@ -226,8 +234,14 @@ def _risk_sites(report):
             for item in report["collisions"] for site in item["definitions"]}
 
 
-def repair_partition(groups, include_dirs, on_progress=None):
-    evaluate = _make_predictor(include_dirs)
+def repair_partition(groups, include_dirs, on_progress=None, *, workers=1):
+    if workers == 1:
+        return _repair(groups, _make_predictor(include_dirs), on_progress)
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        return _repair(groups, _make_predictor(include_dirs, pool), on_progress)
+
+
+def _repair(groups, evaluate, on_progress):
     def tracking(label):
         if not on_progress:
             return None

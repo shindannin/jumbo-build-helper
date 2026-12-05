@@ -87,6 +87,8 @@ def main() -> int:
         if pinned and not (args.optimize or args.print_config):
             raise ValueError('standalone sources require --optimize')
         final_options=build_config(config.get('final_build'),base) if args.final_build or args.repair_link else None
+        if final_options:
+            final_options['jobs'] = args.jobs
         initial_count=(sum(len(pinned.intersection(group)) + bool(set(group)-pinned)
                            for group in initial_groups) if initial_groups is not None else len(sources))
         precheck=use_initial_checks(args.initial_check,args.initializer,args.checker=='compiler',args.resume is not None)

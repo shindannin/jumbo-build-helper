@@ -101,3 +101,20 @@ class StandaloneTests(unittest.TestCase):
             manifest=json.loads((root/'output/manifest.json').read_text(encoding='utf-8'))
             self.assertEqual(manifest['jumbo_files'],[])
             self.assertEqual(manifest['build_inputs'],[str(root/f) for f in files])
+
+
+class FinalBuildParallelOptionsTests(unittest.TestCase):
+    def test_both_projects_get_requested_compiler_parallelism(self):
+        from xml.etree import ElementTree
+        from jumbo_helper.final_build import write_targets
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            options = {'project': 'lib.vcxproj', 'consumer': 'app.vcxproj'}
+            for jobs in (1, 8):
+                options['jobs'] = jobs
+                document = ElementTree.parse(write_targets(root, [], set(), options))
+                items = document.findall('.//{*}ItemDefinitionGroup/{*}ClCompile')
+                self.assertEqual(len(items), 2)
+                for item in items:
+                    self.assertEqual(item.findtext('{*}MultiProcessorCompilation'), str(jobs > 1).lower())
+                    self.assertEqual(item.findtext('{*}ProcessorNumber'), str(jobs))

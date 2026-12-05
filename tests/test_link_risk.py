@@ -224,3 +224,20 @@ class LinkRiskTests(unittest.TestCase):
             # Source-level notifications are emitted only on traversal. A
             # singleton unaffected by any of the three trials is visited once.
             self.assertEqual(sum(s.endswith(" c0.cpp") for s in updates), 1)
+
+    def test_independent_scans_overlap_and_keep_serial_result_order(self):
+        from threading import Barrier
+        from jumbo_helper.link_risk import file_events, repair_partition
+        with tempfile.TemporaryDirectory() as tmp:
+            groups = []
+            for number in range(8):
+                source = Path(tmp) / f"{number}.cpp"
+                source.write_text("int common = 1;")
+                groups.append([source])
+            serial = repair_partition(groups, ())
+            barrier = Barrier(8)
+            def synchronized_events(path):
+                barrier.wait(timeout=5)
+                return file_events(path)
+            with patch("jumbo_helper.link_risk.file_events", synchronized_events):
+                self.assertEqual(repair_partition(groups, (), workers=8), serial)

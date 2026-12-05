@@ -30,7 +30,7 @@ class ProgressLog:
         self.initial_total = 0
         self.analysis_total = 0
         self.analysis_done = 0
-        self.kind = 'working'
+        self.kind = 'startup'
         self.live = console != 'scroll' and sys.stderr.isatty()
         self.finished = False
         self.last_render = 0.0
@@ -64,6 +64,23 @@ class ProgressLog:
         sys.stderr.write(text.encode(encoding, errors='backslashreplace').decode(encoding))
         sys.stderr.flush()
 
+    def _operation(self):
+        if self.kind == 'link-scan':
+            if 'trial=' in self.detail:
+                return 'Testing split for duplicate symbols'
+            if self.detail.startswith('baseline'):
+                return 'Checking original files for duplicates'
+            return 'Scanning external symbols'
+        return {
+            'initial': 'Compiling initial groups', 'split': 'Compiling split ranges',
+            'cleanup': 'Checking adjacent merges', 'search': 'Annealing',
+            'verify': 'Waiting for candidate compiles', 'analysis': 'Analyzing sources',
+            'index': 'Building checker index', 'audit': 'Checking rejected groups',
+            'repair-compile': 'Compiling repaired groups', 'lib-build': 'Rebuilding library project',
+            'consumer-link': 'Rebuilding consumer project', 'startup': 'Reading configuration',
+            'bisect': 'Checking bisect ranges', 'greedy': 'Checking greedy ranges',
+        }.get(self.kind, self.stage)
+
     def _render(self, force=False):
         now=time.monotonic()
         if not force and now-self.last_render<.1:return
@@ -78,11 +95,11 @@ class ProgressLog:
         if self.kind=='cleanup':
             bar=bar.split(']')[0]+']'
             if self.search and 'greedy_groups' in self.search:groups=f" g={self.search['greedy_groups']}"
-        text=(f'{now-self.started:.0f}s {self.kind} {bar}{detail}{groups} '
+        text=(f'{now-self.started:.0f}s {self._operation()} {bar}{detail}{groups} '
               f'run={len(self.active)}/{self.workers} fail={self.failed}')
         if self.search and self.kind not in {'greedy','bisect','split','cleanup'}:text+=f" n={self.search['attempted']}"
         if self.kind in {'link-scan', 'repair-compile', 'lib-build', 'consumer-link'}:
-            text = f'{now-self.started:.0f}s {self.kind} last_change={now-self.last_activity:.0f}s {self.detail}'
+            text = f'{now-self.started:.0f}s {self._operation()} last_change={now-self.last_activity:.0f}s {self.detail}'
             if self.kind == 'repair-compile':
                 text += f' run={len(self.active)}/{self.workers}'
         # ASCII status ensures byte/character widths agree even in legacy Windows consoles.
@@ -190,7 +207,7 @@ class ProgressLog:
                                 ('final build: project','lib-build'),('final build: consumer','consumer-link'),
                                 ('building checker','index')]:
                 if message.startswith(prefix):self.kind=kind;break
-            else:self.kind='working'
+            else:self.kind='other'
             self.write('PHASE ' + message)
             if self.live and not self.finished:self._render(force=True)
 
@@ -248,9 +265,9 @@ class ProgressLog:
                     if self.kind == 'repair-compile':
                         detail += ''.join(f'\n  running {now-start:.1f}s: ' + ', '.join(paths)
                                           for paths, start in self.active.items())
-                    self.write(f'WORKING {self.stage}; {activity}; {detail}')
+                    self.write(f'{self._operation()} | {self.stage}; {activity}; {detail}')
                     continue
-                self.write(f'WORKING {self.stage}{search}; {activity}; compile completed={self.completed}, '
+                self.write(f'{self._operation()} | {self.stage}{search}; {activity}; compile completed={self.completed}, '
                            f'failed={self.failed}, active={len(self.active)}/{self.workers}' + detail)
 
     def update_search(self, snapshot):

@@ -386,7 +386,7 @@ JSONLへ採取時の `sampled` と検証後の `checked` を追記する。
 ジャンボの失敗では組み合わせに含まれる全ソースを表示する。原因箇所はコンパイラの
 診断で確認する（単一の原因ファイルをツールが断定するものではない）。
 
-処理が長い間は10秒ごとに `WORKING` と処理段階・実行中のコンパイルを表示する。
+処理が長い間は10秒ごとに工程名と実行中のコンパイルを表示する。
 コンパイラ診断は各プロセスの終了時に記録し、タイムアウト時は取得済みの出力を残す。
 `--log-file logs/run.log --progress-interval 5` で保存先と表示間隔を変更できる。
 ログのパスは呼び出し元基準。結果JSONは標準出力または `--result-file` へ出力するので、
@@ -394,7 +394,7 @@ JSONLへ採取時の `sampled` と検証後の `checked` を追記する。
 
 最適化の開始時にはソース数・初期グループ数と焼きなまし設定を表示する。
 通常は1ソース1グループ、再開時は前回ベストのグループ数になる。
-探索中の `WORKING` には、現在解のグループ数（未確認を含む）、確認済みベスト、
+探索中の進捗行 には、現在解のグループ数（未確認を含む）、確認済みベスト、
 近傍試行回数・採用回数・温度も表示する。探索情報は最大約1秒間隔で更新し、
 表示は `--progress-interval` の間隔に従う。
 
@@ -688,6 +688,8 @@ python -m jumbo_helper --config jumbo_config.json --checker compiler --optimize 
 
 未解消の重複候補や修復案のコンパイル失敗があると終了コード2となり、ジャンボ出力を見送る。search_best_groups に修復前の探索結果を残す。出力先には新しいディレクトリを指定する。実際のVC++ライブラリと利用側リンクまで検証する場合は、final_build 設定を用意し、同じコマンドに `--final-build` を追加する。単体の link_risk --repair-dir は従来通りコンパイラなしで利用できる。
 
-最後の工程の表示は `link-scan`（ソースの簡易検査）、`repair-compile`（修復したグループのコンパイル）、`lib-build`（MSBuild のライブラリ作成）、`consumer-link`（利用側プロジェクトのビルド）に分かれる。link-scan は対象グループとソースを表示する。trial は現在の修復候補番号、cuts は採用済みの分割回数、baseline は単独ソースとの比較。MSBuild の attempt は分割案のビルド試行番号で、lib と consumer が同じ番号なら同じ案を検証中。別の PowerShell で `Get-Content .\out\run.log -Tail 15 -Wait -Encoding UTF8` を実行すると、すでに動いている旧版でも最新の WORKING 行に工程名が出る。
+最後の工程は `Scanning external symbols`（外部シンボル走査）、`Testing split for duplicate symbols`（再分割案を検査）、`Compiling repaired groups`（修復後コンパイル）、`Rebuilding library project` / `Rebuilding consumer project`（MSBuildによる各プロジェクトのリビルド）と表示する。走査中 は対象グループとソースを表示する。trial は現在の修復候補番号、cuts は採用済みの分割回数、baseline は単独ソースとの比較。MSBuild の attempt は分割案のビルド試行番号で、lib と consumer が同じ番号なら同じ案を検証中。別の PowerShell で `Get-Content .\out\run.log -Tail 15 -Wait -Encoding UTF8` を実行すると、すでに動いている旧版でも最新の WORKING 行に工程名が出る。
 
-各 WORKING 行に、工程開始からの phase_elapsed、前回の記録以降に観測した更新回数 updates、最後の更新からの last_change を記録する。簡易リンク検査ではグループ番号・グループ内の元ソース番号・走査中のヘッダー、修復コンパイルではこの工程の完了件数と実行中のソースが分かる。MSBuild では試行番号・プロジェクト名に加え、ファイルログのサイズと直近の出力を記録する。updates=+0 は新しい動きを観測できていないという意味で、コンパイラやMSBuildが停止したことを示さない。更新間隔は既定10秒で、例えば `--progress-interval 2` で2秒に変更できる。
+各進捗行に、工程開始からの phase_elapsed、前回の記録以降に観測した更新回数 updates、最後の更新からの last_change を記録する。簡易リンク検査ではグループ番号・グループ内の元ソース番号・走査中のヘッダー、修復コンパイルではこの工程の完了件数と実行中のソースが分かる。MSBuild では試行番号・プロジェクト名に加え、ファイルログのサイズと直近の出力を記録する。updates=+0 は新しい動きを観測できていないという意味で、コンパイラやMSBuildが停止したことを示さない。更新間隔は既定10秒で、例えば `--progress-interval 2` で2秒に変更できる。
+
+一括実行の `--jobs N` は、簡易リンク検査の独立したグループ走査（再分割した左右を含む）、新しいグループの確認コンパイル、VC++最終ビルドの ClCompile 並列設定に使用する。実際の同時数は入力数、ビルド設定、コンパイラの対応状況に依存する。簡易走査はスレッドによる並列化で、I/Oは重ねられるがPythonでのCPU処理の高速化率は一定ではない。分割案の採否は順序を維持し、出力先を共有する複数案のMSBuildは順番に実行する。
