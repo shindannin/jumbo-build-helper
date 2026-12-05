@@ -19,7 +19,8 @@ def split_failed_groups(state, actual):
 
 def optimize_async(paths,fast,compiler,*,seed=0,iterations=100000,seconds=90,
                    start_temperature=1.442695,end_temperature=0.02,
-                   compile_timeout=120,workers=8,failure_log=None,on_improvement=None,on_event=None,on_phase=None,on_progress=None,initial_groups=None,on_rejection=None,initializer='single',anneal=True,initial_check='auto',standalone=()):
+                   compile_timeout=120,workers=8,failure_log=None,on_improvement=None,on_event=None,on_phase=None,on_progress=None,initial_groups=None,on_rejection=None,initializer='single',anneal=True,initial_check='auto',standalone=(),
+                   link_screen=None, verify_link=None):
     paths=tuple(Path(p).resolve() for p in paths)
     if not paths or len(set(paths))!=len(paths):raise ValueError('distinct sources required')
     initial=validate_partition(initial_groups,paths) if initial_groups is not None else tuple((p,) for p in paths)
@@ -62,19 +63,33 @@ def optimize_async(paths,fast,compiler,*,seed=0,iterations=100000,seconds=90,
     operations={name:0 for name in ['move','swap','merge','split','reorder']}
     temperature=start_temperature
     next_report=0.0
+    best_limit = len(initial)
+    failed_links = set()
+
+    def screened(state):
+        return state not in failed_links and (link_screen is None or link_screen.allows(state))
+
+    def link_passes(state):
+        if not screened(state):
+            return False
+        if verify_link and not verify_link(state):
+            failed_links.add(state)
+            return False
+        return True
+
     def report(force=False):
         nonlocal next_report
         if on_progress is None:return
         now=time.perf_counter()
         if force or now>=next_report:
             on_progress({'initial_groups':len(initial),'current_groups':len(current),
-                         'best_groups':len(best) if all(verifier.actual.get(g)=='pass' for g in best) else None,'attempted':stats['attempted'],
+                         'best_groups':len(best) if best_limit != math.inf and all(verifier.actual.get(g)=='pass' for g in best) else None,'attempted':stats['attempted'],
                          'accepted':stats['accepted'],'temperature':temperature,
                          'iteration_limit':iterations,'search_limit_seconds':seconds,
                          'search_elapsed_seconds':now-search_start})
             next_report=now+1.0
     def settle():
-        nonlocal pending,best,current,history,processed_checks
+        nonlocal pending,best,current,history,processed_checks,best_limit
         failed=verifier.poll()
         stats['compiler_failed_groups']+=len(failed)
         # A failed candidate is invalid, but its independently verified groups
@@ -88,24 +103,27 @@ def optimize_async(paths,fast,compiler,*,seed=0,iterations=100000,seconds=90,
                     ((group,) if verifier.actual.get(group)=='pass' else tuple((p,) for p in group)))
                 # On resume, singleton groups are not necessarily verified.
                 # Never promote a repaired partition merely because its parent was valid.
-                if len(partition)<len(best) and all(verifier.actual.get(g)=='pass' for g in partition):
+                if len(partition)<best_limit and all(verifier.actual.get(g)=='pass' for g in partition):
                     repaired.append((partition,offered_at))
         # Superseding a pending candidate must not discard a completed valid
         # improvement. Retain a bounded set of early and small candidates.
-        history=[h for h in history if len(h[0])<len(best) and not any(verifier.actual.get(g)=='fail' for g in h[0])]
+        history=[h for h in history if len(h[0])<best_limit and h[0] not in failed_links and not any(verifier.actual.get(g)=='fail' for g in h[0])]
         completed=repaired+[h for h in history if all(verifier.actual.get(g)=='pass' for g in h[0])]
-        if completed:
-            state,offered_at=min(completed,key=lambda h:len(h[0]))
-            best=state
+        for state, offered_at in sorted(completed, key=lambda h: len(h[0])):
+            if not link_passes(state):
+                continue
+            best = state
+            best_limit = len(best)
             event={'iteration':iteration,'offered_iteration':offered_at,'groups':len(best),'seconds':time.perf_counter()-started}
             events.append(event)
             if on_improvement:on_improvement(event)
-            history=[h for h in history if len(h[0])<len(best)]
+            break
+        history=[h for h in history if len(h[0])<best_limit and h[0] not in failed_links]
         if any(verifier.actual.get(g)=='fail' for g in current):
             # Preserve the other provisional groups rather than restarting
             # their search whenever one group fails real compilation.
             current=split_failed_groups(current,verifier.actual)
-        if pending and (len(pending[0])>=len(best) or any(verifier.actual.get(g)=='fail' for g in pending[0])):
+        if pending and (len(pending[0])>=best_limit or pending[0] in failed_links or any(verifier.actual.get(g)=='fail' for g in pending[0])):
             pending=None
         if pending is None and history:
             # If the smallest candidate fails, resume a retained prospective
@@ -152,17 +170,30 @@ def optimize_async(paths,fast,compiler,*,seed=0,iterations=100000,seconds=90,
         complete=all(verifier.actual.get(g)=='pass' for g in best)
         requested_anneal=anneal
         anneal=anneal and complete
-        search_start=time.perf_counter();reason=('initialization_'+init_stats['stop_reason'] if not complete else 'iterations' if anneal else 'annealing_disabled')
+        reason=('initialization_'+init_stats['stop_reason'] if not complete else 'iterations' if anneal else 'annealing_disabled')
         if anneal and on_phase:on_phase(f'annealing: initial best={len(best)} groups')
+        best_limit = len(best)
+        reorder_trials = iter(())
+        if anneal and not link_passes(best):
+            # Keep the compile-valid initializer for the existing post-repair
+            # fallback, but let equal-size and larger clean alternatives compete.
+            best_limit = math.inf
+            if link_screen is not None:
+                reorder_trials = link_screen.reorder_trials(best)
+        search_start=time.perf_counter()
         report(True)
         for iteration in range(1,iterations+1) if anneal else ():
             settle()
             report()
-            if len(best)==1:reason='one_group';break
+            if best_limit==1:reason='one_group';break
             if time.perf_counter()-search_start>=seconds:reason='time';break
             stats['attempted']+=1
             stats['iterations_while_compiling']+=bool(verifier.running)
-            candidate,operation=neighbor(current,rng)
+            candidate = next(reorder_trials, None)
+            if candidate is None:
+                candidate,operation=neighbor(current,rng)
+            else:
+                operation = 'reorder'
             operations[operation]+=1
             if candidate is None:stats['no_op']+=1;continue
             delta=len(candidate)-len(current)
@@ -185,7 +216,8 @@ def optimize_async(paths,fast,compiler,*,seed=0,iterations=100000,seconds=90,
             stats['accepted_worse']+=int(delta>0);stats['accepted_equal']+=int(delta==0)
             # Never compile just because the current state improved. Offer only
             # prospective verified-best updates, preferring smaller queued ones.
-            if len(candidate)<len(best) and (pending is None or len(candidate)<len(pending[0])):
+            if len(candidate)<best_limit and (pending is None or len(candidate)<len(pending[0])):
+                if not screened(candidate):continue
                 stats['offers']+=1
                 if pending:stats['superseded']+=1
                 pending=(candidate,iteration)
@@ -208,6 +240,10 @@ def optimize_async(paths,fast,compiler,*,seed=0,iterations=100000,seconds=90,
         drain_seconds=time.perf_counter()-drain_start
         stats['compiler_failed_groups']=sum(r['status']=='fail' for r in verifier.checks)
         complete=all(verifier.actual.get(g)=='pass' for g in best)
+        if link_screen is not None:
+            stats['link_screen'] = dict(checks=link_screen.checks, rejected=link_screen.rejections,
+                                        seconds=link_screen.seconds, group_scans=link_screen.symbols.cache_info().misses,
+                                        final_build_failures=len(failed_links))
         stats['operations']=operations
         return {'seed':seed,'objective':'group_count_only','best_group_count':len(best) if complete else None,
             'initial_compile_calls':initial_compile_calls,'initial_check_performed':precheck,'annealing_executed':anneal,

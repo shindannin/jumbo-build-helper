@@ -17,7 +17,8 @@ from .anneal import VerificationError
 from .async_anneal import optimize_async
 from .export import export_partition
 from .config import warning_policy, compiler_command, arguments, CompilerOnlyChecker
-from .post_repair import repair_search_result
+from .post_repair import include_directories, repair_search_result
+from .link_risk import CandidateLinkScreen
 from .profile_cache import ProfileCache
 from .progress import ProgressLog
 from .resume import load_resume
@@ -202,26 +203,56 @@ def main() -> int:
                     progress.enter_step('Annealing and verifying candidates')
                 progress.phase(message)
 
+            screen = None
+            link_attempts = []
+            last_link_report = None
+            if args.anneal == 'on' and (args.repair_link_risk or args.repair_link):
+                screen = CandidateLinkScreen(include_directories(command))
+
+            def verify_link(state):
+                nonlocal last_link_report
+                groups = [list(map(str, group)) for group in state]
+                report, _ = verify_partition(groups, sorted(map(str, pinned)), final_options, False, progress)
+                last_link_report = report
+                link_attempts.append(report['attempts'][0])
+                progress.write(f"SEARCH LINK verified={report['verified']} groups={len(groups)}")
+                progress.phase('annealing: resuming search')
+                return report['verified']
+
             result = optimize_async(list(sources.values()), fast, command, seed=args.seed,
                               iterations=args.iterations, seconds=args.search_seconds,
                               compile_timeout=timeout,
                               start_temperature=args.start_temperature,end_temperature=args.end_temperature,
                               workers=args.jobs, failure_log=args.failure_log,on_event=progress.event,on_phase=search_phase,
                               on_progress=progress.update_search,
-                              initial_groups=initial_groups,
+                              initial_groups=initial_groups, link_screen=screen,
+                              verify_link=verify_link if screen and final_options else None,
                               initializer=args.initializer,anneal=args.anneal=='on',
                               initial_check=args.initial_check,standalone=pinned,
                               on_rejection=audit.offer if audit else None,
                               on_improvement=lambda event:progress.write(f"BEST {event['groups']} groups, iteration={event['iteration']}"))
             result['standalone_sources']=sorted(map(str,pinned))
             result['compile_verified']=result['verified']
+            if screen is not None:
+                progress.write('SEARCH LINK SCREEN ' + json.dumps(result['stats']['link_screen']))
+            if link_attempts:
+                result['search_link_attempts'] = link_attempts
             if args.repair_link_risk and result['verified']:
                 progress.enter_step('Checking and repairing link risks')
                 repair_search_result(result, command, args.jobs, timeout, progress)
             if final_options and result['verified']:
                 progress.enter_step('Building library and consumer')
-                report,winner=verify_partition(result['best_groups'],result['standalone_sources'],
-                                               final_options,args.repair_link,progress)
+                # A later failed build may have overwritten the products. Reuse
+                # only the last actual build and only for exactly the same inputs.
+                last = link_attempts[-1] if link_attempts else None
+                if (last and last_link_report['verified'] and last['groups'] == result['best_groups']
+                        and last['standalone_sources'] == result['standalone_sources']):
+                    report = last_link_report
+                    winner = (last['groups'], last['standalone_sources'])
+                    progress.write('FINAL BUILD reusing matching last successful consumer link')
+                else:
+                    report,winner=verify_partition(result['best_groups'],result['standalone_sources'],
+                                                   final_options,args.repair_link,progress)
                 result['final_build']=report
                 result.setdefault('search_best_groups', result['best_groups'])
                 if winner:

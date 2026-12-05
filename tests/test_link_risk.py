@@ -241,3 +241,50 @@ class LinkRiskTests(unittest.TestCase):
                 return file_events(path)
             with patch("jumbo_helper.link_risk.file_events", synchronized_events):
                 self.assertEqual(repair_partition(groups, (), workers=8), serial)
+
+
+class SearchLinkScreenTests(unittest.TestCase):
+    def test_order_changes_update_only_changed_groups(self):
+        from jumbo_helper.link_risk import CandidateLinkScreen
+        with tempfile.TemporaryDirectory() as tmp:
+            a, b, c = [Path(tmp) / name for name in ('a.cpp', 'b.cpp', 'c.cpp')]
+            a.write_text('extern const int Limit;')
+            b.write_text('const int Limit=1;')
+            c.write_text('extern const int Limit=2;')
+            screen = CandidateLinkScreen([])
+            for groups, expected, scans in [
+                (((a, b), (c,)), False, 2),
+                (((b, a), (c,)), True, 3),
+                (((c,), (a, b)), False, 3),
+            ]:
+                self.assertEqual(screen.allows(groups), expected)
+                self.assertEqual(screen.symbols.cache_info().misses, scans)
+                self.assertEqual(bool(predict(groups)['collisions']), not expected)
+
+    def test_rejected_and_failed_candidates_do_not_lower_best_bound(self):
+        from jumbo_helper.async_anneal import optimize_async
+        from jumbo_helper.config import CompilerOnlyChecker
+        from jumbo_helper.compiler import Compilation
+        from jumbo_helper.link_risk import CandidateLinkScreen
+        with tempfile.TemporaryDirectory() as tmp:
+            a, b, c = [Path(tmp) / name for name in ('a.cpp', 'b.cpp', 'c.cpp')]
+            a.write_text('extern const int Limit;')
+            b.write_text('const int Limit=1;')
+            c.write_text('extern const int Limit=2;')
+            initial = ((a, b), (c,))
+            miss = ((b, a), (c,))
+            winner = ((a, c), (b,))
+            links = []
+            def verify(groups):
+                links.append(groups)
+                return groups == winner
+            def propose(*args):
+                return (winner if links else miss), 'swap'
+            with patch('jumbo_helper.verification.compile_group', return_value=Compilation('pass', 0, '')), \
+                 patch('jumbo_helper.async_anneal.neighbor', side_effect=propose):
+                result = optimize_async([a, b, c], CompilerOnlyChecker(), ['compiler'], workers=1,
+                                        initial_groups=initial, link_screen=CandidateLinkScreen([]),
+                                        verify_link=verify, iterations=20000, seconds=1)
+            self.assertEqual(links, [miss, winner])
+            self.assertEqual(result['best_groups'], [list(map(str, g)) for g in winner])
+            self.assertGreater(result['stats']['link_screen']['rejected'], 0)

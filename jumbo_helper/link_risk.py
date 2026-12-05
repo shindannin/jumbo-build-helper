@@ -6,6 +6,7 @@ from functools import lru_cache
 import json
 from pathlib import Path
 import re
+import time
 
 from .export import write_partition_files
 
@@ -134,7 +135,7 @@ def predict(groups, include_dirs=()):
     return _make_predictor(include_dirs)(groups, {}, None)
 
 
-def _make_predictor(include_dirs, pool=None):
+def _group_scanner(include_dirs):
     events_for = lru_cache(maxsize=None)(file_events)
 
     @lru_cache(maxsize=None)
@@ -193,6 +194,60 @@ def _make_predictor(include_dirs, pool=None):
         for source_index, source in enumerate(group, 1):
             visit(source, ())
         return definitions, missing
+
+    return scan_group
+
+
+class CandidateLinkScreen:
+    """Count external-symbol owners across groups; group member order matters."""
+    def __init__(self, include_dirs):
+        scan = _group_scanner(include_dirs)
+
+        @lru_cache(maxsize=256)
+        def symbols(group):
+            definitions, _ = scan(group, None)
+            return frozenset(definitions)
+
+        self.symbols = symbols
+        self.groups = {}
+        self.owners = {}
+        self.duplicates = set()
+        self.checks = self.rejections = 0
+        self.seconds = 0.0
+
+    def reorder_trials(self, partition):
+        # Snapshot indices before later checks update the owner counts.
+        indices = [i for i, group in enumerate(partition)
+                   if len(group) > 1 and not self.groups[group].isdisjoint(self.duplicates)]
+        return (partition[:i] + (partition[i][::-1],) + partition[i + 1:] for i in indices)
+
+    def allows(self, partition):
+        started = time.perf_counter()
+        requested = set(partition)
+        for group in self.groups.keys() - requested:
+            for symbol in self.groups.pop(group):
+                count = self.owners[symbol] - 1
+                if count < 2:
+                    self.duplicates.discard(symbol)
+                if count:
+                    self.owners[symbol] = count
+                else:
+                    del self.owners[symbol]
+        for group in requested - self.groups.keys():
+            symbols = self.groups[group] = self.symbols(group)
+            for symbol in symbols:
+                count = self.owners.get(symbol, 0) + 1
+                self.owners[symbol] = count
+                if count == 2:
+                    self.duplicates.add(symbol)
+        self.checks += 1
+        self.rejections += bool(self.duplicates)
+        self.seconds += time.perf_counter() - started
+        return not self.duplicates
+
+
+def _make_predictor(include_dirs, pool=None):
+    scan_group = _group_scanner(include_dirs)
 
     def evaluate(groups, cache, new_cache, on_group=None, wanted=None):
         definitions = defaultdict(list)
