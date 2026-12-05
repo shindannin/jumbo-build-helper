@@ -288,3 +288,48 @@ class SearchLinkScreenTests(unittest.TestCase):
             self.assertEqual(links, [miss, winner])
             self.assertEqual(result['best_groups'], [list(map(str, g)) for g in winner])
             self.assertGreater(result['stats']['link_screen']['rejected'], 0)
+
+    def test_same_group_build_screen_against_compiler(self):
+        from jumbo_helper.link_risk import CandidateLinkScreen
+        cases = [
+            ('static int count;', 'static int count;', False),
+            ('namespace { int f(int x){return x;} }', 'namespace { int f(int y){return y;} }', False),
+            ('const int n=1;', 'const int n=2;', False),
+            ('int f(int x){return x;}', 'int f(double x){return 1;}', True),
+            ('static int f(int);', 'static int f(int x){return x;}', True),
+            ('#if 0\nstatic int n;\n#endif', 'static int n;', True),
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            a,b,jumbo = [Path(tmp)/f for f in ('a.cpp','b.cpp','jumbo.cpp')]
+            jumbo.write_text('#include "a.cpp"\n#include "b.cpp"\n')
+            for left,right,expected in cases:
+                with self.subTest(left=left):
+                    a.write_text(left); b.write_text(right)
+                    screen = CandidateLinkScreen([])
+                    self.assertEqual(screen.allows(((a,b),)), expected)
+                    self.assertTrue(screen.allows(((a,b),), {(a,b):'pass'}))
+                    if shutil.which('clang++'):
+                        run = subprocess.run(['clang++','-fsyntax-only',jumbo], capture_output=True)
+                        self.assertEqual(run.returncode == 0, expected, run.stderr)
+
+    def test_equal_score_link_collision_never_becomes_current(self):
+        from jumbo_helper.async_anneal import optimize_async
+        from jumbo_helper.config import CompilerOnlyChecker
+        from jumbo_helper.compiler import Compilation
+        from jumbo_helper.link_risk import CandidateLinkScreen
+        with tempfile.TemporaryDirectory() as tmp:
+            a,b,c = [Path(tmp)/f for f in ('a.cpp','b.cpp','c.cpp')]
+            a.write_text('extern const int n;')
+            b.write_text('const int n=1;')
+            c.write_text('extern const int n=2;')
+            original = ((b,a),(c,))
+            def propose(state, rng):
+                self.assertEqual(state, original)
+                return ((a,b),(c,)), 'reorder'
+            with patch('jumbo_helper.verification.compile_group',return_value=Compilation('pass',0,'')) as compile_, \
+                 patch('jumbo_helper.async_anneal.neighbor',side_effect=propose):
+                result=optimize_async([a,b,c],CompilerOnlyChecker(),['compiler'],initial_groups=original,
+                                      iterations=25,seconds=10,link_screen=CandidateLinkScreen([]))
+            self.assertEqual(compile_.call_count,2)
+            self.assertEqual(result['stats']['accepted'],0)
+            self.assertEqual(result['stats']['link_screen']['rejected'],25)

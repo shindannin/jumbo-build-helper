@@ -67,7 +67,7 @@ def optimize_async(paths,fast,compiler,*,seed=0,iterations=100000,seconds=90,
     failed_links = set()
 
     def screened(state):
-        return state not in failed_links and (link_screen is None or link_screen.allows(state))
+        return state not in failed_links and (link_screen is None or link_screen.allows(state, verifier.actual))
 
     def link_passes(state):
         if not screened(state):
@@ -211,13 +211,12 @@ def optimize_async(paths,fast,compiler,*,seed=0,iterations=100000,seconds=90,
                     stats['fast_rejected']+=1;feasible=False
                     if on_rejection:on_rejection(g,quick[g])
                     break
-            if not feasible:continue
+            if not feasible or not screened(candidate):continue
             current=candidate;stats['accepted']+=1
             stats['accepted_worse']+=int(delta>0);stats['accepted_equal']+=int(delta==0)
             # Never compile just because the current state improved. Offer only
             # prospective verified-best updates, preferring smaller queued ones.
             if len(candidate)<best_limit and (pending is None or len(candidate)<len(pending[0])):
-                if not screened(candidate):continue
                 stats['offers']+=1
                 if pending:stats['superseded']+=1
                 pending=(candidate,iteration)
@@ -242,7 +241,7 @@ def optimize_async(paths,fast,compiler,*,seed=0,iterations=100000,seconds=90,
         complete=all(verifier.actual.get(g)=='pass' for g in best)
         if link_screen is not None:
             stats['link_screen'] = dict(checks=link_screen.checks, rejected=link_screen.rejections,
-                                        seconds=link_screen.seconds, group_scans=link_screen.symbols.cache_info().misses,
+                                        build_rejections=link_screen.build_rejections, seconds=link_screen.seconds, group_scans=link_screen.symbols.cache_info().misses,
                                         final_build_failures=len(failed_links))
         stats['operations']=operations
         return {'seed':seed,'objective':'group_count_only','best_group_count':len(best) if complete else None,

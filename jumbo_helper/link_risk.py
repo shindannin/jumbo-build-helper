@@ -35,6 +35,7 @@ _FUNCTION = re.compile(
 )
 _PARAMETER = re.compile(rf'(?:{_BASIC}|&)')
 _C_LINKAGE = 'extern "C"'
+_ANONYMOUS = "(anonymous namespace)"
 _INCLUDE = re.compile(r'\s*#\s*include\s*(?:"([^"]+)"|<([^>]+)>)')
 
 
@@ -59,7 +60,7 @@ def function_signature(text):
     return match["name"] + "(" + ", ".join(params) + ")", set(match["spec"].split())
 
 
-def file_events(path):
+def file_events(path, *, build_names=False):
     data = path.read_bytes()
     try:
         text = data.decode("utf-8-sig")
@@ -68,6 +69,7 @@ def file_events(path):
     scopes = []
     words = []
     events = []
+    conditional_depth = 0
     line = 1
     end = 0
     for token in _TOKEN.finditer(text):
@@ -79,8 +81,12 @@ def file_events(path):
         if word.startswith(("//", "/*")):
             continue
         if word.lstrip().startswith("#"):
+            if build_names:
+                directive = re.match(r'\s*#\s*(if|ifdef|ifndef|endif)\b', word)
+                if directive:
+                    conditional_depth += -1 if directive[1] == "endif" else 1
             include = _INCLUDE.match(word)
-            if include and None not in scopes:
+            if include and None not in scopes and _ANONYMOUS not in scopes:
                 events.append(("include", tuple(scopes), include[1] or include[2], bool(include[1]), number))
             continue
         if word in {"{", ";"} and None not in scopes:
@@ -89,20 +95,29 @@ def file_events(path):
             if explicit_c:
                 declaration = declaration[len(_C_LINKAGE) + 1:]
             namespace = tuple(s for s in scopes if s != _C_LINKAGE)
+            record_build = build_names and not conditional_depth
             function = function_signature(declaration)
             if function:
                 signature, specifiers = function
+                if record_build and word == "{":
+                    events.append(("build_definition", namespace, signature, False, number))
                 kind = "function_definition" if word == "{" else "function_declaration"
                 if specifiers.intersection({"static", "inline", "constexpr", "consteval"}):
                     kind = "local_or_inline_function"
-                events.append((kind, namespace, signature, explicit_c or _C_LINKAGE in scopes, number))
+                if _ANONYMOUS not in scopes:
+                    events.append((kind, namespace, signature, explicit_c or _C_LINKAGE in scopes, number))
             declarator, initialized, _ = declaration.partition(" = ")
             # A brace can immediately follow "=" (no initializer tokens yet).
             if declarator.endswith(" ="):
                 declarator = declarator[:-2]
                 initialized = True
             var = _VARIABLE.fullmatch(declarator) or _NAMED_VARIABLE.fullmatch(declarator)
-            if var:
+            if record_build:
+                local = declarator.removeprefix("static ")
+                build_var = var or _VARIABLE.fullmatch(local) or _NAMED_VARIABLE.fullmatch(local)
+                if build_var and (initialized or word == "{" or not (build_var["extern"] or explicit_c)):
+                    events.append(("build_definition", namespace, build_var["name"], False, number))
+            if var and _ANONYMOUS not in scopes:
                 types = var["type"].split()
                 # Top-level const qualifies the pointer only after the final star.
                 outer = types[len(types) - types[::-1].index("*"):] if "*" in types else types
@@ -118,6 +133,8 @@ def file_events(path):
             ns = _NAMESPACE.fullmatch(" ".join(words))
             if words == ["extern", '"C"']:
                 scopes.append(_C_LINKAGE)
+            elif build_names and words == ["namespace"]:
+                scopes.append(_ANONYMOUS)
             else:
                 scopes.append(ns[1].replace(" ", "") if ns else None)
         elif word == "}":
@@ -135,8 +152,10 @@ def predict(groups, include_dirs=()):
     return _make_predictor(include_dirs)(groups, {}, None)
 
 
-def _group_scanner(include_dirs):
-    events_for = lru_cache(maxsize=None)(file_events)
+def _group_scanner(include_dirs, *, build_names=False):
+    @lru_cache(maxsize=None)
+    def events_for(path):
+        return file_events(path, build_names=True) if build_names else file_events(path)
 
     @lru_cache(maxsize=None)
     def resolve(parent, name):
@@ -147,10 +166,11 @@ def _group_scanner(include_dirs):
                 return path.resolve()
         return None
 
-    def scan_group(group, on_source):
+    def scan_group(group, on_source, build_duplicates=None):
         definitions = defaultdict(list)
         missing = set()
         seen = set()
+        build_owners = {}
         external = {}
         functions = {}
         def visit(path, prefix):
@@ -170,6 +190,11 @@ def _group_scanner(include_dirs):
                         missing.add(name)
                     continue
                 symbol = "::".join((*namespace, name))
+                if kind == "build_definition":
+                    if path == source and build_duplicates is not None:
+                        if build_owners.setdefault(symbol, source) != source:
+                            build_duplicates.add(symbol)
+                    continue
                 site = {"path": str(path), "line": line, "source": str(source)}
                 if kind in {"function_declaration", "function_definition", "local_or_inline_function"}:
                     previous = functions.get(symbol)
@@ -201,17 +226,20 @@ def _group_scanner(include_dirs):
 class CandidateLinkScreen:
     """Count external-symbol owners across groups; group member order matters."""
     def __init__(self, include_dirs):
-        scan = _group_scanner(include_dirs)
+        scan = _group_scanner(include_dirs, build_names=True)
 
         @lru_cache(maxsize=256)
         def symbols(group):
-            definitions, _ = scan(group, None)
-            return frozenset(definitions)
+            duplicates = set()
+            definitions, _ = scan(group, None, duplicates)
+            return frozenset(definitions), bool(duplicates)
 
         self.symbols = symbols
         self.groups = {}
         self.owners = {}
         self.duplicates = set()
+        self.build_conflicts = set()
+        self.build_rejections = 0
         self.checks = self.rejections = 0
         self.seconds = 0.0
 
@@ -221,10 +249,11 @@ class CandidateLinkScreen:
                    if len(group) > 1 and not self.groups[group].isdisjoint(self.duplicates)]
         return (partition[:i] + (partition[i][::-1],) + partition[i + 1:] for i in indices)
 
-    def allows(self, partition):
+    def allows(self, partition, compiled=None):
         started = time.perf_counter()
         requested = set(partition)
         for group in self.groups.keys() - requested:
+            self.build_conflicts.discard(group)
             for symbol in self.groups.pop(group):
                 count = self.owners[symbol] - 1
                 if count < 2:
@@ -234,16 +263,22 @@ class CandidateLinkScreen:
                 else:
                     del self.owners[symbol]
         for group in requested - self.groups.keys():
-            symbols = self.groups[group] = self.symbols(group)
+            symbols, build_conflict = self.symbols(group)
+            self.groups[group] = symbols
+            if build_conflict:
+                self.build_conflicts.add(group)
             for symbol in symbols:
                 count = self.owners.get(symbol, 0) + 1
                 self.owners[symbol] = count
                 if count == 2:
                     self.duplicates.add(symbol)
         self.checks += 1
-        self.rejections += bool(self.duplicates)
+        build_rejected = any(compiled is None or compiled.get(g) != "pass" for g in self.build_conflicts)
+        self.build_rejections += build_rejected
+        rejected = build_rejected or bool(self.duplicates)
+        self.rejections += rejected
         self.seconds += time.perf_counter() - started
-        return not self.duplicates
+        return not rejected
 
 
 def _make_predictor(include_dirs, pool=None):
