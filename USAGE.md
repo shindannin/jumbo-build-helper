@@ -602,6 +602,38 @@ MSVCのLNK4006（通常は警告）・LNK2005や英語のmultiple definition of 
 
 [診断コード別のC++再現例（HTML）](reports/diagnostic-examples.html)には、各入力ファイル、コンパイル順、実測した診断を掲載している。
 
+### 診断コード別の実装行
+
+実装の基準はコミット `dc763d8`。各行は上記HTMLの代表例で使う主な判定箇所です。右端は実際の診断文にJBH番号を付ける箇所です。
+
+| コード | 代表例 | 事前判定の関数と実装行 | 見ている情報 | 診断の分類行 |
+|---|---|---|---|---|
+| JBH-C000 | 単独ソースの構文エラー | `prepare` [checker.py:277](jumbo_helper/checker.py#L277) | 単独 Clang 解析の終了コードを確認。候補評価前に準備が停止する。 | [diagnostics.py:37](jumbo_helper/diagnostics.py#L37) |
+| JBH-C101 | マクロ再定義 | `MacroRedefinitions.conflict` [macro_redefinition.py:105](jumbo_helper/macro_redefinition.py#L105) | 別ソースが同名マクロを異なる定義で上書きするかを照合。警告エラー化時に使う。 | [diagnostics.py:27](jumbo_helper/diagnostics.py#L27) |
+| JBH-C102 | 同一ジャンボ内の定数再定義 | `_collision` [checker.py:360](jumbo_helper/checker.py#L360) | 同名変数の両方が定義かを調べる。軽量検査でも元ソースの異なる定義を照合する。 | [diagnostics.py:28](jumbo_helper/diagnostics.py#L28) |
+| JBH-C103 | using namespace による名前の曖昧性 | `FastChecker._group_conflicts` [fast.py:331](jumbo_helper/fast.py#L331) | 非修飾参照先と、先行ファイルから流入した同名変数の名前空間を比較。 | [diagnostics.py:29](jumbo_helper/diagnostics.py#L29) |
+| JBH-C104 | デフォルト引数の再指定 | `_collision` [checker.py:350](jumbo_helper/checker.py#L350) | デフォルト値を指定した引数位置に重なりがあるかを比較。 | [diagnostics.py:17](jumbo_helper/diagnostics.py#L17) |
+| JBH-C105 | noexcept・constexpr の不一致 | `_collision` [checker.py:346](jumbo_helper/checker.py#L346) | 戻り値と noexcept を含む型を比較。constexpr の比較は同じ関数の352行目。 | [diagnostics.py:18](jumbo_helper/diagnostics.py#L18) |
+| JBH-C106 | 明示的な言語リンケージの不一致 | `FastChecker._group_conflicts` [fast.py:339](jumbo_helper/fast.py#L339) | 同じシグネチャの C / C++ 指定を比較。extern の後の static は別途 _collision で検査。 | [diagnostics.py:19](jumbo_helper/diagnostics.py#L19) |
+| JBH-C107 | 戻り値型・宣言型の不一致 | `_collision` [checker.py:346](jumbo_helper/checker.py#L346) | 同じ引数の関数の戻り値を比較。変数型は358行目、型別名は372行目。 | [diagnostics.py:20](jumbo_helper/diagnostics.py#L20) |
+| JBH-C108 | 関数名と変数名の衝突 | `_collision` [checker.py:381](jumbo_helper/checker.py#L381) | 同じ名前の異種宣言を検出。名前空間との衝突は375行目。 | [diagnostics.py:21](jumbo_helper/diagnostics.py#L21) |
+| JBH-C109 | struct / union などのタグ不一致 | `_collision` [checker.py:366](jumbo_helper/checker.py#L366) | タグの種類や enum のスコープ指定・基底型を表す値を比較。 | [diagnostics.py:22](jumbo_helper/diagnostics.py#L22) |
+| JBH-C110 | pack による static_assert 失敗 | `ContextIndex.evaluate` [context_index.py:186](jumbo_helper/context_index.py#L186) | pack 値を与えた単独解析の失敗を照合。 | [diagnostics.py:23](jumbo_helper/diagnostics.py#L23) |
+| JBH-C111 | ガードの影響で型名が消える | `ContextIndex.evaluate` [context_index.py:186](jumbo_helper/context_index.py#L186) | ガード用マクロを与えた単独解析の失敗を照合。 | [diagnostics.py:24](jumbo_helper/diagnostics.py#L24) |
+| JBH-C112 | マクロ展開後の構文エラー | `ContextIndex.evaluate` [context_index.py:186](jumbo_helper/context_index.py#L186) | 宣言名が void に置換される条件での単独解析の失敗を照合。 | [diagnostics.py:25](jumbo_helper/diagnostics.py#L25) |
+| JBH-C113 | 条件付き #error | `ContextIndex.evaluate` [context_index.py:186](jumbo_helper/context_index.py#L186) | #error が有効になる条件での単独解析の失敗を照合。Clangの指令行を使う分類は diagnostics.py の47行目。 | [diagnostics.py:26](jumbo_helper/diagnostics.py#L26) |
+| JBH-C114 | 関数形式マクロの引数個数不一致 | `FastChecker._macro_conflicts` [fast.py:361](jumbo_helper/fast.py#L361) | 前のファイルのマクロが要求する個数と、後の出現箇所の引数個数を比較。 | [diagnostics.py:13](jumbo_helper/diagnostics.py#L13) |
+| JBH-C115 | 代入・型変換の不一致 | `ContextIndex.evaluate` [context_index.py:186](jumbo_helper/context_index.py#L186) | const が付く条件での単独解析の失敗を照合。 | [diagnostics.py:14](jumbo_helper/diagnostics.py#L14) |
+| JBH-C116 | 適合する関数・コンストラクタなし | `ContextIndex.evaluate` [context_index.py:186](jumbo_helper/context_index.py#L186) | 引数の型が変わる条件での失敗を照合。先行ソースが診断中の名前を供給し得る場合は不明。 | [diagnostics.py:15](jumbo_helper/diagnostics.py#L15) |
+| JBH-C117 | メンバー参照失敗 | `ContextIndex.evaluate` [context_index.py:186](jumbo_helper/context_index.py#L186) | メンバー宣言が消える条件での単独解析の失敗を照合。 | [diagnostics.py:16](jumbo_helper/diagnostics.py#L16) |
+| JBH-C199 | その他の結合失敗 | `ContextIndex.evaluate` [context_index.py:186](jumbo_helper/context_index.py#L186) | 代表例は削除済み関数の呼び出し。既知の失敗条件を照合。その他の失敗すべてを予測する汎用規則はない。 | [diagnostics.py:54](jumbo_helper/diagnostics.py#L54) |
+| JBH-L200 | 重複定義。診断からジャンボ名2個を確認できない | `_make_predictor.evaluate` [link_risk.py:314](jumbo_helper/link_risk.py#L314) | 同じ外部シンボルを定義するグループが複数あるかを検査。 | [diagnostics.py:67](jumbo_helper/diagnostics.py#L67) |
+| JBH-L201 | 重複定義。診断に異なるジャンボ名2個以上 | `_make_predictor.evaluate` [link_risk.py:314](jumbo_helper/link_risk.py#L314) | L200と同じ重複リスクを予測し、診断行のオブジェクト名で番号を区別。 | [diagnostics.py:65](jumbo_helper/diagnostics.py#L65) |
+
+条件付き索引の8行は同じ辞書照合を使います。事前準備で[元の .cpp を条件付きで単独解析](jumbo_helper/context_index.py#L121)し、[診断を分類](jumbo_helper/context_index.py#L134)して[条件別に保存](jumbo_helper/context_index.py#L142)します。候補評価では[保存済み失敗の有無](jumbo_helper/context_index.py#L186)と[先行ソースによる名前の供給](jumbo_helper/context_index.py#L187)を調べます。
+
+C102の[軽量検査](jumbo_helper/link_risk.py#L196)と、L200/L201の[焼きなまし中の差分更新](jumbo_helper/link_risk.py#L275)も同じ代表例に対応します。C000で準備が停止する経路はエラーログを返します。表のC000分類行は実コンパイルで単独失敗を分類するときに使われます。
+
 ## 実プロジェクトで最終検証
 
 Windows の VS Developer Command Prompt で実行する。例として、エディタ `Editor.exe` が静的ライブラリ `Core.lib` をリンクする構成を使う。
