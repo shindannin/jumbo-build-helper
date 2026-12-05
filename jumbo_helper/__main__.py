@@ -18,6 +18,7 @@ from .async_anneal import optimize_async
 from .export import export_partition
 from .config import warning_policy, compiler_command, arguments, CompilerOnlyChecker
 from .post_repair import include_directories, repair_search_result
+from .macro_redefinition import macro_errors_enabled
 from .link_risk import CandidateLinkScreen
 from .profile_cache import ProfileCache
 from .progress import ProgressLog
@@ -188,7 +189,8 @@ def main() -> int:
                             on_error=lambda path,exc:progress.write(f'ANALYSIS FAIL {path}\n{exc}'))
         preparation_wall = time.perf_counter() - preparation_started
         progress.phase('building checker index' if checker else 'compiler-only mode (no Clang preparation)')
-        fast = CompilerOnlyChecker() if analyzer is None else FastChecker(checker) if not args.hybrid and not args.conservative else None
+        macro_errors = macro_errors_enabled(command)
+        fast = CompilerOnlyChecker() if analyzer is None else FastChecker(checker, macro_errors=macro_errors) if not args.hybrid and not args.conservative else None
         if args.optimize:
             audit=RejectionAudit(args.audit_rejections,args.audit_log) if args.audit_rejections else None
             def search_phase(message):
@@ -207,7 +209,7 @@ def main() -> int:
             link_attempts = []
             last_link_report = None
             if args.anneal == 'on' and (args.repair_link_risk or args.repair_link):
-                screen = CandidateLinkScreen(include_directories(command))
+                screen = CandidateLinkScreen(include_directories(command), macro_errors=macro_errors)
 
             def verify_link(state):
                 nonlocal last_link_report

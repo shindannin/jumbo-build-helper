@@ -8,6 +8,7 @@ from pathlib import Path
 import re
 import time
 
+from .macro_redefinition import MacroRedefinitions
 from .export import write_partition_files
 
 # Strip comments and literals as tokens so braces in their contents do not
@@ -225,14 +226,15 @@ def _group_scanner(include_dirs, *, build_names=False):
 
 class CandidateLinkScreen:
     """Count external-symbol owners across groups; group member order matters."""
-    def __init__(self, include_dirs):
+    def __init__(self, include_dirs, *, macro_errors=False):
         scan = _group_scanner(include_dirs, build_names=True)
+        redefinitions = MacroRedefinitions() if macro_errors else None
 
         @lru_cache(maxsize=256)
         def symbols(group):
             duplicates = set()
             definitions, _ = scan(group, None, duplicates)
-            return frozenset(definitions), bool(duplicates)
+            return frozenset(definitions), bool(duplicates or (redefinitions and redefinitions.conflict(group)))
 
         self.symbols = symbols
         self.groups = {}

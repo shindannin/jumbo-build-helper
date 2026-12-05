@@ -16,7 +16,7 @@ Clang索引は単独ASTを準備した --checker indexed の高速判定だけ�
 「検出」は候補の実コンパイル・リンク前に棄却、「通過」はこの失敗を見逃したことを表す。
 L200・L201で軽量検査が検出するのは外部定義の重複リスクで、番号は実ログで決まる。
 コード全体の対応範囲は<a href="../USAGE.md#コンパイル時とリンク時の診断コード">使い方の一覧</a>を参照。</p>
-<section><table><thead><tr><th>診断コード</th><th>A.cpp</th><th>B.cpp</th><th>軽量検査</th><th>Clang索引</th><th>結果と原因</th></tr></thead><tbody><tr id="C101"><th scope="row"><a href="#C101">JBH-C101</a><br>マクロの再定義</th><td><pre>#define SIZE 8</pre></td><td><pre>#define SIZE 16</pre></td><td>通過</td><td>通過</td><td><b>単独は両方成功 → A+Bで失敗</b><p>AのマクロがBまで有効。異なる置換内容の再定義を検証フラグでエラー化する。</p><details><summary>実測した診断</summary><pre>./B.cpp:1:9: error: &#x27;SIZE&#x27; macro redefined [-Werror,-Wmacro-redefined]</pre></details></td></tr>
+<section><table><thead><tr><th>診断コード</th><th>A.cpp</th><th>B.cpp</th><th>軽量検査</th><th>Clang索引</th><th>結果と原因</th></tr></thead><tbody><tr id="C101"><th scope="row"><a href="#C101">JBH-C101</a><br>マクロの再定義</th><td><pre>#define SIZE 8</pre></td><td><pre>#define SIZE 16</pre></td><td>検出</td><td>検出</td><td><b>単独は両方成功 → A+Bで失敗</b><p>AのマクロがBまで有効。異なる置換内容の再定義を検証フラグでエラー化する。</p><details><summary>実測した診断</summary><pre>./B.cpp:1:9: error: &#x27;SIZE&#x27; macro redefined [-Werror,-Wmacro-redefined]</pre></details></td></tr>
 <tr id="C102"><th scope="row"><a href="#C102">JBH-C102</a><br>ファイル内定数の再定義</th><td><pre>namespace cfg {
   const int Limit = 8;
 }</pre></td><td><pre>namespace cfg {

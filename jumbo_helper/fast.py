@@ -11,6 +11,7 @@ from bisect import bisect_right
 from pathlib import Path
 import re
 import time
+from .macro_redefinition import MacroRedefinitions
 from .checker import Checker, Symbol, _clean, _collision
 
 
@@ -44,7 +45,7 @@ def key(path: Path) -> str:
 
 
 class FastChecker:
-    def __init__(self, checker: Checker):
+    def __init__(self, checker: Checker, *, macro_errors=False):
         self.checker = checker
         self.index: dict[str, Index] = {}
         self.pairs: dict[tuple[str, str], tuple[tuple[str, ...], tuple[str, ...]]] = {}
@@ -287,6 +288,12 @@ class FastChecker:
                 if relative in file_bytes:edges.append(relative)
                 elif len(candidates)==1:edges.append(candidates[0])
             self.include_graph[file]=tuple(dict.fromkeys(edges))
+        self.redefinitions = None
+        if macro_errors:
+            texts = {key(path): profile.texts[path] for path, profile in checker.profiles.items()}
+            self.redefinitions = MacroRedefinitions(texts)
+            for path in texts:
+                self.redefinitions.events(path)
         self.index_seconds = time.perf_counter() - started
 
     def _expanded_files(self,path,seen):
@@ -299,6 +306,10 @@ class FastChecker:
         return expanded
 
     def _macro_conflicts(self, ordered):
+        if self.redefinitions:
+            conflict = self.redefinitions.conflict(ordered)
+            if conflict:
+                yield conflict
         active, aliases, seen, shadowed = {}, {}, set(), {}
         complex_active = {}
         functions = {}

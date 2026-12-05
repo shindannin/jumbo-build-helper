@@ -95,7 +95,7 @@ def verify(directory, code, a, b):
 def predictions(directory, code):
     a, b = (directory / name for name in ("A.cpp", "B.cpp"))
     groups = ((a,), (b,)) if code.startswith("L") else ((a,),) if code == "C000" else ((a, b),)
-    light = "検出" if not CandidateLinkScreen([]).allows(groups) else "通過"
+    light = "検出" if not CandidateLinkScreen([], macro_errors=True).allows(groups) else "通過"
     checker = Checker(["clang++-18", "-std=c++17", "-Werror=macro-redefined"])
     try:
         checker.prepare([a, b])
@@ -105,7 +105,7 @@ def predictions(directory, code):
         return light, "単独解析で失敗"
     if code.startswith("L"):
         return light, "対象外"
-    indexed = FastChecker(checker)
+    indexed = FastChecker(checker, macro_errors=True)
     return light, "検出" if indexed.check_status([a, b]) == "fail" else "通過"
 
 
