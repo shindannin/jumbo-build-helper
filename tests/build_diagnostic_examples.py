@@ -7,6 +7,9 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
+from jumbo_helper.checker import Checker, PreparationError
+from jumbo_helper.fast import FastChecker
+from jumbo_helper.link_risk import CandidateLinkScreen
 from jumbo_helper.diagnostics import compile_codes, link_code
 
 # code, title, A.cpp, B.cpp, explanation
@@ -89,14 +92,32 @@ def verify(directory, code, a, b):
     return outcome, next(line for line in result.stderr.splitlines() if "error:" in line)
 
 
+def predictions(directory, code):
+    a, b = (directory / name for name in ("A.cpp", "B.cpp"))
+    groups = ((a,), (b,)) if code.startswith("L") else ((a,),) if code == "C000" else ((a, b),)
+    light = "検出" if not CandidateLinkScreen([]).allows(groups) else "通過"
+    checker = Checker(["clang++-18", "-std=c++17", "-Werror=macro-redefined"])
+    try:
+        checker.prepare([a, b])
+    except PreparationError:
+        if code != "C000":
+            raise
+        return light, "単独解析で失敗"
+    if code.startswith("L"):
+        return light, "対象外"
+    indexed = FastChecker(checker)
+    return light, "検出" if indexed.check_status([a, b]) == "fail" else "通過"
+
+
 def main():
     rows = []
     for code, title, a, b, reason in CASES:
         with tempfile.TemporaryDirectory() as tmp:
             outcome, diagnostic = verify(Path(tmp), code, a, b)
+            light, indexed = predictions(Path(tmp), code)
         rows.append(f'<tr id="{code}"><th scope="row"><a href="#{code}">JBH-{code}</a><br>{escape(title)}</th>'
                     f'<td><pre>{escape(a)}</pre></td><td><pre>{escape(b)}</pre></td>'
-                    f'<td><b>{outcome}</b><p>{escape(reason)}</p><details><summary>実測した診断</summary>'
+                    f'<td>{light}</td><td>{indexed}</td><td><b>{outcome}</b><p>{escape(reason)}</p><details><summary>実測した診断</summary>'
                     f'<pre>{escape(diagnostic)}</pre></details></td></tr>')
     page = """<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>ジャンボビルドの診断コードと再現例</title>
@@ -111,7 +132,12 @@ td pre{min-width:180px}a,summary{color:#07596a}summary{cursor:pointer}p{margin:.
 #include したジャンボをコンパイルした。C000は単独失敗、L200・L201はオブジェクトをリンクする段階の例。</p>
 <p>実測条件はLinux x86-64、Clang 18、C++17、-Werror=macro-redefined。
 他のコンパイラでは診断・分類が異なる場合がある。各行の「実測した診断」で代表の診断行を確認できる。</p>
-<section><table><thead><tr><th>診断コード</th><th>A.cpp</th><th>B.cpp</th><th>結果と原因</th></tr></thead><tbody>"""
+<p>簡易判定の2列はこの行の具体例に対する実測。軽量検査は焼きなましのソース検査（--repair-link-risk）、
+Clang索引は単独ASTを準備した --checker indexed の高速判定だけを使用した。
+「検出」は候補の実コンパイル・リンク前に棄却、「通過」はこの失敗を見逃したことを表す。
+L200・L201で軽量検査が検出するのは外部定義の重複リスクで、番号は実ログで決まる。
+コード全体の対応範囲は<a href="../USAGE.md#コンパイル時とリンク時の診断コード">使い方の一覧</a>を参照。</p>
+<section><table><thead><tr><th>診断コード</th><th>A.cpp</th><th>B.cpp</th><th>軽量検査</th><th>Clang索引</th><th>結果と原因</th></tr></thead><tbody>"""
     path = ROOT / "reports/diagnostic-examples.html"
     path.write_text(page + "\n".join(rows) + "</tbody></table></section></main></html>\n", encoding="utf-8")
 
