@@ -101,7 +101,7 @@ class ProgressLog:
         text=(f'{now-self.started:.0f}s {self._operation()} {bar}{detail}{groups} '
               f'run={len(self.active)}/{self.workers} fail={self.failed}')
         if self.search and self.kind not in {'greedy','bisect','split','cleanup'}:text+=f" n={self.search['attempted']}"
-        if self.kind in {'link-scan', 'repair-compile', 'lib-build', 'consumer-link'}:
+        if self.kind in {'context', 'link-scan', 'repair-compile', 'lib-build', 'consumer-link'}:
             text = f'{now-self.started:.0f}s {self._operation()} last_change={now-self.last_activity:.0f}s {self.detail}'
             if self.kind == 'repair-compile':
                 text += f' run={len(self.active)}/{self.workers}'
@@ -223,6 +223,7 @@ class ProgressLog:
                                 ('bisect initialization:','bisect'),('split initialization:','split'),
                                 ('split cleanup:','cleanup'),
                                 ('screening cross-jumbo','link-scan'),
+                                ('Preparing standalone macro','context'),
                                 ('checking repaired partition','repair-compile'),
                                 ('final build: project','lib-build'),('final build: consumer','consumer-link'),
                                 ('building checker','index')]:
@@ -278,7 +279,7 @@ class ProgressLog:
                             f"pairs={self.search['cleanup_done']}/{self.search['cleanup_total']}, "
                             f"merged={self.search['cleanup_merges']+self.search.get('cleanup_pass_merges',0)}, "
                             f"groups={self.search['greedy_groups']}")
-                if self.kind in {'link-scan', 'lib-build', 'consumer-link', 'repair-compile'}:
+                if self.kind in {'context', 'link-scan', 'lib-build', 'consumer-link', 'repair-compile'}:
                     detail = self.detail
                     if self.kind == 'repair-compile':
                         detail += f'; completed={self.completed-self.phase_completed}; active={len(self.active)}/{self.workers}'

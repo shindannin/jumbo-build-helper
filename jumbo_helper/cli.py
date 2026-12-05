@@ -40,6 +40,7 @@ def parse_args(argv=None):
     add('--warnings-as-errors',action=argparse.BooleanOptionalAction,default=None,help='promote all enabled compiler warnings with /WX or -Werror (presets only)')
     add('--analyzer-executable', help='override the Clang analysis executable')
     add('--analyzer-arg', action='append', default=[], help='extra analysis argument; use --analyzer-arg=-Iinclude')
+    add("--prepare-contexts", action="store_true", help="precheck individual sources under incoming macro and packing settings before fast indexed evaluation")
     add("--analysis-jobs", type=int, default=1, help="parallel initial Clang analyses")
     add('--profile-cache', type=Path, help='reuse validated Clang preparation profiles')
     add('--working-directory', type=Path, help='compiler working directory; CLI path is relative to caller')
@@ -89,6 +90,8 @@ def parse_args(argv=None):
         parser.error("choose one of --fast, --hybrid, --conservative")
     if args.optimize and (args.hybrid or args.conservative):
         parser.error("optimization uses the fast checker")
+    if args.prepare_contexts and (args.checker != 'indexed' or args.hybrid or args.conservative):
+        parser.error('--prepare-contexts requires the indexed fast checker')
     if args.checker=='compiler' and (args.compare or args.fast or args.hybrid or args.conservative or not(args.optimize or args.print_config)):
         parser.error('--checker compiler requires --optimize (or --print-config) and no other checker mode')
     if args.output_dir and not args.optimize:

@@ -29,7 +29,7 @@ def macro_errors_enabled(command):
     return general if specific is None else specific
 
 
-def directive_events(text):
+def directive_events(text, *, context=False):
     text = text.replace('\\\r\n', '').replace('\\\n', '')
     # Excluded lexer features can hide or introduce entire directives.
     if 'R"' in text or '%:' in text or '??' in text or '_Pragma' in text or '__pragma' in text:
@@ -50,6 +50,9 @@ def directive_events(text):
         elif kind in ('include', 'include_next', 'import'):
             # An uninspected header may undefine names.
             events.append(('clear', '', None))
+        elif context and kind == 'pragma' and re.match(r'\s*pack\b', tail):
+            size = re.fullmatch(r'\s*pack\s*\(\s*(1|2|4|8|16)?\s*\)\s*', tail)
+            events.append(('pack', '', size[1] if size and not depth else None))
         elif kind == 'pragma' and any(word in tail for word in ('diagnostic', 'warning', 'system_header')):
             events.append(('stop', '', None))
         elif kind == 'pragma' and any(word in tail for word in ('push_macro', 'pop_macro')):
@@ -63,6 +66,16 @@ def directive_events(text):
                 events.append(('forget', name, None))
             else:
                 # Distinguish function-like F(x) from object-like F (x).
+                if context:
+                    params = ''
+                    if body.startswith('('):
+                        function = re.match(r'\((?:[\w\s,.]*)\)', body)
+                        if not function:
+                            events.append(('forget', name, None))
+                            continue
+                        params, body = function[0], body[function.end():]
+                    events.append(('define', name, name + params + '=' + body.strip()))
+                    continue
                 signature = (body.startswith('('), tuple(_TOKEN.findall(body)))
                 events.append(('define', name, signature))
     return events

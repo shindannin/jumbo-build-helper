@@ -19,7 +19,8 @@ from .export import export_partition
 from .config import warning_policy, compiler_command, arguments, CompilerOnlyChecker
 from .post_repair import include_directories, repair_search_result
 from .macro_redefinition import macro_errors_enabled
-from .link_risk import CandidateLinkScreen
+from .link_risk import CandidateLinkScreen, predict as predict_link_risk
+from .context_index import ContextIndex
 from .profile_cache import ProfileCache
 from .progress import ProgressLog
 from .resume import load_resume
@@ -149,6 +150,7 @@ def main() -> int:
         settings['initial_group_count']=initial_count
         settings['audit_rejections']=args.audit_rejections
         settings['initializer']=args.initializer
+        settings['prepare_contexts']=args.prepare_contexts
         settings['anneal']=args.anneal=='on'
         settings['initial_check']=args.initial_check
         settings['initial_check_performed']=precheck
@@ -187,10 +189,17 @@ def main() -> int:
                 if cache:cache.save(profile)
             checker.prepare(list(sources.values()), workers=args.analysis_jobs,on_prepared=prepared,
                             on_error=lambda path,exc:progress.write(f'ANALYSIS FAIL {path}\n{exc}'))
+        contexts = None
+        if args.prepare_contexts:
+            progress.phase('Preparing standalone macro and packing contexts')
+            contexts = ContextIndex(checker, args.analysis_jobs, progress.task_detail)
+            settings['context_variants'] = dict(analyzed=len(contexts.prepared), failures=len(contexts.failures),
+                                                omitted=contexts.omitted)
+            progress.write('CONTEXT INDEX ' + json.dumps(settings['context_variants']))
         preparation_wall = time.perf_counter() - preparation_started
         progress.phase('building checker index' if checker else 'compiler-only mode (no Clang preparation)')
         macro_errors = macro_errors_enabled(command)
-        fast = CompilerOnlyChecker() if analyzer is None else FastChecker(checker, macro_errors=macro_errors) if not args.hybrid and not args.conservative else None
+        fast = CompilerOnlyChecker() if analyzer is None else FastChecker(checker, macro_errors=macro_errors, contexts=contexts) if not args.hybrid and not args.conservative else None
         if args.optimize:
             audit=RejectionAudit(args.audit_rejections,args.audit_log) if args.audit_rejections else None
             def search_phase(message):
@@ -309,9 +318,18 @@ def main() -> int:
                 row["matches"] = row["prediction"]["status"] == actual.status and actual.status in {"pass", "fail"}
             results.append(row)
             progress.write('PREDICTION '+row['prediction']['status'].upper()+' '+', '.join(group))
+        extra = {}
+        if contexts is not None:
+            flat = [name for group in groups for name in group]
+            if len(flat) == len(sources) and set(flat) == set(sources):
+                progress.phase('Checking external symbols across configured groups')
+                extra['link_risk'] = predict_link_risk([[sources[n] for n in group] for group in groups],
+                                                       include_directories(command))
+            else:
+                extra['link_risk_skipped'] = 'configured groups do not form one partition of all sources'
         progress.enter_step('Writing results')
         progress.finish_display()
-        emit({"configuration":settings,"cache_hits":cache_hits,"preparation_seconds": preparation_wall, "preparation_worker_seconds": sum(p.elapsed_seconds for p in checker.profiles.values()), "index_seconds": fast.index_seconds if fast else 0, "frontend_calls": hybrid.calls if hybrid else 0, "results": results})
+        emit({**extra,"configuration":settings,"cache_hits":cache_hits,"preparation_seconds": preparation_wall, "preparation_worker_seconds": sum(p.elapsed_seconds for p in checker.profiles.values()), "index_seconds": fast.index_seconds if fast else 0, "frontend_calls": hybrid.calls if hybrid else 0, "results": results})
         code=1 if args.compare and any(not r["matches"] for r in results) else 0
         progress.write(f'DONE exit={code}')
         return code

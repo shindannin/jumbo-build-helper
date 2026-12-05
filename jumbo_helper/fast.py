@@ -45,13 +45,17 @@ def key(path: Path) -> str:
 
 
 class FastChecker:
-    def __init__(self, checker: Checker, *, macro_errors=False):
+    def __init__(self, checker: Checker, *, macro_errors=False, contexts=None):
         self.checker = checker
+        self.contexts = contexts
+        self.lookup_facts = {key(p): profile.lookup_facts for p, profile in checker.profiles.items()}
         self.index: dict[str, Index] = {}
         self.pairs: dict[tuple[str, str], tuple[tuple[str, ...], tuple[str, ...]]] = {}
         self.pair_status = {}
         self.known_failures: dict[tuple[str, ...], str] = {}
         self.pair_evaluations = 0
+        self.c_functions = {key(p): tuple(s for s in profile.symbols if s.c_linkage and s.kind == 'function'
+                                         and s.origin[0] == str(p)) for p, profile in checker.profiles.items()}
         self.header_definitions = {}
         self.header_guards = {}
         self.symbol_guards = {}
@@ -305,6 +309,40 @@ class FastChecker:
             stack.extend(child for child in self.include_graph.get(file,()) if child in index.files)
         return expanded
 
+    def _group_conflicts(self, ordered):
+        if self.contexts is not None:
+            reason, _ = self.contexts.evaluate(ordered, explain_unknown=False)
+            if reason:
+                yield reason
+        imports = defaultdict(set)
+        linkage = {}
+        templates = set()
+        extern_c = defaultdict(list)
+        for path in ordered:
+            for symbol in self.c_functions[path]:
+                for previous in extern_c[symbol.name]:
+                    if symbol.scope != previous.scope:
+                        reason = _collision(previous, symbol)
+                        if reason:
+                            yield f'{symbol.name}: {reason} across C-linkage namespaces'
+                extern_c[symbol.name].append(symbol)
+            facts = self.lookup_facts[path]
+            for kind, name, value in facts:
+                if kind == 'use' and imports.get(name, set()) - {value}:
+                    yield f'JBH-C103: competing imported namespace variable {name} used in {path}'
+                elif kind == 'class-template':
+                    if name in templates:
+                        yield f'JBH-C102: class template {name} defined again in {path}'
+                    templates.add(name)
+                elif kind == 'linkage':
+                    previous = linkage.setdefault(name, value)
+                    if previous != value:
+                        yield f'JBH-C106: explicit language linkage differs for {name} in {path}'
+            for kind, name, value in facts:
+                if kind == 'import':
+                    imports[name].add(value)
+        yield from self._macro_conflicts(ordered)
+
     def _macro_conflicts(self, ordered):
         if self.redefinitions:
             conflict = self.redefinitions.conflict(ordered)
@@ -408,7 +446,7 @@ class FastChecker:
         ordered = tuple(key(p) for p in paths)
         if not ordered or len(set(ordered)) != len(ordered) or any(p not in self.index for p in ordered):
             raise ValueError('group must contain distinct prepared sources')
-        if ordered in self.known_failures or next(self._macro_conflicts(ordered), None) or next(self._header_conflicts(ordered), None):
+        if ordered in self.known_failures or next(self._group_conflicts(ordered), None) or next(self._header_conflicts(ordered), None):
             return 'fail'
         for i, a in enumerate(ordered):
             for b in ordered[i+1:]:
@@ -421,7 +459,7 @@ class FastChecker:
         started = time.perf_counter()
         status = self.check_status(paths)
         ordered = tuple(key(p) for p in paths)
-        header = set(self._header_conflicts(ordered)) | set(self._macro_conflicts(ordered))
+        header = set(self._header_conflicts(ordered)) | set(self._group_conflicts(ordered))
         conflicts, risks = len(header), 0
         reasons = sorted(header)[:limit]
         for i, a in enumerate(ordered):
@@ -516,7 +554,7 @@ class FastChecker:
             raise ValueError('group must contain distinct prepared sources')
         if any(p not in self.index for p in ordered):
             raise ValueError('source not prepared; recreate FastChecker after preparation')
-        conflicts, risks = set(self._header_conflicts(ordered)) | set(self._macro_conflicts(ordered)), set()
+        conflicts, risks = set(self._header_conflicts(ordered)) | set(self._group_conflicts(ordered)), set()
         for i, a in enumerate(ordered):
             for b in ordered[i+1:]:
                 bad, uncertain = self._pair(a,b)
@@ -524,7 +562,13 @@ class FastChecker:
                 risks.update(f'{a} -> {b}: {r}' for r in uncertain)
         if ordered in self.known_failures:
             conflicts.add('previous compiler failure: ' + self.known_failures[ordered])
-        return Assessment('fail' if conflicts else 'pass', tuple(sorted(conflicts) + sorted(risks)),
+        status = 'fail' if conflicts else 'pass'
+        if not conflicts and self.contexts is not None:
+            _, uncertainty = self.contexts.evaluate(ordered)
+            if uncertainty:
+                risks.add(uncertainty)
+                status = 'unknown'
+        return Assessment(status, tuple(sorted(conflicts) + sorted(risks)),
                           time.perf_counter()-started, len(conflicts), len(risks), 1000*len(conflicts)+len(risks))
 
     def record_failure(self, paths: list[Path], diagnostic: str) -> None:

@@ -31,7 +31,7 @@ class ProfileCache:
         return self.directory / (hashlib.sha256(key).hexdigest() + '.json.gz')
 
     def save(self, profile):
-        data = {'schema': 2, 'analyzer': self.analyzer, 'path': str(profile.path),
+        data = {'schema': 3, 'lookup_facts': profile.lookup_facts, 'analyzer': self.analyzer, 'path': str(profile.path),
                 'symbols': [asdict(s) for s in profile.symbols],
                 'texts': {str(k): v for k, v in profile.texts.items()},
                 'guard_names': {str(k): v for k, v in profile.guard_names.items()},
@@ -48,7 +48,7 @@ class ProfileCache:
     def load(self, path):
         try:
             data = json.loads(gzip.decompress(self.filename(path).read_bytes()))
-            if data['schema'] != 2 or data['analyzer'] != self.analyzer or data['path'] != str(path):
+            if data['schema'] != 3 or data['analyzer'] != self.analyzer or data['path'] != str(path):
                 return None
             for name, expected in data['fingerprints'].items():
                 if name not in self.hashes:
@@ -67,6 +67,7 @@ class ProfileCache:
                 fingerprints={Path(k): v for k, v in data['fingerprints'].items()},
                 elapsed_seconds=data['elapsed_seconds'],
                 references=frozenset(data['references']),
+                lookup_facts=tuple(tuple(f) for f in data['lookup_facts']),
                 **{k: set(data[k]) for k in ['guarded', 'writes', 'reads', 'risks']})
         except (OSError, ValueError, KeyError, TypeError, EOFError, zlib.error):
             return None

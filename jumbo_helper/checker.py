@@ -50,6 +50,7 @@ class Profile:
     fingerprints: dict[Path, str]
     elapsed_seconds: float
     references: frozenset[str] = frozenset()
+    lookup_facts: tuple = ()
 
 
 def _clean(text: str) -> str:
@@ -195,6 +196,74 @@ def _extract(ast: dict, source: Path) -> tuple[list[Symbol], set[str]]:
     return symbols, risks
 
 
+def _lookup_facts(ast, path, text):
+    """Summarize global using-directives, unqualified variable uses and explicit linkage."""
+    namespaces = {}
+    variables = {}
+    imports = []
+    facts = set()
+
+    def declarations(node, scope=(), language=None):
+        kind = node.get('kind')
+        if kind == 'NamespaceDecl':
+            scope += (node.get('name', '<anonymous>'),)
+            namespaces[node['id']] = scope
+        elif kind == 'LinkageSpecDecl':
+            language = node.get('language')
+        elif kind == 'VarDecl':
+            if scope and node.get('name'):
+                variables[node['id']] = (scope, node['name'])
+            return
+        elif kind == 'UsingDirectiveDecl' and not scope:
+            if node.get('_origin', (None,))[0] == str(path):
+                imports.append(node.get('nominatedNamespace', {}).get('id'))
+            return
+        elif kind == 'ClassTemplateDecl':
+            if (node.get('_origin', (None,))[0] == str(path)
+                    and any(c.get('completeDefinition') for c in node.get('inner', ()))):
+                facts.add(('class-template', '::'.join((*scope, node['name'])), ''))
+            return
+        elif kind == 'FunctionDecl':
+            if language and node.get('_origin', (None,))[0] == str(path):
+                params = [_parameter_type(_type(p)) for p in node.get('inner', ()) if p['kind'] == 'ParmVarDecl']
+                if node.get('variadic'):
+                    params.append('...')
+                name = '::'.join((*scope, node['name'])) + '(' + ','.join(params) + ')'
+                facts.add(('linkage', name, language))
+            return
+        elif kind != 'TranslationUnitDecl':
+            return
+        for child in node.get('inner', ()):
+            declarations(child, scope, language)
+
+    declarations(ast)
+    imported = {namespaces[i] for i in imports if i in namespaces}
+    for scope, name in variables.values():
+        if scope in imported:
+            facts.add(('import', name, '::'.join(scope)))
+
+    def uses(node):
+        if node.get('kind') == 'DeclRefExpr' and node.get('_origin', (None,))[0] == str(path):
+            target = variables.get(node.get('referencedDecl', {}).get('id'))
+            if target and target[0] in imported:
+                begin = node.get('range', {}).get('begin', {})
+                end = node.get('range', {}).get('end', {})
+                if 'offset' in begin and 'offset' in end:
+                    spelling = text[begin['offset']:end['offset'] + end.get('tokLen', 0)]
+                    if spelling == target[1].encode():
+                        facts.add(('use', target[1], '::'.join(target[0])))
+        for child in node.get('inner', ()):
+            uses(child)
+
+    # Restrict lookup to global functions, where a preceding global using-directive
+    # can participate. Local using-declarations may hide its candidates.
+    if imported and not re.search(rb'\busing\s+(?:::)?\w+\s*::', text):
+        for child in ast.get('inner', ()):
+            if child.get('kind') == 'FunctionDecl' and child.get('_origin', (None,))[0] == str(path):
+                uses(child)
+    return tuple(sorted(facts))
+
+
 def prepare(path: Path, analyzer: list[str], timeout: float) -> Profile:
     started = time.perf_counter()
     path = path.resolve()
@@ -238,7 +307,8 @@ def prepare(path: Path, analyzer: list[str], timeout: float) -> Profile:
         if re.search(r'^\s*#\s*include\s+[^<"\s]', text, re.M):
             risks.add("macro-based include")
     references: set[str] = set()
-    main_text = texts[path].encode("utf-8")
+    # Clang locations are byte offsets into the original file (including CRLF).
+    main_text = path.read_bytes()
     def collect_references(node):
         if node.get("kind") == "DeclRefExpr" and node.get("_origin", (None,))[0] == str(path):
             name = node.get("referencedDecl", {}).get("name", "")
@@ -251,7 +321,8 @@ def prepare(path: Path, analyzer: list[str], timeout: float) -> Profile:
         for child in node.get("inner", []):
             collect_references(child)
     collect_references(ast)
-    return Profile(path, symbols, texts, guarded, guard_names, writes, reads, risks, fingerprints, time.perf_counter() - started, frozenset(references))
+    return Profile(path, symbols, texts, guarded, guard_names, writes, reads, risks, fingerprints, time.perf_counter() - started, frozenset(references),
+                   _lookup_facts(ast, path, main_text))
 
 
 def _parameter_type(t: str) -> str:
