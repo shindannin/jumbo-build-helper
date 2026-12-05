@@ -15,6 +15,9 @@ class ProgressLog:
         self.interval = interval
         self.lock = threading.RLock()
         self.stop = threading.Event()
+        self.steps = []
+        self.step_prefix = ''
+        self.step_number = 0
         self.stage = 'starting'
         self.detail = ''
         self.phase_started = self.last_activity = self.started
@@ -45,7 +48,7 @@ class ProgressLog:
 
     def write(self, message):
         with self.lock:
-            line = f'[{time.monotonic()-self.started:8.1f}s] {message}\n'
+            line = f'[{time.monotonic()-self.started:8.1f}s] {self.step_prefix}{message}\n'
             self.output.write(line)
             self.output.flush()
             if self.live and message.startswith(('COMPILE FAIL','COMPILE TIMEOUT','COMPILE ERROR','ANALYSIS FAIL','AUDIT FALSE_REJECTION')):
@@ -103,9 +106,26 @@ class ProgressLog:
             if self.kind == 'repair-compile':
                 text += f' run={len(self.active)}/{self.workers}'
         # ASCII status ensures byte/character widths agree even in legacy Windows consoles.
-        text=text.encode('ascii',errors='backslashreplace').decode()
+        text=(self.step_prefix + text).encode('ascii',errors='backslashreplace').decode()
         self.line_width=width
         self._console('\r'+text[:width].ljust(width))
+
+    def set_plan(self, steps):
+        with self.lock:
+            self.steps = steps
+            self.write('PLAN ' + ' -> '.join(steps))
+            self.enter_step(steps[0])
+
+    def enter_step(self, label):
+        with self.lock:
+            position = self.steps.index(label) + 1
+            prefix = f'[step {position}/{len(self.steps)}] '
+            if position != self.step_number:
+                for index in range(self.step_number, position - 1):
+                    self.write(f'SKIPPED step {index + 1}/{len(self.steps)} {self.steps[index]}')
+                self.step_number = position
+                self.step_prefix = prefix
+                self.phase(label)
 
     def set_totals(self, initial, analysis):
         with self.lock:

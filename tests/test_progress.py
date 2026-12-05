@@ -22,9 +22,12 @@ class ProgressTests(unittest.TestCase):
             path=Path(directory)/'run.log'
             log=ProgressLog(path,interval=60,console='live',workers=12)
             try:
+                log.set_plan(['Reading configuration', 'Verifying initial groups'])
+                log.enter_step('Verifying initial groups')
                 log.phase('initial verification: 2 sources')
                 log.event({'event':'compile_start','sources':['a.cpp']})
                 log._render(force=True)
+                self.assertIn('[step 2/2]',screen.getvalue())
                 self.assertIn('run=1/12',screen.getvalue())
                 self.assertNotIn('\n',screen.getvalue())
                 log.event({'event':'compile_end','sources':['a.cpp'],'status':'fail',
@@ -144,7 +147,8 @@ class ProgressTests(unittest.TestCase):
         self.assertEqual(result['initial_group_count'],1)
         self.assertEqual(sum(result['stats']['operations'].values()),result['stats']['attempted'])
         self.assertGreaterEqual(result['run_seconds'],result['baseline_seconds'])
-        for marker in ['COMPILE START','COMPILE PASS','Compiling initial groups','DONE','compiler warning example',
+        for marker in ['[step 2/4] COMPILE START','[step 3/4] PHASE annealing:',
+                       '[step 4/4] DONE','COMPILE PASS','Compiling initial groups','DONE','compiler warning example',
                        'initial=1 -> final(verified)=1','attempted=0','initial=1, candidates=0',
                        'SA SETTINGS','Stop reason: one_group','Wall time:']:
             self.assertIn(marker,stderr)

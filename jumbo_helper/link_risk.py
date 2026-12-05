@@ -218,10 +218,11 @@ def _make_predictor(include_dirs, pool=None):
                 if wanted is None or symbol in wanted:
                     definitions[symbol].append((index, entries))
         collisions = []
-        for name, owners in sorted(definitions.items()):
+        for name, owners in definitions.items():
             if len(owners) > 1:
                 sites = [dict(entry, group_index=index) for index, entries in owners for entry in entries]
                 collisions.append({"symbol": name, "definitions": sites})
+        collisions.sort(key=lambda item: item["symbol"])
         return {"prediction": "duplicate_risk" if collisions else "no_match", "verified": False,
                 "collisions": collisions, "unresolved_includes": sorted(missing)}
 

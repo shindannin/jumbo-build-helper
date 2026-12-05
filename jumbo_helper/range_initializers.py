@@ -102,22 +102,30 @@ def build_split(initial, verifier, check_status, on_rejection=None, on_update=No
     checks.stats['starting_groups']=count
     if on_phase:on_phase(f'split initialization: {len(initial)} items in {count} starting ranges, workers={verifier.workers}')
     accepted={}
+    processed=0
     def partition():
         result=[];cursor=0
         while cursor<len(initial):
-            end=accepted.get(cursor,cursor+1)
-            result.append(checks.group(cursor,end));cursor=end
+            if cursor in accepted:
+                end, group = accepted[cursor]
+            else:
+                end, group = cursor + 1, initial[cursor]
+            result.append(group)
+            cursor=end
         return tuple(result)
     checks.publish(initial,0,0)
     while pending:
         ranges=[pending.popleft() for _ in range(min(verifier.workers,len(pending)))]
-        answers=checks.batch([checks.group(a,b) for a,b in ranges])
-        for (a,b),ok in zip(ranges,answers):
-            if ok is True:accepted[a]=b
+        batches=[checks.group(a,b) for a,b in ranges]
+        answers=checks.batch(batches)
+        for (a,b),group,ok in zip(ranges,batches,answers):
+            if ok is True:
+                accepted[a]=(b,group)
+                processed+=len(group)
             elif ok is False:
                 if b-a>1:
                     middle=(a+b)//2;pending.extend([(a,middle),(middle,b)])
-        checks.publish(partition(),sum(len(checks.group(a,b)) for a,b in accepted.items()),len(accepted))
+        checks.publish(partition(),processed,len(accepted))
     groups=list(partition())
     if any(verifier.actual.get(g)!='pass' for g in groups):
         return checks.finish(groups)

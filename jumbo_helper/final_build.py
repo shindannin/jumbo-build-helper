@@ -1,5 +1,5 @@
 """Verify a concrete VC++ partition by rebuilding its library and consumer."""
-from collections import deque
+from heapq import heappop, heappush
 from itertools import combinations
 from pathlib import Path
 import locale
@@ -155,8 +155,9 @@ def attempt(groups, direct, options, directory, progress):
 def verify_partition(groups, pinned, options, repair, progress):
     """Explore diagnosed sides, retaining the smallest successful tested plan."""
     groups=[list(g) for g in groups]
-    queue=deque([frozenset()])
-    seen=set(queue)
+    initial = frozenset()
+    queue = [(0, 0, initial)]
+    seen = {initial}
     attempts=[]
     winner=None
     selected=None
@@ -164,8 +165,7 @@ def verify_partition(groups, pinned, options, repair, progress):
     with tempfile.TemporaryDirectory(prefix="jbh-final-") as tmp:
         while queue:
             # Splitting a group into originals cannot reduce the unit count.
-            split=min(queue,key=lambda item: sum(len(groups[i])-1 for i in item))
-            queue.remove(split)
+            _, _, split = heappop(queue)
             plan=[]
             ids={}
             direct=set(pinned)
@@ -196,7 +196,9 @@ def verify_partition(groups, pinned, options, repair, progress):
                         candidate=split.union(subset)
                         if candidate not in seen:
                             seen.add(candidate)
-                            queue.append(candidate)
+                            extra_units = sum(len(groups[i]) - 1 for i in candidate)
+                            # Keep insertion order for candidates with the same unit count.
+                            heappush(queue, (extra_units, len(seen), candidate))
         if repair and duplicate_seen and winner is None:
             # Original non-jumbo baseline also handles diagnostics that omit both object names.
             plan=[[p] for group in groups for p in group]

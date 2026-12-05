@@ -24,7 +24,7 @@ def validate_partition(groups, paths):
     return tuple(result)
 
 
-def load_best(filename, paths):
+def load_resume(filename, paths):
     data=json.loads(Path(filename).read_text(encoding='utf-8-sig'))
     if not isinstance(data,dict) or data.get('verified') is not True:
         raise ValueError('--resume requires a result JSON with verified=true')
@@ -32,4 +32,9 @@ def load_best(filename, paths):
     partition=validate_partition(groups,paths)
     if any(not Path(p).is_absolute() for group in groups for p in group):
         raise ValueError('--resume requires absolute source paths from a previous result JSON')
+    return partition, data.get('standalone_sources', [])
+
+
+def load_best(filename, paths):
+    partition, _ = load_resume(filename, paths)
     return partition

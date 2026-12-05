@@ -303,6 +303,12 @@ python -m jumbo_helper --config jumbo.json --checker compiler --optimize --initi
 
 ### 進捗と結果
 
+画面左端とログの `[step 3/5]` は、今回の設定で予定した全5工程のうち、第3工程を実行中という意味です。
+ログ冒頭の `PLAN` に実行順を記録します。たとえば `--optimize --checker compiler --initializer split --anneal off --output-dir DIR`
+の既定設定では、設定の読み込み → 分割 → 隣接グループの統合確認 → ジャンボファイルの出力 → 結果の書き出し、の5工程です。
+`--repair-link-risk` を加えるとリンクリスクの検査・修復が、`--final-build` を加えるとライブラリと利用側のビルドが、それぞれ出力前に1工程加わります。
+同じ工程内の修復再試行では番号を維持します。検証失敗などで後続工程を飛ばして結果を書き出す場合は、ログに `SKIPPED` を記録します。
+
 詳細ログは既定で `out/run.log` にUTF-8で逐次追記する。
 通常のコンソールでは `--console auto`（既定）により、実行中の表示を1行更新にする。
 処理段階、現在解／確認済みベスト、実行中・完了・失敗コンパイル数、近傍回数を表示し、

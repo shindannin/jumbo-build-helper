@@ -197,7 +197,7 @@ def optimize_async(paths,fast,compiler,*,seed=0,iterations=100000,seconds=90,
         # Keep at most the one best pending candidate; finish verification after
         # search budget. Per-process timeout still applies.
         drain_start=time.perf_counter()
-        if on_phase:on_phase('waiting for candidate verification')
+        if on_phase and (pending or verifier.running):on_phase('waiting for candidate verification')
         while pending or verifier.running:
             settle()
             report(True)

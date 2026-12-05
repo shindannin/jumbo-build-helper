@@ -20,10 +20,38 @@ from .config import warning_policy, compiler_command, arguments, CompilerOnlyChe
 from .post_repair import repair_search_result
 from .profile_cache import ProfileCache
 from .progress import ProgressLog
-from .resume import load_best
+from .resume import load_resume
 from .rejection_audit import RejectionAudit
 from .final_build import build_config, verify_partition, write_targets
 from .initial_checks import use_initial_checks
+
+
+def run_steps(args, precheck):
+    steps = ['Reading configuration']
+    if args.checker == 'indexed':
+        steps.append('Analyzing sources and building index')
+    if args.optimize:
+        if precheck:
+            steps.append('Verifying initial groups')
+        if args.initializer != 'single':
+            steps.append(f'Initializing groups ({args.initializer})')
+        if args.initializer == 'split':
+            steps.append('Checking adjacent merges')
+        if args.anneal == 'on':
+            steps.append('Annealing and verifying candidates')
+        if args.repair_link_risk:
+            steps.append('Checking and repairing link risks')
+        if args.final_build or args.repair_link:
+            steps.append('Building library and consumer')
+        if args.explain_conflicts:
+            steps.append('Collecting conflict details')
+        if args.audit_rejections:
+            steps.append('Auditing rejected groups')
+        if args.output_dir:
+            steps.append('Exporting jumbo files')
+    else:
+        steps.append('Checking configured groups')
+    return steps + ['Writing results']
 
 
 def main() -> int:
@@ -50,6 +78,9 @@ def main() -> int:
         if args.audit_rejections and args.audit_log in [args.config,args.result_file,args.log_file,args.failure_log,args.resume]:
             raise ValueError('--audit-log must differ from other inputs and logs')
         if not args.print_config:progress=ProgressLog(args.log_file,args.progress_interval,args.console,workers=args.jobs)
+        precheck=use_initial_checks(args.initial_check,args.initializer,args.checker=='compiler',args.resume is not None)
+        if progress:
+            progress.set_plan(run_steps(args, precheck))
         if args.output_dir and args.output_dir.exists():
             raise ValueError('output directory already exists: '+str(args.output_dir))
         config = json.loads(args.config.read_text(encoding='utf-8-sig'))
@@ -71,14 +102,13 @@ def main() -> int:
         if not math.isfinite(args.search_seconds) or args.search_seconds<=0:raise ValueError('search seconds must be positive and finite')
         if not all(math.isfinite(t) for t in [args.start_temperature,args.end_temperature]) or not 0<args.end_temperature<=args.start_temperature:
             raise ValueError('temperatures must satisfy 0 < end <= start')
-        initial_groups=load_best(args.resume,sources.values()) if args.resume else None
+        initial_groups=None
         fixed=config.get('standalone_sources',[])
         if not isinstance(fixed,list) or any(not isinstance(name,str) for name in fixed):
             raise ValueError('standalone_sources must be a list of source paths')
         pinned={(base/name).resolve() for name in fixed+args.standalone}
         if args.resume:
-            prior=json.loads(args.resume.read_text(encoding='utf-8-sig'))
-            inherited=prior.get('standalone_sources',[])
+            initial_groups,inherited=load_resume(args.resume,sources.values())
             if not isinstance(inherited,list) or any(not isinstance(p,str) for p in inherited):
                 raise ValueError('invalid standalone_sources in resume result')
             pinned.update(Path(p).resolve() for p in inherited)
@@ -91,7 +121,6 @@ def main() -> int:
             final_options['jobs'] = args.jobs
         initial_count=(sum(len(pinned.intersection(group)) + bool(set(group)-pinned)
                            for group in initial_groups) if initial_groups is not None else len(sources))
-        precheck=use_initial_checks(args.initial_check,args.initializer,args.checker=='compiler',args.resume is not None)
         directory=args.working_directory or original_directory
         if not args.working_directory and 'working_directory' in config:
             if not isinstance(config['working_directory'],str):raise ValueError('working_directory must be a string')
@@ -138,6 +167,7 @@ def main() -> int:
         preparation_started = time.perf_counter()
         checker=None;cache_hits=0
         if analyzer is not None:
+            progress.enter_step('Analyzing sources and building index')
             progress.phase(f'Clang preparation: {len(sources)} sources, {args.analysis_jobs} workers')
             checker=Checker(analyzer, timeout=timeout)
             cache=ProfileCache(args.profile_cache,analyzer) if args.profile_cache else None
@@ -160,11 +190,23 @@ def main() -> int:
         fast = CompilerOnlyChecker() if analyzer is None else FastChecker(checker) if not args.hybrid and not args.conservative else None
         if args.optimize:
             audit=RejectionAudit(args.audit_rejections,args.audit_log) if args.audit_rejections else None
+            def search_phase(message):
+                prefix = message.partition(':')[0]
+                if prefix == 'initial verification':
+                    progress.enter_step('Verifying initial groups')
+                elif prefix == f'{args.initializer} initialization':
+                    progress.enter_step(f'Initializing groups ({args.initializer})')
+                elif prefix == 'split cleanup':
+                    progress.enter_step('Checking adjacent merges')
+                elif prefix == 'annealing':
+                    progress.enter_step('Annealing and verifying candidates')
+                progress.phase(message)
+
             result = optimize_async(list(sources.values()), fast, command, seed=args.seed,
                               iterations=args.iterations, seconds=args.search_seconds,
                               compile_timeout=timeout,
                               start_temperature=args.start_temperature,end_temperature=args.end_temperature,
-                              workers=args.jobs, failure_log=args.failure_log,on_event=progress.event,on_phase=progress.phase,
+                              workers=args.jobs, failure_log=args.failure_log,on_event=progress.event,on_phase=search_phase,
                               on_progress=progress.update_search,
                               initial_groups=initial_groups,
                               initializer=args.initializer,anneal=args.anneal=='on',
@@ -174,8 +216,10 @@ def main() -> int:
             result['standalone_sources']=sorted(map(str,pinned))
             result['compile_verified']=result['verified']
             if args.repair_link_risk and result['verified']:
+                progress.enter_step('Checking and repairing link risks')
                 repair_search_result(result, command, args.jobs, timeout, progress)
             if final_options and result['verified']:
+                progress.enter_step('Building library and consumer')
                 report,winner=verify_partition(result['best_groups'],result['standalone_sources'],
                                                final_options,args.repair_link,progress)
                 result['final_build']=report
@@ -188,6 +232,7 @@ def main() -> int:
                                   stop_reason='final_build_failed')
                 progress.write(f"FINAL BUILD verified={report['verified']}, attempts={len(report['attempts'])}")
             if args.explain_conflicts:
+                progress.enter_step('Collecting conflict details')
                 result['conflicts'] = explain_conflicts(result)
                 progress.write(f"CONFLICT REPORT {len(result['conflicts'])} failed combinations in result JSON")
             result["preparation_seconds"] = preparation_wall
@@ -197,8 +242,10 @@ def main() -> int:
             result['cache_hits']=cache_hits
             result['approximate_checker_used']=checker is not None
             if audit:
+                progress.enter_step('Auditing rejected groups')
                 result['rejection_audit']=audit.run(fast,command,args.jobs,timeout,progress)
             if args.output_dir and result['verified']:
+                progress.enter_step('Exporting jumbo files')
                 result['jumbo_files']=[str(p) for p in export_partition(result,args.output_dir,command)]
                 if final_options:
                     result['msbuild_targets']=str(write_targets(args.output_dir,result['best_groups'],
@@ -206,12 +253,13 @@ def main() -> int:
             elif args.output_dir:
                 result['export_skipped']=result['stop_reason']
             result['run_seconds']=time.perf_counter()-run_started
+            progress.enter_step('Writing results')
             progress.finish_display()
             emit(result)
             progress.summary(result)
             progress.write(f"DONE verified={result['verified']}, groups={result['best_group_count']}, compiles={result['compile_calls']}")
             return 0 if result['verified'] else 2
-        progress.phase('checking configured groups')
+        progress.enter_step('Checking configured groups')
         hybrid = None
         if args.hybrid:
             from .hybrid import HybridChecker
@@ -228,6 +276,7 @@ def main() -> int:
                 row["matches"] = row["prediction"]["status"] == actual.status and actual.status in {"pass", "fail"}
             results.append(row)
             progress.write('PREDICTION '+row['prediction']['status'].upper()+' '+', '.join(group))
+        progress.enter_step('Writing results')
         progress.finish_display()
         emit({"configuration":settings,"cache_hits":cache_hits,"preparation_seconds": preparation_wall, "preparation_worker_seconds": sum(p.elapsed_seconds for p in checker.profiles.values()), "index_seconds": fast.index_seconds if fast else 0, "frontend_calls": hybrid.calls if hybrid else 0, "results": results})
         code=1 if args.compare and any(not r["matches"] for r in results) else 0
