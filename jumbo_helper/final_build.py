@@ -44,7 +44,7 @@ def msbuild_path(path):
     return ''.join('%'+format(ord(c),'02X') if c in "%$@();'*?" else c for c in str(path))
 
 
-def write_targets(directory, groups, direct, options):
+def write_targets(directory, groups, direct, options, track_progress=False):
     project = ET.Element("Project", xmlns="http://schemas.microsoft.com/developer/msbuild/2003")
     for field, build_target in (("project", "Lib"), ("consumer", "Link")):
         scope = "'$(MSBuildProjectFullPath)' == '" + msbuild_path(options[field]) + "'"
@@ -55,6 +55,19 @@ def write_targets(directory, groups, direct, options):
         jobs = options.get("jobs", 1)
         ET.SubElement(cl, "MultiProcessorCompilation").text = "true" if jobs > 1 else "false"
         ET.SubElement(cl, "ProcessorNumber").text = str(jobs)
+        if track_progress:
+            manifest = msbuild_path(directory / (field + ".inputs"))
+            start = ET.SubElement(project, "Target", Name="JBHInputs"+build_target,
+                                  BeforeTargets="ClCompile", Condition=scope)
+            items = ET.SubElement(start, "ItemGroup")
+            ET.SubElement(items, "_JBHInput", Include="@(ClCompile)",
+                          Condition="'%(ClCompile.ExcludedFromBuild)' != 'true'")
+            ET.SubElement(start, "WriteLinesToFile", File=manifest,
+                          Lines="@(_JBHInput->'%(FullPath)')", Encoding="UTF-8", Overwrite="true")
+            link_start = ET.SubElement(project, "Target", Name="JBHStarting"+build_target,
+                                       BeforeTargets=build_target, Condition=scope)
+            ET.SubElement(link_start, "WriteLinesToFile", File=msbuild_path(directory/(field+".linking")),
+                          Lines=build_target, Overwrite="true")
         stamp = ET.SubElement(project, "Target", Name="JBHVerified"+build_target,
                               AfterTargets=build_target, Condition=scope)
         ET.SubElement(stamp, "WriteLinesToFile", File=msbuild_path(directory/(field+".ok")),
@@ -92,7 +105,7 @@ def write_targets(directory, groups, direct, options):
 
 def attempt(groups, direct, options, directory, progress):
     export_partition({"verified":True,"best_groups":groups,"standalone_sources":list(direct)},directory)
-    targets=write_targets(directory,groups,direct,options)
+    targets=write_targets(directory,groups,direct,options,track_progress=True)
     stages=[]
     for field in ("project","consumer"):
         progress.phase(f"final build: {field} attempt={int(directory.name) + 1} {Path(options[field]).name} compile_jobs={options.get('jobs', 1)}")
@@ -106,7 +119,7 @@ def attempt(groups, direct, options, directory, progress):
         cmd.append("/flp:LogFile="+str(logfile)+";Encoding=UTF-8;Verbosity=normal")
         try:
             with subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT) as run:
-                progress.watch_build_log(logfile, run.pid)
+                progress.watch_build_log(logfile, run.pid, attempt=int(directory.name) + 1)
                 try:
                     stdout, _ = run.communicate(timeout=options["timeout_seconds"])
                 except subprocess.TimeoutExpired:

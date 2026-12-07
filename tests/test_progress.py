@@ -59,6 +59,26 @@ class ProgressTests(unittest.TestCase):
             finally:
                 log.close()
 
+    def test_consumer_progress_counts_distinct_announced_inputs_and_link_phase(self):
+        with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stderr(io.StringIO()):
+            path = Path(tmp)/'consumer.log'
+            log = ProgressLog(Path(tmp)/'run.log', interval=60)
+            try:
+                log.phase('final build: consumer attempt=2 App.vcxproj')
+                path.with_suffix('.inputs').write_text('C:/src/a.cpp\nC:/src/b.cpp\n', encoding='utf-8-sig')
+                log.watch_build_log(path, attempt=2)
+                path.write_bytes(b'  a.cpp\r\n  a.cpp\r\ncl.exe /c b.cpp\r\n  b.cp')
+                log._observe_build_log()
+                self.assertIn('consumer/compile seen=1/2', log._build_status())
+                with path.open('ab') as out:
+                    out.write(b'p\r\n')
+                path.with_suffix('.linking').touch()
+                log._observe_build_log()
+                self.assertIn('consumer/link seen=2/2', log._build_status())
+                self.assertIn('try=2', log._build_status())
+            finally:
+                log.close()
+
     def test_msbuild_heartbeat_reports_growth_and_silence(self):
         with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stderr(io.StringIO()):
             path = Path(tmp) / 'run.log'

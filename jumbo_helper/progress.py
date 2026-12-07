@@ -2,7 +2,7 @@
 from .diagnostics import compile_codes
 from .msbuild_processes import compiler_count
 from datetime import datetime
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 import os
 import sys
 import threading
@@ -27,6 +27,11 @@ class ProgressLog:
         self.build_bytes = 0
         self.build_pid = None
         self.build_count = None
+        self.build_round = 0
+        self.build_attempt = 1
+        self.build_inputs = None
+        self.build_seen = set()
+        self.build_part = "setup"
         self.phase_completed = 0
         self.active = {}
         self.completed = 0
@@ -109,7 +114,8 @@ class ProgressLog:
             if self.kind == 'repair-compile':
                 text += f' run={len(self.active)}/{self.workers}'
         if self.kind in {'lib-build', 'consumer-link'}:
-            text = f'{self._build_parallelism()} {text}'
+            text = (f'{self._build_parallelism()} {self._build_status()} '
+                    f'quiet={now-self.last_activity:.0f}s {self.detail}')
         # ASCII status ensures byte/character widths agree even in legacy Windows consoles.
         text=(self.step_prefix + text).encode('ascii',errors='backslashreplace').decode()
         self.line_width=width
@@ -188,8 +194,18 @@ class ProgressLog:
         count = self.build_count if self.build_count is not None else '?'
         return f'cl={count}/{self.workers}'
 
-    def watch_build_log(self, path, pid=None):
+    def _build_status(self):
+        role = 'consumer' if self.kind == 'consumer-link' else 'library'
+        total = '?' if self.build_inputs is None else len(self.build_inputs)
+        return (f'{role}/{self.build_part} seen={len(self.build_seen)}/{total} '
+                f'build={self.build_round} try={self.build_attempt}')
+
+    def watch_build_log(self, path, pid=None, attempt=1):
         with self.lock:
+            if self.kind == 'lib-build':
+                self.build_round += 1
+            self.build_attempt = attempt
+            self.build_fragment = b""
             self.build_pid = pid
             self.build_log = path
             self.build_bytes = 0
@@ -197,19 +213,48 @@ class ProgressLog:
             self.write(f"MSBUILD LOG {path}")
 
     def _observe_build_log(self):
-        # Read only the tail. The complete MSBuild log is collected at stage exit.
+        # MSVC prints source names as it starts them. Count distinct inputs,
+        # never command lines or diagnostics that also mention source paths.
+        if self.build_inputs is None:
+            try:
+                paths = self.build_log.with_suffix(".inputs").read_text(encoding="utf-8-sig").splitlines()
+            except (OSError, UnicodeError):
+                paths = None
+            if paths is not None:
+                self.build_inputs = {str(PureWindowsPath(p)).casefold() for p in paths if p}
+                self.build_names = {}
+                for path in self.build_inputs:
+                    name = PureWindowsPath(path).name
+                    self.build_names[name] = path if name not in self.build_names else None
+                self.build_part = "compile"
+                self._activity()
+        if self.build_log.with_suffix(".linking").is_file():
+            operation = "link" if self.kind == "consumer-link" else "archive"
+            if self.build_part != operation:
+                self.build_part = operation
+                self._activity()
         try:
             with self.build_log.open("rb") as stream:
-                size = stream.seek(0, os.SEEK_END)
-                if size == self.build_bytes:
-                    return
-                self.build_bytes = size
-                stream.seek(max(0, size - 4096))
-                lines = stream.read().decode("utf-8-sig", errors="replace").strip().splitlines()
+                stream.seek(self.build_bytes)
+                chunk = stream.read(1024 * 1024)
         except OSError:
             return
-        latest = lines[-1].strip()[:240] if lines else ""
-        self.task_detail(f"log_bytes={size} {latest}")
+        if not chunk:
+            return
+        self.build_bytes += len(chunk)
+        lines = (self.build_fragment + chunk).split(b"\n")
+        self.build_fragment = lines.pop()
+        latest = ""
+        for raw in lines:
+            line = raw.decode("utf-8-sig", errors="replace").strip()
+            if line:
+                latest = line
+            if self.build_inputs and line.casefold().endswith((".cpp", ".cxx", ".cc", ".c", ".c++")):
+                key = line.casefold().replace("/", chr(92))
+                path = key if key in self.build_inputs else self.build_names.get(key)
+                if path:
+                    self.build_seen.add(path)
+        self.task_detail(f"log_bytes={self.build_bytes} {latest[:240]}")
 
     def task_detail(self, detail):
         # Heartbeat renders and logs the latest item even during a long scan.
@@ -225,6 +270,9 @@ class ProgressLog:
             self.phase_completed = self.completed
             self.build_log = None
             self.build_pid = self.build_count = None
+            self.build_inputs = None
+            self.build_seen.clear()
+            self.build_part = "setup"
             self.stage = message
             self.detail = message.partition(": ")[2]
             for prefix,kind in [('Clang','analysis'),('initial verification:','initial'),
@@ -267,14 +315,14 @@ class ProgressLog:
         while not self.stop.wait(min(.2,self.interval)):
             with self.lock:
                 now=time.monotonic()
-                if self.build_pid and now >= next_sample:
-                    self.build_count = compiler_count(self.build_pid)
-                    next_sample = now + 1
+                if self.build_log is not None and now >= next_sample:
+                    if self.build_pid:
+                        self.build_count = compiler_count(self.build_pid)
+                    self._observe_build_log()
+                    next_sample = now + min(1, self.interval)
                 if self.live and not self.finished:self._render()
                 if now<next_log:continue
                 next_log=now+self.interval
-                if self.build_log is not None:
-                    self._observe_build_log()
                 now = time.monotonic()
                 updates = self.observations - self.logged_observations
                 self.logged_observations = self.observations
@@ -297,7 +345,7 @@ class ProgressLog:
                 if self.kind in {'context', 'link-scan', 'lib-build', 'consumer-link', 'repair-compile'}:
                     detail = self.detail
                     if self.kind in {'lib-build', 'consumer-link'}:
-                        detail = f'{self._build_parallelism()} {detail}'
+                        detail = f'{self._build_parallelism()} {self._build_status()} {detail}'
                     if self.kind == 'repair-compile':
                         detail += f'; completed={self.completed-self.phase_completed}; active={len(self.active)}/{self.workers}'
                     if self.kind == 'repair-compile':
