@@ -104,10 +104,16 @@ def attempt(groups, direct, options, directory, progress):
             cmd.append("/p:BuildProjectReferences=false")
         logfile=directory/(field+".log")
         cmd.append("/flp:LogFile="+str(logfile)+";Encoding=UTF-8;Verbosity=normal")
-        progress.watch_build_log(logfile)
         try:
-            run=subprocess.run(cmd,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,timeout=options["timeout_seconds"])
-            output=run.stdout.decode(locale.getpreferredencoding(False),errors="replace")
+            with subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT) as run:
+                progress.watch_build_log(logfile, run.pid)
+                try:
+                    stdout, _ = run.communicate(timeout=options["timeout_seconds"])
+                except subprocess.TimeoutExpired:
+                    run.kill()
+                    run.wait()
+                    raise
+            output=stdout.decode(locale.getpreferredencoding(False),errors="replace")
             if logfile.is_file():
                 output=logfile.read_text(encoding="utf-8-sig",errors="replace")
             rc=run.returncode

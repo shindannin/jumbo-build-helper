@@ -45,6 +45,20 @@ class ProgressTests(unittest.TestCase):
                 self.assertIn('DONE verified=True\n',screen.getvalue())
             finally:log.close()
 
+    def test_consumer_parallelism_precedes_long_build_detail(self):
+        with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stderr(io.StringIO()) as screen:
+            log = ProgressLog(Path(tmp)/'run.log', workers=24)
+            try:
+                log.phase('final build: consumer attempt=1 App.vcxproj compile_jobs=24')
+                log.task_detail('long_file_name' * 20)
+                log._render(force=True)
+                self.assertIn('\rcl=?/24 ', screen.getvalue())
+                log.build_count = 5
+                log._render(force=True)
+                self.assertIn('\rcl=5/24 ', screen.getvalue())
+            finally:
+                log.close()
+
     def test_msbuild_heartbeat_reports_growth_and_silence(self):
         with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stderr(io.StringIO()):
             path = Path(tmp) / 'run.log'

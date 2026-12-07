@@ -1,5 +1,6 @@
 """Thread-safe, flushed progress on stderr and in a persistent UTF-8 log."""
 from .diagnostics import compile_codes
+from .msbuild_processes import compiler_count
 from datetime import datetime
 from pathlib import Path
 import os
@@ -24,6 +25,8 @@ class ProgressLog:
         self.observations = self.logged_observations = 0
         self.build_log = None
         self.build_bytes = 0
+        self.build_pid = None
+        self.build_count = None
         self.phase_completed = 0
         self.active = {}
         self.completed = 0
@@ -105,6 +108,8 @@ class ProgressLog:
             text = f'{now-self.started:.0f}s {self._operation()} last_change={now-self.last_activity:.0f}s {self.detail}'
             if self.kind == 'repair-compile':
                 text += f' run={len(self.active)}/{self.workers}'
+        if self.kind in {'lib-build', 'consumer-link'}:
+            text = f'{self._build_parallelism()} {text}'
         # ASCII status ensures byte/character widths agree even in legacy Windows consoles.
         text=(self.step_prefix + text).encode('ascii',errors='backslashreplace').decode()
         self.line_width=width
@@ -179,8 +184,13 @@ class ProgressLog:
         self.last_activity = time.monotonic()
         self.observations += 1
 
-    def watch_build_log(self, path):
+    def _build_parallelism(self):
+        count = self.build_count if self.build_count is not None else '?'
+        return f'cl={count}/{self.workers}'
+
+    def watch_build_log(self, path, pid=None):
         with self.lock:
+            self.build_pid = pid
             self.build_log = path
             self.build_bytes = 0
             self.detail = "waiting for MSBuild output"
@@ -214,6 +224,7 @@ class ProgressLog:
             self.observations = self.logged_observations = 0
             self.phase_completed = self.completed
             self.build_log = None
+            self.build_pid = self.build_count = None
             self.stage = message
             self.detail = message.partition(": ")[2]
             for prefix,kind in [('Clang','analysis'),('initial verification:','initial'),
@@ -251,10 +262,14 @@ class ProgressLog:
                            + ('\n' + event['diagnostics'].rstrip() if event['diagnostics'] else ''))
 
     def _heartbeat(self):
+        next_sample = 0.0
         next_log=time.monotonic()+self.interval
         while not self.stop.wait(min(.2,self.interval)):
             with self.lock:
                 now=time.monotonic()
+                if self.build_pid and now >= next_sample:
+                    self.build_count = compiler_count(self.build_pid)
+                    next_sample = now + 1
                 if self.live and not self.finished:self._render()
                 if now<next_log:continue
                 next_log=now+self.interval
@@ -281,6 +296,8 @@ class ProgressLog:
                             f"groups={self.search['greedy_groups']}")
                 if self.kind in {'context', 'link-scan', 'lib-build', 'consumer-link', 'repair-compile'}:
                     detail = self.detail
+                    if self.kind in {'lib-build', 'consumer-link'}:
+                        detail = f'{self._build_parallelism()} {detail}'
                     if self.kind == 'repair-compile':
                         detail += f'; completed={self.completed-self.phase_completed}; active={len(self.active)}/{self.workers}'
                     if self.kind == 'repair-compile':

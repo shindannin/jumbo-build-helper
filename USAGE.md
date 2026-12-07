@@ -756,6 +756,8 @@ python -m jumbo_helper --config jumbo_config.json --checker compiler --optimize 
 
 未解消の重複候補や修復案のコンパイル失敗があると終了コード2となり、ジャンボ出力を見送る。search_best_groups に修復前の探索結果を残す。出力先には新しいディレクトリを指定する。実際のVC++ライブラリと利用側リンクまで検証する場合は、final_build 設定を用意し、同じコマンドに `--final-build` を追加する。単体の link_risk --repair-dir は従来通りコンパイラなしで利用できる。
 
+Windows のリビルド中はステップ番号の直後に `cl=3/8` のように表示します。左は今回起動した MSBuild 配下で観測したコンパイラプロセス数（約1秒ごとに取得）、右は `--jobs` の設定値です。取得前や取得不能時は `?`、リンク中などコンパイラがない時は `0` です。
+
 最後の工程は `Scanning external symbols`（外部シンボル走査）、`Testing split for duplicate symbols`（再分割案を検査）、`Compiling repaired groups`（修復後コンパイル）、`Rebuilding library project` / `Rebuilding consumer project`（MSBuildによる各プロジェクトのリビルド）と表示する。走査中 は対象グループとソースを表示する。trial は現在の修復候補番号、cuts は採用済みの分割回数、baseline は単独ソースとの比較。MSBuild の attempt は分割案のビルド試行番号で、lib と consumer が同じ番号なら同じ案を検証中。別の PowerShell で `Get-Content .\out\run.log -Tail 15 -Wait -Encoding UTF8` を実行すると、すでに動いている旧版でも最新の WORKING 行に工程名が出る。
 
 各進捗行に、工程開始からの phase_elapsed、前回の記録以降に観測した更新回数 updates、最後の更新からの last_change を記録する。簡易リンク検査ではグループ番号・グループ内の元ソース番号・走査中のヘッダー、修復コンパイルではこの工程の完了件数と実行中のソースが分かる。MSBuild では試行番号・プロジェクト名に加え、ファイルログのサイズと直近の出力を記録する。updates=+0 は新しい動きを観測できていないという意味で、コンパイラやMSBuildが停止したことを示さない。更新間隔は既定10秒で、例えば `--progress-interval 2` で2秒に変更できる。
