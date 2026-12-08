@@ -703,6 +703,8 @@ python -m jumbo_helper --config jumbo_config.json --checker compiler --optimize 
 
 重複定義が出たら診断に現れたジャンボ内でシンボルの定義と先行宣言を走査し、定義を持ち込んだ元の .cpp だけを単独にした案を試す。特定できない場合や検証に失敗した場合は、診断に現れたジャンボ全体、次に全入力を単独にした案へ進む。最大4案で、同じ案は省き、最初の成功で終了する。探索中の実リンクと成功後の再結合は省略する。字句解析で扱えない型・テンプレート・装飾名などでは候補を特定できない場合がある。採用には実リンクの確認が必要。
 
+部分修復で新たな重複が露出した場合、次の案は直前の試行でのジャンボ番号から分割対象を引き直す。タイムアウト、MSBuildの起動失敗、検証証拠不足、対象ファイルを開けない診断（LNK1104など）の場合は再分割を打ち切る。`LINK STOP` は停止理由、`LINK SKIP` はすでに試した単独化の組み合わせを表す。全ソースを単独にしても失敗する場合は `verified=false` となる。
+
 遅いときは、通常ログと同じフォルダの `run.link-日時-PID.log` を確認する（`--log-file` を変更すると先頭名も変わる）。進行中や中断後にも開ける。このファイルには試行番号と理由（original、definition-sources、implicated-groups、all-originals）、シンボルと候補ソース・行番号、ビルド段階、経過秒、定期進捗が残る。報告時は該当実行のファイルを選ぶ。ファイル名・絶対パス・診断に含まれる社内名称は共有前に確認する。
 
 `result.json` の `final_build.source_matches` に原因候補、`final_build.attempts[].strategy` に試行理由、各 `stages[]` に `elapsed_seconds`、`msbuild_target`、`linked_library` を記録する。

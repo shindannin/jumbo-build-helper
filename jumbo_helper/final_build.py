@@ -11,7 +11,7 @@ import tempfile
 import time
 import xml.etree.ElementTree as ET
 
-from .diagnostics import link_code
+from .diagnostics import jumbo_indices, link_code
 from .export import export_partition
 from .link_origin import locate_sources
 
@@ -175,10 +175,22 @@ def attempt(groups, direct, options, directory, progress):
         ok=ok and bool(artifact and Path(artifact).suffix.lower() in expected_suffixes and Path(artifact).is_file())
         elapsed = time.monotonic() - started
         progress.write(f"LINK STAGE {field} target={target} verified={ok} rc={rc} elapsed={elapsed:.1f}s")
-        stages.append(dict(elapsed_seconds=elapsed,stage=field,project=options[field],returncode=rc,verified=ok,
+        blocked = None
+        if rc is None:
+            blocked = "MSBuild could not start or exceeded its timeout"
+        elif not ok and rc == 0 and not duplicates:
+            blocked = "missing verification marker, artifact or library tracking evidence"
+        elif not ok and re.search(r"\b(?:LNK1104|LNK1201|C1041)\b", output, re.I):
+            blocked = "MSBuild reported a file access failure"
+        stages.append(dict(repair_blocked=blocked,elapsed_seconds=elapsed,stage=field,project=options[field],returncode=rc,verified=ok,
                            target=artifact,msbuild_target=target,
                            duplicates=duplicates,linked_library=evidence))
         if not ok:
+            if not duplicates and rc:
+                diagnostic = next((line for line in output.splitlines()
+                                   if re.search(r"\b(?:fatal error|error)\b|エラー", line, re.I)), None)
+                if diagnostic:
+                    progress.write(f"LINK ERROR {field} {diagnostic.strip()}")
             break
     return stages
 
@@ -198,6 +210,7 @@ def fast_repair(groups, pinned, options, progress, directory):
             plan.extend([p] for p in group if p in direct)
         key = frozenset(direct)
         if key in tested:
+            progress.write(f"LINK SKIP strategy={strategy} partition already tested")
             return None
         tested.add(key)
         progress.link_strategy = strategy
@@ -210,20 +223,34 @@ def fast_repair(groups, pinned, options, progress, directory):
 
     first = check("original", set())
     last = first
-    if not last["stages"][-1]["verified"] and last["stages"][-1]["duplicates"]:
+    if not last["stages"][-1]["verified"] and last["stages"][-1]["duplicates"] and not last["stages"][-1].get("repair_blocked"):
         implicated, matches = locate_sources(groups, first["stages"][-1]["duplicates"],
                                                options.get("include_dirs", ()), progress)
         owners = {m["source"] for m in matches}
-        for strategy, detached in (
-            ("definition-sources", owners),
-            ("implicated-groups", {p for i in implicated for p in groups[i]}),
-            ("all-originals", {p for g in groups for p in g}),
-        ):
+        affected = {p for i in implicated for p in groups[i]}
+        if owners:
+            last = check("definition-sources", owners) or last
+            # A partial repair can expose a different collision. MSBuild names
+            # objects using *this attempt's* group indices, which can shift.
+            for line in last["stages"][-1].get("duplicates", ()):
+                for index in jumbo_indices(line):
+                    if index < len(last["groups"]):
+                        affected.update(last["groups"][index])
+            affected.update(owners)
+        for strategy, detached in (("implicated-groups", affected),
+                                   ("all-originals", {p for g in groups for p in g})):
+            stage = last["stages"][-1]
+            if stage["verified"]:
+                break
+            if stage.get("repair_blocked"):
+                break
             if detached:
                 last = check(strategy, detached) or last
-            if last["stages"][-1]["verified"]:
-                break
     ok = last["stages"][-1]["verified"]
+    if last["stages"][-1].get("repair_blocked"):
+        progress.write("LINK STOP " + last["stages"][-1]["repair_blocked"])
+    if not ok and set(last["standalone_sources"]) == {p for g in groups for p in g}:
+        progress.write("LINK STOP original sources also failed verification")
     winner = (last["groups"], last["standalone_sources"]) if ok else None
     return dict(verified=ok, selected_attempt=len(attempts)-1 if ok else None,
                 configuration=options["configuration"], platform=options["platform"],
@@ -269,8 +296,8 @@ def verify_partition(groups, pinned, options, repair, progress):
             # For a given collision, try each implicated side, then both. Newly
             # exposed collisions are handled by the same monotonic subdivision.
             for line in diagnostics:
-                sides=sorted({ids[int(n)] for n in re.findall(r"\bjumbo_?(\d+)\.(?:obj|o)\b",line,re.I)
-                              if int(n) in ids and groups[ids[int(n)]][0] not in direct})
+                sides=sorted({ids[n] for n in jumbo_indices(line)
+                              if n in ids and groups[ids[n]][0] not in direct})
                 for size in (1,2):
                     for subset in combinations(sides,size):
                         candidate=split.union(subset)

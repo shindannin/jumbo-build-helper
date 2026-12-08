@@ -2,6 +2,7 @@
 from pathlib import Path
 import re
 
+from .diagnostics import jumbo_indices
 from .link_risk import _group_scanner
 
 
@@ -16,6 +17,8 @@ def diagnostic_symbol(line):
     if decorated and not any(ch in text[:decorated.start()] for ch in '?'):
         scopes = decorated[2].split('@')[1:]
         return '::'.join([*reversed(scopes), decorated[1]])
+    if "?" in text:
+        return None
     plain = re.match(r'([A-Za-z_]\w*(?:::\w+)*)(?=\s)', text)
     return plain[1] if plain else None
 
@@ -24,7 +27,7 @@ def locate_sources(groups, diagnostics, include_dirs, progress):
     names = {}
     for line in dict.fromkeys(diagnostics):
         symbol = diagnostic_symbol(line)
-        indices = {int(n) for n in re.findall(r'\bjumbo_?(\d+)\.(?:obj|o)\b', line, re.I)}
+        indices = jumbo_indices(line)
         for index in sorted(indices):
             if index < len(groups):
                 names.setdefault(index, set())

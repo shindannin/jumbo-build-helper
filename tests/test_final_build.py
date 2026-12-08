@@ -29,6 +29,67 @@ def project(root, name, kind, files):
 
 @unittest.skipUnless(os.name == 'nt' and shutil.which("msbuild"), "requires MSBuild and VS C++ tools")
 class FinalBuildTests(unittest.TestCase):
+    def test_fast_repair_with_header_macro_and_irreparable_definitions(self):
+        from jumbo_helper.final_build import verify_partition
+        from jumbo_helper.progress import ProgressLog
+        import subprocess
+        for scenario in ('header', 'macro', 'consumer-collision', 'original-odr'):
+            with self.subTest(scenario=scenario), tempfile.TemporaryDirectory(prefix="jbh edge ") as tmp:
+                root = Path(tmp)
+                lib, app = root/'lib', root/'app'
+                lib.mkdir()
+                app.mkdir()
+                (lib/'values header.h').write_text('namespace ns { const int Limit=2; }')
+                prior = 'namespace ns { extern const int Limit; }'
+                body = '#include "values header.h"'
+                if scenario == 'macro':
+                    body = '#define MAKE_CONST(x) const int x=2;\nnamespace ns { MAKE_CONST(Limit) }'
+                if scenario == 'original-odr':
+                    body = 'namespace ns { extern const int Limit=2; }'
+                texts = {'prior.cpp':prior, 'owner file.cpp':body+'\nint b(){return ns::Limit;}',
+                         'other.cpp':'namespace ns { extern const int Limit=3; } int c(){return ns::Limit;}',
+                         'decoy.cpp':'namespace elsewhere { const int Limit=8; }'}
+                consumer = 'int b(); int c(); int main(){return b()+c()-5;}'
+                if scenario == 'consumer-collision':
+                    texts['other.cpp'] = 'int c(){return 3;}'
+                    consumer = 'namespace ns { extern const int Limit=7; } ' + consumer
+                for name, code in texts.items():
+                    (lib/name).write_text(code)
+                (app/'main.cpp').write_text(consumer)
+                options = dict(project=str(project(root,'lib','StaticLibrary',texts)),
+                               consumer=str(project(root,'app','Application',['main.cpp'])),
+                               msbuild='MSBuild.exe', configuration='Release', platform='x64',
+                               jobs=2, timeout_seconds=120, fast_repair=True)
+                groups = [[str(lib/n) for n in ('prior.cpp','decoy.cpp','owner file.cpp')],
+                          [str(lib/'other.cpp')]]
+                with contextlib.redirect_stderr(io.StringIO()):
+                    log = ProgressLog(root/'run.log', link_report=True)
+                    try:
+                        report, winner = verify_partition(groups, [], options, True, log)
+                    finally:
+                        log.close()
+                attempts = report['attempts']
+                self.assertTrue(attempts[0]['stages'][-1]['duplicates'], attempts)
+                self.assertEqual(report['verified'], scenario != 'original-odr', attempts)
+                self.assertLessEqual(len(attempts), 4)
+                if scenario == 'original-odr':
+                    self.assertIsNone(winner)
+                    self.assertIsNone(report['selected_attempt'])
+                    self.assertEqual(set(attempts[-1]['standalone_sources']), {str(lib/n) for n in texts})
+                    continue
+                if scenario == 'consumer-collision':
+                    self.assertEqual(attempts[0]['stages'][-1]['stage'], 'consumer')
+                if scenario in ('header', 'consumer-collision'):
+                    self.assertEqual(attempts[-1]['strategy'], 'definition-sources')
+                    match, = report['source_matches']
+                    self.assertEqual(Path(match['path']).name, 'values header.h')
+                    self.assertEqual(Path(match['source']).name, 'owner file.cpp')
+                    self.assertEqual(winner[1], [str(lib/'owner file.cpp')])
+                else:
+                    self.assertFalse(report['source_matches'])
+                    self.assertEqual(attempts[-1]['strategy'], 'implicated-groups')
+                subprocess.run([attempts[-1]['stages'][-1]['target']], check=True)
+
     def test_link_collision_repair_and_export(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -162,3 +223,28 @@ class LinkOriginTests(unittest.TestCase):
         self.assertEqual(run.call_count, 2)
         self.assertEqual(report['attempts'][-1]['strategy'], 'implicated-groups')
         self.assertEqual(winner, ([['a.cpp'], ['b.cpp'], ['c.cpp','d.cpp']], ['a.cpp','b.cpp']))
+
+    def test_object_indices_ignore_lookalikes_and_aliases(self):
+        from jumbo_helper.diagnostics import jumbo_indices, link_code
+        line = 'my-jumbo_0003.obj : warning LNK4006: x already defined in Jumbo_1.obj'
+        self.assertEqual(jumbo_indices(line+' jumbo_0004.obj.bak jumbo0001.o'), {1})
+        self.assertEqual(link_code(line), 'JBH-L200')
+
+    def test_partial_repair_uses_current_group_numbers_and_stops_on_timeout(self):
+        from unittest.mock import Mock
+        from jumbo_helper.final_build import verify_partition
+        first = [dict(verified=False, duplicates=['jumbo_0000.obj : error LNK2005: Limit already defined'])]
+        second = [dict(verified=False, duplicates=['jumbo_0002.obj : error LNK2005: Next already defined'])]
+        groups = [['a','b','c'], ['d','e'], ['f','g']]
+        for stage in (second, [dict(verified=False, duplicates=[], repair_blocked="MSBuild timed out")]):
+            with self.subTest(stage=stage), patch('jumbo_helper.final_build.locate_sources',
+                    return_value=({0}, [dict(source='b')])), patch('jumbo_helper.final_build.attempt',
+                    side_effect=[first, stage, [dict(verified=True, duplicates=[])]]) as run:
+                report, winner = verify_partition(groups, [], dict(fast_repair=True, configuration='Debug',
+                                                   platform='x64'), True, Mock())
+                if stage == second:
+                    self.assertEqual(winner[1], ['a','b','c','d','e'])
+                    self.assertEqual(report['attempts'][-1]['strategy'], 'implicated-groups')
+                else:
+                    self.assertEqual(run.call_count, 2)
+                    self.assertIsNone(winner)

@@ -55,13 +55,17 @@ def compile_codes(diagnostics, source_count):
 
 
 _NATIVE_LINK = re.compile(r"\b(?:error|warning|エラー|警告)\s+(LNK(?:2005|4006))\s*:", re.I)
-_JUMBO_OBJ = re.compile(r"(?<![\w.-])jumbo_?\d+\.(?:obj|o)\b", re.I)
+_JUMBO_OBJ = re.compile(r"(?<![\w.-])jumbo_?(\d+)\.(?:obj|o)(?![\w.-])", re.I)
+
+
+def jumbo_indices(line):
+    return {int(number) for number in _JUMBO_OBJ.findall(line)}
 
 
 def link_code(line):
     if not (_NATIVE_LINK.search(line) or re.search(r"(?:^|:\s)(?:multiple definition of|duplicate symbol:)\s", line)):
         return None
-    objects = {name.lower() for name in _JUMBO_OBJ.findall(line)}
+    objects = jumbo_indices(line)
     if len(objects) >= 2:
         return "JBH-L201"
     return "JBH-L200"

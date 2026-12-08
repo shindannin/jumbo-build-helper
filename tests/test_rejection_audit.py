@@ -17,7 +17,7 @@ from jumbo_helper.rejection_audit import RejectionAudit
 
 class RejectingChecker:
     index_seconds=0
-    def __init__(self, checker=None):self.checker=checker
+    def __init__(self, checker=None, *, macro_errors=False, contexts=None):self.checker=checker
     def check_status(self, paths):return 'fail'
     def check(self, paths):return Assessment('fail',('injected false rejection',),0,1,0,1000)
 
