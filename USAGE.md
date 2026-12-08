@@ -705,7 +705,18 @@ python -m jumbo_helper --config jumbo_config.json --checker compiler --optimize 
 
 部分修復で新たな重複が露出した場合、次の案は直前の試行でのジャンボ番号から分割対象を引き直す。タイムアウト、MSBuildの起動失敗、検証証拠不足、対象ファイルを開けない診断（LNK1104など）の場合は再分割を打ち切る。`LINK STOP` は停止理由、`LINK SKIP` はすでに試した単独化の組み合わせを表す。全ソースを単独にしても失敗する場合は `verified=false` となる。
 
+独立したジャンボの原因走査は `--jobs` を上限に並列化し、各ジャンボ内の宣言はソース順に調べる。`LINK SCAN completed=2 peak=2/8` は2グループを走査し、設定8枠のうち最大2枠を同時に使ったことを示す。利用側はライブラリ完成後にリンクする。分割案どうしは同じ MSBuild 出力先を使うため順次検証する。
+
 遅いときは、通常ログと同じフォルダの `run.link-日時-PID.log` を確認する（`--log-file` を変更すると先頭名も変わる）。進行中や中断後にも開ける。このファイルには試行番号と理由（original、definition-sources、implicated-groups、all-originals）、シンボルと候補ソース・行番号、ビルド段階、経過秒、定期進捗が残る。報告時は該当実行のファイルを選ぶ。ファイル名・絶対パス・診断に含まれる社内名称は共有前に確認する。
+
+報告ログは `--repair-link-fast`、`--repair-link`、`--final-build`、`--repair-link-risk` の実行ごとに作成する。終了後は結果JSONの `link_report_file` にパスが残る。動作中の確認には次を実行する。
+
+```powershell
+$report = Get-ChildItem .\out\run.link-*.log | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+Get-Content -LiteralPath $report.FullName -Tail 20 -Wait -Encoding UTF8
+```
+
+報告には対象実行のこのファイルを使う。`LINK ENV` と `LINK SETTINGS` は環境と設定、`LINK FAILURE` は重複診断、`LINK ERROR` はその他のリンク検証エラー。60秒以上進捗に変化がないと、ハートビートで `LINK WAIT` に工程・MSBuild PID・Python呼び出し位置を記録する。これはハング確定を意味しない。巨大な診断の全文は通常の run.log に残る。Ctrl+C がPythonに届けば `INTERRUPTED` も記録する。
 
 `result.json` の `final_build.source_matches` に原因候補、`final_build.attempts[].strategy` に試行理由、各 `stages[]` に `elapsed_seconds`、`msbuild_target`、`linked_library` を記録する。
 

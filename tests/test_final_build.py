@@ -33,7 +33,7 @@ class FinalBuildTests(unittest.TestCase):
         from jumbo_helper.final_build import verify_partition
         from jumbo_helper.progress import ProgressLog
         import subprocess
-        for scenario in ('header', 'macro', 'consumer-collision', 'original-odr'):
+        for scenario in ('header', 'macro', 'consumer-collision', 'both-multi', 'original-odr'):
             with self.subTest(scenario=scenario), tempfile.TemporaryDirectory(prefix="jbh edge ") as tmp:
                 root = Path(tmp)
                 lib, app = root/'lib', root/'app'
@@ -53,6 +53,8 @@ class FinalBuildTests(unittest.TestCase):
                 if scenario == 'consumer-collision':
                     texts['other.cpp'] = 'int c(){return 3;}'
                     consumer = 'namespace ns { extern const int Limit=7; } ' + consumer
+                if scenario == 'both-multi':
+                    texts['extra.cpp'] = 'int extra(){return 1;}'
                 for name, code in texts.items():
                     (lib/name).write_text(code)
                 (app/'main.cpp').write_text(consumer)
@@ -62,6 +64,8 @@ class FinalBuildTests(unittest.TestCase):
                                jobs=2, timeout_seconds=120, fast_repair=True)
                 groups = [[str(lib/n) for n in ('prior.cpp','decoy.cpp','owner file.cpp')],
                           [str(lib/'other.cpp')]]
+                if scenario == 'both-multi':
+                    groups[1].append(str(lib/'extra.cpp'))
                 with contextlib.redirect_stderr(io.StringIO()):
                     log = ProgressLog(root/'run.log', link_report=True)
                     try:
@@ -79,9 +83,9 @@ class FinalBuildTests(unittest.TestCase):
                     continue
                 if scenario == 'consumer-collision':
                     self.assertEqual(attempts[0]['stages'][-1]['stage'], 'consumer')
-                if scenario in ('header', 'consumer-collision'):
+                if scenario in ('header', 'consumer-collision', 'both-multi'):
                     self.assertEqual(attempts[-1]['strategy'], 'definition-sources')
-                    match, = report['source_matches']
+                    match = next(m for m in report['source_matches'] if m['prior_declaration'])
                     self.assertEqual(Path(match['path']).name, 'values header.h')
                     self.assertEqual(Path(match['source']).name, 'owner file.cpp')
                     self.assertEqual(winner[1], [str(lib/'owner file.cpp')])
@@ -89,6 +93,40 @@ class FinalBuildTests(unittest.TestCase):
                     self.assertFalse(report['source_matches'])
                     self.assertEqual(attempts[-1]['strategy'], 'implicated-groups')
                 subprocess.run([attempts[-1]['stages'][-1]['target']], check=True)
+
+    def test_shadow_library_same_basename_is_rejected(self):
+        # The copy is byte-identical and the application runs, but the linker
+        # never read the candidate path. A successful exit cannot verify it.
+        from jumbo_helper.final_build import verify_partition
+        from jumbo_helper.progress import ProgressLog
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            lib, app = root/'lib', root/'app'
+            lib.mkdir()
+            app.mkdir()
+            (lib/'a.cpp').write_text('int a(){return 1;}')
+            (app/'main.cpp').write_text('int a(); int main(){return a()-1;}')
+            consumer = project(root, 'app', 'Application', ['main.cpp'])
+            original = r'$(ProjectDir)..\lib\x64\Release\lib.lib'
+            consumer.write_text(consumer.read_text().replace(original, '$(ProjectDir)lib.lib')
+                .replace('</Project>', '<Target Name="ShadowLibrary" BeforeTargets="Link">'
+                         f'<Copy SourceFiles="{original}" DestinationFiles="$(ProjectDir)lib.lib"/>'
+                         '</Target></Project>'))
+            options = dict(project=str(project(root,'lib','StaticLibrary',['a.cpp'])),
+                           consumer=str(consumer), msbuild='MSBuild.exe', configuration='Release',
+                           platform='x64',jobs=2,timeout_seconds=120,fast_repair=True)
+            with contextlib.redirect_stderr(io.StringIO()):
+                log = ProgressLog(root/'run.log', link_report=True)
+                try:
+                    report, winner = verify_partition([[str(lib/'a.cpp')]], [], options, True, log)
+                finally:
+                    log.close()
+            stage = report['attempts'][0]['stages'][-1]
+            self.assertEqual((stage['stage'],stage['returncode']), ('consumer',0))
+            self.assertFalse(report['verified'])
+            self.assertIsNone(winner)
+            self.assertEqual(len(report['attempts']),1)
+            self.assertIn('consumer link tracking', next(root.glob('run.link-*.log')).read_text(encoding='utf-8'))
 
     def test_link_collision_repair_and_export(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -157,7 +195,7 @@ class FinalBuildTests(unittest.TestCase):
             self.assertEqual(linked['msbuild_target'], 'Build')
             self.assertEqual(linked['linked_library'], consumer['linked_library'])
             self.assertEqual(before, obj.stat().st_mtime_ns)
-            report = next(root.glob('run.link-*.log')).read_text(encoding='utf-8')
+            report = Path(json.loads(result.read_text(encoding='utf-8'))['link_report_file']).read_text(encoding='utf-8')
             for label in ('LINK DIAGNOSTIC', 'LINK SOURCE', 'strategy=definition-sources', 'LINK STAGE', 'DONE '):
                 self.assertIn(label, report)
             self.assertNotIn('FINAL BUILD OUTPUT', report)
@@ -248,3 +286,20 @@ class LinkOriginTests(unittest.TestCase):
                 else:
                     self.assertEqual(run.call_count, 2)
                     self.assertIsNone(winner)
+
+    def test_independent_origin_scans_overlap_and_keep_source_order(self):
+        from threading import Barrier
+        from unittest.mock import Mock
+        from jumbo_helper.link_origin import locate_sources
+        barrier = Barrier(2)
+        def scan(paths, progress):
+            barrier.wait(3)
+            progress(1, 2, paths[0], paths[0])
+            return {'Limit':[dict(source=str(paths[1]),path=str(paths[1]),line=1,prior_declaration=None)]}, set()
+        groups = [['a','b'],['c','d']]
+        log = Mock()
+        with patch('jumbo_helper.link_origin._group_scanner', return_value=scan):
+            _, matches = locate_sources(groups, ['jumbo_0001.obj : error LNK2005: Limit already defined in jumbo_0000.obj'],
+                                        [], log, workers=2)
+        self.assertEqual([m['source'] for m in matches], ['b','d'])
+        self.assertTrue(any('peak=2/2' in call.args[0] for call in log.write.call_args_list))

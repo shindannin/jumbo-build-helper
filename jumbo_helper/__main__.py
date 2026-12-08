@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 import sys
 import time
+import traceback
 
 from .cli import parse_args
 from .checker import Checker, PreparationError
@@ -80,7 +81,7 @@ def main() -> int:
             raise ValueError('--resume must differ from log-file, result-file and failure-log; preserve the previous result')
         if args.audit_rejections and args.audit_log in [args.config,args.result_file,args.log_file,args.failure_log,args.resume]:
             raise ValueError('--audit-log must differ from other inputs and logs')
-        if not args.print_config:progress=ProgressLog(args.log_file,args.progress_interval,args.console,workers=args.jobs,link_report=args.repair_link_fast)
+        if not args.print_config:progress=ProgressLog(args.log_file,args.progress_interval,args.console,workers=args.jobs,link_report=(args.final_build or args.repair_link or args.repair_link_risk))
         precheck=use_initial_checks(args.initial_check,args.initializer,args.checker=='compiler',args.resume is not None)
         if progress:
             progress.set_plan(run_steps(args, precheck))
@@ -158,6 +159,12 @@ def main() -> int:
         if args.print_config:
             emit(settings);return 0
         os.chdir(directory)
+        if progress.link_report:
+            progress.write(f'LINK SETTINGS python={sys.version.split()[0]} os={sys.platform} '
+                           f'checker={args.checker} fast_repair={args.repair_link_fast} jobs={args.jobs} '
+                           f'build={final_options and final_options["configuration"]} '
+                           f'platform={final_options and final_options["platform"]} '
+                           f'msbuild_timeout={final_options and final_options["timeout_seconds"]}')
         progress.write('CONFIG '+json.dumps(settings,ensure_ascii=False))
         progress.write('WARNING POLICY '+json.dumps(policy,ensure_ascii=False))
         progress.write('VERIFICATION SCOPE '+settings['verification_scope'])
@@ -247,6 +254,8 @@ def main() -> int:
                               on_improvement=lambda event:progress.write(f"BEST {event['groups']} groups, iteration={event['iteration']}"))
             result['standalone_sources']=sorted(map(str,pinned))
             result['compile_verified']=result['verified']
+            if progress.link_report:
+                result['link_report_file'] = progress.link_report.name
             if screen is not None:
                 progress.write('SEARCH LINK SCREEN ' + json.dumps(result['stats']['link_screen']))
             if link_attempts:
@@ -340,6 +349,12 @@ def main() -> int:
         if progress:progress.write('ERROR '+str(exc))
         else:print(str(exc), file=sys.stderr)
         return 2
+    except KeyboardInterrupt:
+        if progress:progress.write(f'INTERRUPTED stage={progress.stage} detail={progress.detail}')
+        return 130
+    except Exception:
+        if progress:progress.write('ERROR unexpected failure\n'+traceback.format_exc())
+        raise
     finally:
         if progress:progress.close()
         os.chdir(original_directory)

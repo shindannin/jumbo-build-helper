@@ -45,6 +45,23 @@ class ProgressTests(unittest.TestCase):
                 self.assertIn('DONE verified=True\n',screen.getvalue())
             finally:log.close()
 
+    def test_stall_report_survives_before_close_and_samples_once_per_quiet_period(self):
+        with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stderr(io.StringIO()):
+            root = Path(tmp)
+            log = ProgressLog(root/'run.log', interval=60, link_report=True)
+            try:
+                log.phase('final build: consumer test')
+                log._report_silence(log.last_activity + 61)
+                log._report_silence(log.last_activity + 120)
+                text = next(root.glob('run.link-*.log')).read_text(encoding='utf-8')
+                self.assertEqual(text.count('LINK WAIT'), 1)
+                self.assertIn('caller=', text)
+                self.assertIn('LINK ENV', text)
+                log.write('COMPILE ERROR linker unavailable')
+                self.assertIn('linker unavailable', next(root.glob('run.link-*.log')).read_text(encoding='utf-8'))
+            finally:
+                log.close()
+
     def test_consumer_parallelism_precedes_long_build_detail(self):
         with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stderr(io.StringIO()) as screen:
             log = ProgressLog(Path(tmp)/'run.log', workers=24)
@@ -76,6 +93,27 @@ class ProgressTests(unittest.TestCase):
                 log._observe_build_log()
                 self.assertIn('consumer/link seen=2/2', log._build_status())
                 self.assertIn('try=2', log._build_status())
+            finally:
+                log.close()
+
+    def test_unterminated_long_build_line_does_not_become_a_source(self):
+        with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stderr(io.StringIO()):
+            build = Path(tmp)/'consumer.log'
+            build.with_suffix('.inputs').write_text('C:/src/a.cpp\n', encoding='utf-8')
+            log = ProgressLog(Path(tmp)/'run.log', interval=60)
+            try:
+                log.watch_build_log(build)
+                build.write_bytes(b'x' * 100000)
+                log._observe_build_log()
+                self.assertFalse(log.build_fragment)
+                with build.open('ab') as stream:
+                    stream.write(b'a.cpp\n')
+                log._observe_build_log()
+                self.assertFalse(log.build_seen)
+                with build.open('ab') as stream:
+                    stream.write(b'a.cpp\n')
+                log._observe_build_log()
+                self.assertEqual(len(log.build_seen), 1)
             finally:
                 log.close()
 

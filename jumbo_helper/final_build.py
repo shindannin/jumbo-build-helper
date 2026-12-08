@@ -126,50 +126,60 @@ def attempt(groups, direct, options, directory, progress):
             cmd.append("/p:BuildProjectReferences=false")
         logfile=directory/(field+".log")
         cmd.append("/flp:LogFile="+str(logfile)+";Encoding=UTF-8;Verbosity=normal")
+        console_log = directory/(field+".stdout")
         try:
-            with subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT) as run:
+            with console_log.open("wb") as console, subprocess.Popen(cmd, stdout=console, stderr=subprocess.STDOUT) as run:
                 progress.watch_build_log(logfile, run.pid, attempt=int(directory.name) + 1)
                 try:
-                    stdout, _ = run.communicate(timeout=options["timeout_seconds"])
-                except subprocess.TimeoutExpired:
+                    rc = run.wait(timeout=options["timeout_seconds"])
+                except (subprocess.TimeoutExpired, KeyboardInterrupt):
                     run.kill()
                     run.wait()
                     raise
-            output=stdout.decode(locale.getpreferredencoding(False),errors="replace")
-            if logfile.is_file():
-                output=logfile.read_text(encoding="utf-8-sig",errors="replace")
-            rc=run.returncode
         except (OSError,subprocess.TimeoutExpired) as exc:
-            output=str(exc)
             progress.write(f"LINK ERROR {field} {exc}")
             rc=None
-        if output:
-            progress.write("FINAL BUILD OUTPUT\n"+output)
         marker=directory/(field+".ok")
-        duplicates=[line for line in output.splitlines() if link_code(line)]
+        library = os.path.normcase(os.path.normpath(stages[0]["target"])) if field == "consumer" else None
+        verbose_evidence = False
+        duplicates = {}
+        diagnostic = None
+        file_access_failure = False
+        source_log = logfile if logfile.is_file() and logfile.stat().st_size else console_log
+        encoding = "utf-8-sig" if source_log == logfile else locale.getpreferredencoding(False)
+        if source_log.is_file():
+            with source_log.open(encoding=encoding, errors="replace") as stream:
+                while lines := stream.readlines(65536):
+                    progress.write("FINAL BUILD OUTPUT\n"+''.join(lines).rstrip())
+                    for line in lines:
+                        if link_code(line):
+                            duplicates[line.strip()] = None
+                        if not diagnostic and re.search(r"\b(?:fatal error|error)\b|エラー", line, re.I):
+                            diagnostic = line.strip()
+                        if re.search(r"\b(?:LNK1104|LNK1201|C1041)\b", line, re.I):
+                            file_access_failure = True
+                        if library and not verbose_evidence and re.search(r"(?i)(?:searching|検索)",line):
+                            paths=re.findall(r'(?i)[a-z]:[\\/][^:"<>]*?\.lib(?=[:\s]|$)',line)
+                            verbose_evidence = any(os.path.normcase(os.path.normpath(p))==library for p in paths)
+        duplicates = list(duplicates)
         ok=rc==0 and marker.is_file() and not duplicates
         if field=="project":
             ok=ok and (directory/"selected.ok").is_file()
         evidence=None
         if field=="consumer" and ok:
-            library=os.path.normcase(os.path.normpath(stages[0]["target"]))
             for tracking in directory.glob("link.read.*.tlog"):
-                lines=tracking.read_text(encoding="utf-16",errors="replace").splitlines()
-                if any(os.path.normcase(os.path.normpath(line))==library for line in lines):
-                    evidence=stages[0]["target"]
-                    break
-            if not evidence:
-                # LINK can omit explicit dependencies from link.read.tlog.
-                # With /VERBOSE:LIB it prints the actual search path on its own line.
-                for line in output.splitlines():
-                    if re.search(r"(?i)(?:searching|検索)",line):
-                        paths=re.findall(r'(?i)[a-z]:[\\/][^:"<>]*?\.lib(?=[:\s]|$)',line)
-                        if any(os.path.normcase(os.path.normpath(p))==library for p in paths):
+                try:
+                    with tracking.open(encoding="utf-16", errors="strict") as records:
+                        if any(os.path.normcase(os.path.normpath(line.rstrip("\r\n")))==library for line in records):
                             evidence=stages[0]["target"]
                             break
+                except (OSError, UnicodeError) as exc:
+                    progress.write(f"LINK TRACKING unreadable {tracking.name}: {exc}")
+            if not evidence and verbose_evidence:
+                evidence = stages[0]["target"]
             ok=evidence is not None
             if not ok:
-                progress.write("FINAL BUILD: consumer link tracking did not confirm the candidate library")
+                progress.write("LINK ERROR consumer link tracking did not confirm the candidate library")
         artifact=marker.read_text(encoding="utf-8-sig",errors="replace").strip() if marker.is_file() else None
         expected_suffixes={".lib"} if field=="project" else {".exe",".dll"}
         ok=ok and bool(artifact and Path(artifact).suffix.lower() in expected_suffixes and Path(artifact).is_file())
@@ -180,17 +190,16 @@ def attempt(groups, direct, options, directory, progress):
             blocked = "MSBuild could not start or exceeded its timeout"
         elif not ok and rc == 0 and not duplicates:
             blocked = "missing verification marker, artifact or library tracking evidence"
-        elif not ok and re.search(r"\b(?:LNK1104|LNK1201|C1041)\b", output, re.I):
+        elif not ok and file_access_failure:
             blocked = "MSBuild reported a file access failure"
         stages.append(dict(repair_blocked=blocked,elapsed_seconds=elapsed,stage=field,project=options[field],returncode=rc,verified=ok,
                            target=artifact,msbuild_target=target,
                            duplicates=duplicates,linked_library=evidence))
         if not ok:
-            if not duplicates and rc:
-                diagnostic = next((line for line in output.splitlines()
-                                   if re.search(r"\b(?:fatal error|error)\b|エラー", line, re.I)), None)
-                if diagnostic:
-                    progress.write(f"LINK ERROR {field} {diagnostic.strip()}")
+            for duplicate in duplicates[:5]:
+                progress.write(f"LINK FAILURE {field} {duplicate}")
+            if diagnostic and not duplicates:
+                progress.write(f"LINK ERROR {field} {diagnostic}")
             break
     return stages
 
@@ -225,8 +234,13 @@ def fast_repair(groups, pinned, options, progress, directory):
     last = first
     if not last["stages"][-1]["verified"] and last["stages"][-1]["duplicates"] and not last["stages"][-1].get("repair_blocked"):
         implicated, matches = locate_sources(groups, first["stages"][-1]["duplicates"],
-                                               options.get("include_dirs", ()), progress)
-        owners = {m["source"] for m in matches}
+                                               options.get("include_dirs", ()), progress, options.get("jobs", 1))
+        # A declaration contributed by an earlier translation unit can turn a
+        # file-local const into a duplicate. Prefer breaking that dependency.
+        promoted = {m["symbol"] for m in matches if m.get("prior_declaration")
+                    and m["prior_declaration"]["source"] != m["source"]}
+        owners = {m["source"] for m in matches if m.get("symbol") not in promoted
+                  or (m.get("prior_declaration") and m["prior_declaration"]["source"] != m["source"])}
         affected = {p for i in implicated for p in groups[i]}
         if owners:
             last = check("definition-sources", owners) or last

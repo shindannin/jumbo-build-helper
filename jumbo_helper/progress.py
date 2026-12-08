@@ -6,6 +6,7 @@ from pathlib import Path, PureWindowsPath
 import os
 import sys
 import threading
+from importlib.metadata import PackageNotFoundError, version
 import time
 
 
@@ -52,11 +53,19 @@ class ProgressLog:
         self.output = path.open('a', encoding='utf-8')
         self.link_report = None
         self.link_strategy = ''
+        self.stall_sample_at = None
+        self.caller_thread = threading.get_ident()
         if link_report:
             stamp = datetime.now().strftime('%Y%m%d-%H%M%S-%f')
             report_path = path.with_name(f'{path.stem}.link-{stamp}-{os.getpid()}.log')
             self.link_report = report_path.open('x', encoding='utf-8')
             self.write(f'LINK REPORT {report_path}')
+            try:
+                release = version('jumbo-build-helper')
+            except PackageNotFoundError:
+                release = 'source checkout'
+            self.write(f'LINK ENV installed_version={release} python={sys.version.split()[0]} '
+                       f'os={sys.platform} pid={os.getpid()}')
         self.write('RUN START ' + datetime.now().isoformat(timespec='seconds'))
         self.thread = threading.Thread(target=self._heartbeat, daemon=True)
         self.thread.start()
@@ -67,9 +76,13 @@ class ProgressLog:
             self.output.write(line)
             self.output.flush()
             if self.link_report and (message.startswith(('LINK ', 'RUN START', 'PLAN ', 'START ',
-                    'SA SETTINGS ', 'PHASE ', 'FINAL BUILD verified=', 'DONE ', 'ERROR '))
-                    or 'phase_elapsed=' in message[:450]):
-                self.link_report.write(line)
+                    'SA SETTINGS ', 'PHASE ', 'FINAL BUILD verified=', 'DONE ', 'ERROR ', 'INTERRUPTED ',
+                    'ANALYSIS FAIL', 'COMPILE FAIL', 'COMPILE TIMEOUT', 'COMPILE ERROR'))
+                    or (' | ' in message.partition('\n')[0] and '; phase_elapsed=' in message.partition('\n')[0])):
+                summary = line
+                if len(line) > 8192:
+                    summary = line[:4096] + '\n[...full text in run log...]\n' + line[-4096:]
+                self.link_report.write(summary)
                 self.link_report.flush()
             if self.live and message.startswith(('COMPILE FAIL','COMPILE TIMEOUT','COMPILE ERROR','ANALYSIS FAIL','AUDIT FALSE_REJECTION')):
                 self._clear_line()
@@ -219,6 +232,7 @@ class ProgressLog:
                 self.build_round += 1
             self.build_attempt = attempt
             self.build_fragment = b""
+            self.truncated_build_line = False
             self.build_pid = pid
             self.build_log = path
             self.build_bytes = 0
@@ -257,6 +271,14 @@ class ProgressLog:
         self.build_bytes += len(chunk)
         lines = (self.build_fragment + chunk).split(b"\n")
         self.build_fragment = lines.pop()
+        if self.truncated_build_line and lines:
+            lines.pop(0)
+            self.truncated_build_line = False
+        if len(self.build_fragment) > 65536:
+            # A huge linker command may arrive without its terminating newline.
+            # Never count its suffix as a separately announced source.
+            self.build_fragment = b""
+            self.truncated_build_line = True
         latest = ""
         for raw in lines:
             line = raw.decode("utf-8-sig", errors="replace").strip()
@@ -322,6 +344,18 @@ class ProgressLog:
                            + '\n  '.join(sources)
                            + ('\n' + event['diagnostics'].rstrip() if event['diagnostics'] else ''))
 
+    def _report_silence(self, now):
+        if not self.link_report or now - self.last_activity < 60 or self.stall_sample_at == self.last_activity:
+            return
+        self.stall_sample_at = self.last_activity
+        frame = sys._current_frames().get(self.caller_thread)
+        stack = []
+        while frame and len(stack) < 10:
+            stack.append(f'{Path(frame.f_code.co_filename).name}:{frame.f_lineno}:{frame.f_code.co_name}')
+            frame = frame.f_back
+        self.write(f'LINK WAIT stage={self.stage} quiet={now-self.last_activity:.0f}s '
+                   f'msbuild_pid={self.build_pid} caller={" <- ".join(stack)}')
+
     def _heartbeat(self):
         next_sample = 0.0
         next_log=time.monotonic()+self.interval
@@ -337,6 +371,7 @@ class ProgressLog:
                 if now<next_log:continue
                 next_log=now+self.interval
                 now = time.monotonic()
+                self._report_silence(now)
                 updates = self.observations - self.logged_observations
                 self.logged_observations = self.observations
                 activity = (f'phase_elapsed={now-self.phase_started:.1f}s; updates=+{updates}; '
