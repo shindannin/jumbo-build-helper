@@ -8,10 +8,12 @@ import math
 import re
 import subprocess
 import tempfile
+import time
 import xml.etree.ElementTree as ET
 
 from .diagnostics import link_code
 from .export import export_partition
+from .link_origin import locate_sources
 
 
 def build_config(raw, base):
@@ -113,6 +115,7 @@ def attempt(groups, direct, options, directory, progress):
     targets=write_targets(directory,groups,direct,options,track_progress=True)
     stages=[]
     for field in ("project","consumer"):
+        started = time.monotonic()
         target = "Build" if field == "consumer" and options.get("fast_repair") else "Rebuild"
         progress.phase(f"final build: {field} attempt={int(directory.name) + 1} {Path(options[field]).name} target={target} compile_jobs={options.get('jobs', 1)}")
         cmd=[options["msbuild"],options[field],"/nologo","/t:"+target,"/v:minimal",
@@ -138,6 +141,7 @@ def attempt(groups, direct, options, directory, progress):
             rc=run.returncode
         except (OSError,subprocess.TimeoutExpired) as exc:
             output=str(exc)
+            progress.write(f"LINK ERROR {field} {exc}")
             rc=None
         if output:
             progress.write("FINAL BUILD OUTPUT\n"+output)
@@ -169,12 +173,61 @@ def attempt(groups, direct, options, directory, progress):
         artifact=marker.read_text(encoding="utf-8-sig",errors="replace").strip() if marker.is_file() else None
         expected_suffixes={".lib"} if field=="project" else {".exe",".dll"}
         ok=ok and bool(artifact and Path(artifact).suffix.lower() in expected_suffixes and Path(artifact).is_file())
-        stages.append(dict(stage=field,project=options[field],returncode=rc,verified=ok,
+        elapsed = time.monotonic() - started
+        progress.write(f"LINK STAGE {field} target={target} verified={ok} rc={rc} elapsed={elapsed:.1f}s")
+        stages.append(dict(elapsed_seconds=elapsed,stage=field,project=options[field],returncode=rc,verified=ok,
                            target=artifact,msbuild_target=target,
                            duplicates=duplicates,linked_library=evidence))
         if not ok:
             break
     return stages
+
+
+def fast_repair(groups, pinned, options, progress, directory):
+    attempts = []
+    tested = set()
+    matches = []
+
+    def check(strategy, detached):
+        direct = set(pinned) | detached
+        plan = []
+        for group in groups:
+            remaining = [p for p in group if p not in direct]
+            if remaining:
+                plan.append(remaining)
+            plan.extend([p] for p in group if p in direct)
+        key = frozenset(direct)
+        if key in tested:
+            return None
+        tested.add(key)
+        progress.link_strategy = strategy
+        progress.write(f'LINK ATTEMPT {len(attempts)+1}/4 strategy={strategy} groups={len(plan)} '
+                       f'standalone={len(direct)}')
+        stages = attempt(plan, direct, options, directory/str(len(attempts)), progress)
+        record = dict(strategy=strategy, groups=plan, standalone_sources=sorted(direct), stages=stages)
+        attempts.append(record)
+        return record
+
+    first = check("original", set())
+    last = first
+    if not last["stages"][-1]["verified"] and last["stages"][-1]["duplicates"]:
+        implicated, matches = locate_sources(groups, first["stages"][-1]["duplicates"],
+                                               options.get("include_dirs", ()), progress)
+        owners = {m["source"] for m in matches}
+        for strategy, detached in (
+            ("definition-sources", owners),
+            ("implicated-groups", {p for i in implicated for p in groups[i]}),
+            ("all-originals", {p for g in groups for p in g}),
+        ):
+            if detached:
+                last = check(strategy, detached) or last
+            if last["stages"][-1]["verified"]:
+                break
+    ok = last["stages"][-1]["verified"]
+    winner = (last["groups"], last["standalone_sources"]) if ok else None
+    return dict(verified=ok, selected_attempt=len(attempts)-1 if ok else None,
+                configuration=options["configuration"], platform=options["platform"],
+                source_matches=matches, attempts=attempts), winner
 
 
 def verify_partition(groups, pinned, options, repair, progress):
@@ -188,6 +241,8 @@ def verify_partition(groups, pinned, options, repair, progress):
     selected=None
     duplicate_seen=False
     with tempfile.TemporaryDirectory(prefix="jbh-final-") as tmp:
+        if repair and options.get("fast_repair"):
+            return fast_repair(groups, pinned, options, progress, Path(tmp))
         while queue:
             # Splitting a group into originals cannot reduce the unit count.
             _, _, split = heappop(queue)
@@ -213,14 +268,6 @@ def verify_partition(groups, pinned, options, repair, progress):
                 continue
             # For a given collision, try each implicated side, then both. Newly
             # exposed collisions are handled by the same monotonic subdivision.
-            if options.get("fast_repair"):
-                if not split:
-                    implicated = frozenset(ids[int(n)] for line in diagnostics
-                        for n in re.findall(r"\bjumbo_?(\d+)\.(?:obj|o)\b", line, re.I)
-                        if int(n) in ids and groups[ids[int(n)]][0] not in direct)
-                    if implicated:
-                        heappush(queue, (0, 1, implicated))
-                continue
             for line in diagnostics:
                 sides=sorted({ids[int(n)] for n in re.findall(r"\bjumbo_?(\d+)\.(?:obj|o)\b",line,re.I)
                               if int(n) in ids and groups[ids[int(n)]][0] not in direct})
@@ -242,7 +289,7 @@ def verify_partition(groups, pinned, options, repair, progress):
                 if stages[-1]["verified"]:
                     winner=(plan,direct)
                     selected=len(attempts)-1
-        if repair and winner and selected and not options.get("fast_repair"):
+        if repair and winner and selected:
             # Recombine originals only inside their original search group. A
             # failing enlarged pair is discarded, and later pairs are still tried.
             plan,direct=winner

@@ -80,7 +80,7 @@ def main() -> int:
             raise ValueError('--resume must differ from log-file, result-file and failure-log; preserve the previous result')
         if args.audit_rejections and args.audit_log in [args.config,args.result_file,args.log_file,args.failure_log,args.resume]:
             raise ValueError('--audit-log must differ from other inputs and logs')
-        if not args.print_config:progress=ProgressLog(args.log_file,args.progress_interval,args.console,workers=args.jobs)
+        if not args.print_config:progress=ProgressLog(args.log_file,args.progress_interval,args.console,workers=args.jobs,link_report=args.repair_link_fast)
         precheck=use_initial_checks(args.initial_check,args.initializer,args.checker=='compiler',args.resume is not None)
         if progress:
             progress.set_plan(run_steps(args, precheck))
@@ -215,6 +215,8 @@ def main() -> int:
                     progress.enter_step('Annealing and verifying candidates')
                 progress.phase(message)
 
+            if args.repair_link_fast:
+                final_options["include_dirs"] = list(map(str, include_directories(command)))
             screen = None
             link_attempts = []
             last_link_report = None

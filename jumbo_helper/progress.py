@@ -10,7 +10,7 @@ import time
 
 
 class ProgressLog:
-    def __init__(self, path, interval=10, console='auto', workers=8):
+    def __init__(self, path, interval=10, console='auto', workers=8, link_report=False):
         self.workers = workers
         self.started = time.monotonic()
         self.interval = interval
@@ -50,6 +50,13 @@ class ProgressLog:
         path = Path(path)
         path.parent.mkdir(parents=True, exist_ok=True)
         self.output = path.open('a', encoding='utf-8')
+        self.link_report = None
+        self.link_strategy = ''
+        if link_report:
+            stamp = datetime.now().strftime('%Y%m%d-%H%M%S-%f')
+            report_path = path.with_name(f'{path.stem}.link-{stamp}-{os.getpid()}.log')
+            self.link_report = report_path.open('x', encoding='utf-8')
+            self.write(f'LINK REPORT {report_path}')
         self.write('RUN START ' + datetime.now().isoformat(timespec='seconds'))
         self.thread = threading.Thread(target=self._heartbeat, daemon=True)
         self.thread.start()
@@ -59,6 +66,11 @@ class ProgressLog:
             line = f'[{time.monotonic()-self.started:8.1f}s] {self.step_prefix}{message}\n'
             self.output.write(line)
             self.output.flush()
+            if self.link_report and (message.startswith(('LINK ', 'RUN START', 'PLAN ', 'START ',
+                    'SA SETTINGS ', 'PHASE ', 'FINAL BUILD verified=', 'DONE ', 'ERROR '))
+                    or 'phase_elapsed=' in message[:450]):
+                self.link_report.write(line)
+                self.link_report.flush()
             if self.live and message.startswith(('COMPILE FAIL','COMPILE TIMEOUT','COMPILE ERROR','ANALYSIS FAIL','AUDIT FALSE_REJECTION')):
                 self._clear_line()
                 self._console(line)
@@ -195,10 +207,11 @@ class ProgressLog:
         return f'cl={count}/{self.workers}'
 
     def _build_status(self):
+        strategy = self.link_strategy
         role = 'consumer' if self.kind == 'consumer-link' else 'library'
         total = '?' if self.build_inputs is None else len(self.build_inputs)
         return (f'{role}/{self.build_part} seen={len(self.build_seen)}/{total} '
-                f'build={self.build_round} try={self.build_attempt}')
+                f'try={self.build_attempt} {strategy} build={self.build_round}')
 
     def watch_build_log(self, path, pid=None, attempt=1):
         with self.lock:
@@ -281,7 +294,7 @@ class ProgressLog:
                                 ('greedy initialization:','greedy'),
                                 ('bisect initialization:','bisect'),('split initialization:','split'),
                                 ('split cleanup:','cleanup'),
-                                ('screening cross-jumbo','link-scan'),
+                                ('screening cross-jumbo','link-scan'),('link repair scan:', 'link-scan'),
                                 ('Preparing standalone macro','context'),
                                 ('checking repaired partition','repair-compile'),
                                 ('final build: project','lib-build'),('final build: consumer','consumer-link'),
@@ -414,3 +427,5 @@ class ProgressLog:
         self.thread.join()
         self.finish_display()
         self.output.close()
+        if self.link_report:
+            self.link_report.close()

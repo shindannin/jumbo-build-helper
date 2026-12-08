@@ -86,12 +86,20 @@ class FinalBuildTests(unittest.TestCase):
                 self.assertEqual(main(), 0, (root/'run.log').read_text(encoding='utf-8')[-5000:])
             fast = json.loads(result.read_text(encoding='utf-8'))['final_build']
             self.assertTrue(fast['verified'])
-            self.assertLessEqual(len(fast['attempts']), 3)
+            self.assertEqual([a['strategy'] for a in fast['attempts']], ['original', 'definition-sources'], fast)
+            self.assertEqual(fast['source_matches'][0]['source'], str(lib/'b.cpp'))
+            self.assertEqual(fast['source_matches'][0]['prior_declaration']['path'], str(lib/'a.cpp'))
+            self.assertNotIn(str(lib/'a.cpp'), fast['attempts'][-1]['standalone_sources'])
+            self.assertGreater(fast['attempts'][-1]['stages'][-1]['elapsed_seconds'], 0)
             self.assertEqual(fast['selected_attempt'], len(fast['attempts'])-1)
             linked = fast['attempts'][-1]['stages'][-1]
             self.assertEqual(linked['msbuild_target'], 'Build')
             self.assertEqual(linked['linked_library'], consumer['linked_library'])
             self.assertEqual(before, obj.stat().st_mtime_ns)
+            report = next(root.glob('run.link-*.log')).read_text(encoding='utf-8')
+            for label in ('LINK DIAGNOSTIC', 'LINK SOURCE', 'strategy=definition-sources', 'LINK STAGE', 'DONE '):
+                self.assertIn(label, report)
+            self.assertNotIn('FINAL BUILD OUTPUT', report)
             import subprocess
             subprocess.run([consumer['target']],check=True)
             self.assertTrue((root/'export/candidate.targets').is_file())
@@ -133,3 +141,24 @@ class FinalBuildParallelOptionsTests(unittest.TestCase):
                 for item in items:
                     self.assertEqual(item.findtext('{*}MultiProcessorCompilation'), str(jobs > 1).lower())
                     self.assertEqual(item.findtext('{*}ProcessorNumber'), str(jobs))
+
+
+class LinkOriginTests(unittest.TestCase):
+    def test_qualified_decorated_and_plain_symbols(self):
+        from jumbo_helper.link_origin import diagnostic_symbol
+        self.assertEqual(diagnostic_symbol('LNK4006: ?Limit@detail@engine@@3HB already defined'),
+                         'engine::detail::Limit')
+        self.assertEqual(diagnostic_symbol('LNK2005: engine::Limit は既に定義されています'),
+                         'engine::Limit')
+        self.assertIsNone(diagnostic_symbol('LNK2005: ??$build@H@@YAXXZ already defined'))
+
+    def test_unrecognized_symbol_falls_back_to_implicated_group(self):
+        from unittest.mock import Mock
+        from jumbo_helper.final_build import verify_partition
+        failure = [{'verified': False, 'duplicates': ['jumbo_0000.obj : LNK2005: ??$build@H@@YAXXZ already defined']}]
+        with patch('jumbo_helper.final_build.attempt', side_effect=[failure, [{'verified': True}]]) as run:
+            report, winner = verify_partition([['a.cpp','b.cpp'], ['c.cpp','d.cpp']], [],
+                dict(fast_repair=True, configuration='Debug', platform='x64'), True, Mock())
+        self.assertEqual(run.call_count, 2)
+        self.assertEqual(report['attempts'][-1]['strategy'], 'implicated-groups')
+        self.assertEqual(winner, ([['a.cpp'], ['b.cpp'], ['c.cpp','d.cpp']], ['a.cpp','b.cpp']))
