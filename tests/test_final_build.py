@@ -77,6 +77,21 @@ class FinalBuildTests(unittest.TestCase):
             selected=final['final_build']['selected_attempt']
             consumer=final['final_build']['attempts'][selected]['stages'][-1]
             self.assertTrue(Path(consumer['linked_library']).is_file())
+            # A warm consumer must still relink against this attempt's library.
+            obj = next(app.rglob("main.obj"))
+            before = obj.stat().st_mtime_ns
+            fast_argv = list(argv)
+            fast_argv[fast_argv.index(str(root/"export"))] = str(root/"fast-export")
+            with contextlib.redirect_stderr(io.StringIO()), patch.object(sys, 'argv', fast_argv+['--repair-link-fast']):
+                self.assertEqual(main(), 0, (root/'run.log').read_text(encoding='utf-8')[-5000:])
+            fast = json.loads(result.read_text(encoding='utf-8'))['final_build']
+            self.assertTrue(fast['verified'])
+            self.assertLessEqual(len(fast['attempts']), 3)
+            self.assertEqual(fast['selected_attempt'], len(fast['attempts'])-1)
+            linked = fast['attempts'][-1]['stages'][-1]
+            self.assertEqual(linked['msbuild_target'], 'Build')
+            self.assertEqual(linked['linked_library'], consumer['linked_library'])
+            self.assertEqual(before, obj.stat().st_mtime_ns)
             import subprocess
             subprocess.run([consumer['target']],check=True)
             self.assertTrue((root/'export/candidate.targets').is_file())

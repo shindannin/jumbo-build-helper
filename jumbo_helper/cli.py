@@ -71,6 +71,9 @@ def parse_args(argv=None):
     add('--final-build', action='store_true', help='rebuild the configured VC++ library and consumer')
     add('--repair-link', action='store_true', help='verify final build and retry duplicate-symbol failures with original sources')
 
+    add('--repair-link-fast', action='store_true',
+        help='verify only the final partition, reuse consumer objects and stop at the first link-valid repair')
+
     add = advanced_group("Configured-group checks and compatibility")
     add("--compare", action="store_true", help="also compile each group and report agreement")
     add("--hybrid", action="store_true", help="resolve unknown groups with frontend analysis (starts compiler)")
@@ -78,6 +81,8 @@ def parse_args(argv=None):
     add("--fast", action="store_true", help="compatibility flag: fast scoring is already the default after Clang preparation")
 
     args = parser.parse_args(argv)
+    if args.repair_link_fast:
+        args.repair_link = True
     if (args.final_build or args.repair_link or args.standalone) and not (args.optimize or args.print_config):
         parser.error('final build and standalone options require --optimize')
     if args.repair_link_risk and not args.optimize:

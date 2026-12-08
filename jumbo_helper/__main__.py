@@ -122,6 +122,7 @@ def main() -> int:
         final_options=build_config(config.get('final_build'),base) if args.final_build or args.repair_link else None
         if final_options:
             final_options['jobs'] = args.jobs
+            final_options['fast_repair'] = args.repair_link_fast
         initial_count=(sum(len(pinned.intersection(group)) + bool(set(group)-pinned)
                            for group in initial_groups) if initial_groups is not None else len(sources))
         directory=args.working_directory or original_directory
@@ -237,7 +238,7 @@ def main() -> int:
                               workers=args.jobs, failure_log=args.failure_log,on_event=progress.event,on_phase=search_phase,
                               on_progress=progress.update_search,
                               initial_groups=initial_groups, link_screen=screen,
-                              verify_link=verify_link if screen and final_options else None,
+                              verify_link=verify_link if screen and final_options and not args.repair_link_fast else None,
                               initializer=args.initializer,anneal=args.anneal=='on',
                               initial_check=args.initial_check,standalone=pinned,
                               on_rejection=audit.offer if audit else None,

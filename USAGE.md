@@ -693,6 +693,16 @@ manifest.json の build_inputs がビルドする順序付き入力一覧で、�
 手動でVSに取り込む際は生成ジャンボに入った元.cppだけをビルドから外し、単独元ファイルを残す。
 --resume は前回の単独固定（自動修復で単独にしたものを含む）を引き継ぐ。
 
+### 焼きなましを省いて実リンクで速く確認する
+
+```bat
+python -m jumbo_helper --config jumbo_config.json --checker compiler --optimize --initializer split --anneal off --jobs 8 --repair-link-fast --result-file out/fast-result.json --output-dir out/fast-jumbo
+```
+
+`final_build.project` と `final_build.consumer` を設定する。ライブラリは候補ごとに Rebuild する。利用側には通常の Build を使い、MSBuild の依存追跡で再利用できる .obj を残す。利用側のリンク追跡だけを試行専用ディレクトリに切り替え、今回のライブラリを使った実リンクの証拠と成果物を確認する。初回やソース・依存関係が変わった場合は利用側のコンパイルも発生する。
+
+最終分割を1回検証し、重複定義があれば、診断に現れたジャンボをまとめて元の単独 .cpp に戻して再試行する。解消できない場合は全入力を単独にした案を確認する。最初の成功で終了し、再結合は行わない。最終検証は最大3案。検証に失敗した場合は未確認の分割を出力しない。探索中の実リンクは省略する。`final_build.attempts` の `msbuild_target` と `linked_library` で各段階のターゲットと利用したライブラリを確認できる。
+
 ### リンク衝突の自動修復
 
 上記の --final-build を --repair-link に替える。最初の最終検証で重複定義が出たら、

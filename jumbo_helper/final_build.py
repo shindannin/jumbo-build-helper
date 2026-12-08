@@ -76,6 +76,11 @@ def write_targets(directory, groups, direct, options, track_progress=False):
             link_options=ET.SubElement(project,"ItemDefinitionGroup",Condition=scope)
             link=ET.SubElement(link_options,"Link")
             ET.SubElement(link,"AdditionalOptions").text="%(AdditionalOptions) /VERBOSE:LIB"
+            if track_progress and options.get("fast_repair"):
+                # Isolate only the Link task's tracking. CL keeps its normal
+                # dependency tracking and the linker must create fresh evidence.
+                ET.SubElement(link, "TrackerLogDirectory").text = msbuild_path(directory) + "\\"
+                continue
             # Rebuild creates fresh linker tracking logs. Require evidence that
             # this consumer opened the library just produced by the first stage.
             track=ET.SubElement(stamp,"ItemGroup")
@@ -108,8 +113,9 @@ def attempt(groups, direct, options, directory, progress):
     targets=write_targets(directory,groups,direct,options,track_progress=True)
     stages=[]
     for field in ("project","consumer"):
-        progress.phase(f"final build: {field} attempt={int(directory.name) + 1} {Path(options[field]).name} compile_jobs={options.get('jobs', 1)}")
-        cmd=[options["msbuild"],options[field],"/nologo","/t:Rebuild","/v:minimal",
+        target = "Build" if field == "consumer" and options.get("fast_repair") else "Rebuild"
+        progress.phase(f"final build: {field} attempt={int(directory.name) + 1} {Path(options[field]).name} target={target} compile_jobs={options.get('jobs', 1)}")
+        cmd=[options["msbuild"],options[field],"/nologo","/t:"+target,"/v:minimal",
              "/p:Configuration="+options["configuration"],"/p:Platform="+options["platform"],
              "/p:ForceImportAfterCppTargets="+str(targets)]
         # The library was just rebuilt. Do not rebuild it a second time as a reference.
@@ -164,7 +170,7 @@ def attempt(groups, direct, options, directory, progress):
         expected_suffixes={".lib"} if field=="project" else {".exe",".dll"}
         ok=ok and bool(artifact and Path(artifact).suffix.lower() in expected_suffixes and Path(artifact).is_file())
         stages.append(dict(stage=field,project=options[field],returncode=rc,verified=ok,
-                           target=artifact,
+                           target=artifact,msbuild_target=target,
                            duplicates=duplicates,linked_library=evidence))
         if not ok:
             break
@@ -207,6 +213,14 @@ def verify_partition(groups, pinned, options, repair, progress):
                 continue
             # For a given collision, try each implicated side, then both. Newly
             # exposed collisions are handled by the same monotonic subdivision.
+            if options.get("fast_repair"):
+                if not split:
+                    implicated = frozenset(ids[int(n)] for line in diagnostics
+                        for n in re.findall(r"\bjumbo_?(\d+)\.(?:obj|o)\b", line, re.I)
+                        if int(n) in ids and groups[ids[int(n)]][0] not in direct)
+                    if implicated:
+                        heappush(queue, (0, 1, implicated))
+                continue
             for line in diagnostics:
                 sides=sorted({ids[int(n)] for n in re.findall(r"\bjumbo_?(\d+)\.(?:obj|o)\b",line,re.I)
                               if int(n) in ids and groups[ids[int(n)]][0] not in direct})
@@ -228,7 +242,7 @@ def verify_partition(groups, pinned, options, repair, progress):
                 if stages[-1]["verified"]:
                     winner=(plan,direct)
                     selected=len(attempts)-1
-        if repair and winner and selected:
+        if repair and winner and selected and not options.get("fast_repair"):
             # Recombine originals only inside their original search group. A
             # failing enlarged pair is discarded, and later pairs are still tried.
             plan,direct=winner
