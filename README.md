@@ -20,17 +20,25 @@ C++ソースをできるだけ少ないジャンボファイル（Unity Buildの
 表示確認には `python examples/progress_demo.py --compiler msvc` で低速デモを実行できる。
 簡易判定の誤棄却を調べるには `--audit-rejections 20` を指定する（探索後に追加コンパイル）。実行例と結果の見方は下の「誤棄却ケースの収集」を参照。
 
-`.props` / `.vcxproj` は自動で読み込まない。元ビルドの設定を再現する方法と、再現できない条件を上のガイドに記載する。
+探索中のコンパイル条件は設定JSONの `compiler` で指定し、最終ビルドには指定したプロジェクトの `.props` と `.vcxproj` が適用されます。
 
-VC++で初回の分割からリンク修復まで行うには `--initializer split --anneal off --repair-link-fast` を使えます。`--resume` や過去のログは不要です。対象の構成に旧ジャンボが組み込まれていれば、その include から元 .cpp を特定して置き換えます。今回の実リンクで多重定義が出たら定義元を単独化し、利用側のリンクまで確認します。[初回から実行するコマンド例](USAGE.md#焼きなましを省いて実リンクで速く確認する)
+**通常の `--optimize` はリンク検証と自動修復まで行います。** 設定JSONの `final_build.project` にジャンボ化する静的ライブラリの `.vcxproj`、`final_build.consumer` にそれを直接リンクする EXE/DLL の `.vcxproj` を指定します。多重定義が出たら定義元を単独化して再リンクし、成功した分割を出力します。利用側がない場合や GCC/Clang 単体でグループのコンパイルまで確認する場合は `--compile-only` を指定します。[設定とコマンド例](USAGE.md#実プロジェクトで最終検証)
 
 すでにリンクに失敗した分割には `--resume out/jumbo/manifest.json --link-log build.log --anneal off` を使えます。リンク診断が指すジャンボ内で定義元の .cpp を探し、該当ファイルを単独コンパイルして、静的ライブラリと指定した EXE/DLL のリンクを検証します。元の .cpp を「ビルドから除外」にした VC++ プロジェクトにも対応します。[保存したリンクログから修復する手順](USAGE.md#保存したリンクログから修復する)
 
 ## クイックスタート
 
+Visual Studio 2022 の x64 開発者コマンドプロンプトでリポジトリのルートから実行できます。同梱例では `App.exe` が `Core.lib` を使います。[設定例](examples/msvc.json)
+
+```bat
+python -m jumbo_helper --config examples/msvc.json --checker compiler --optimize --initializer split --anneal off --jobs 8 --output-dir out/jumbo-vc --result-file out/result-vc.json
+```
+
+Linux で同じ3つのソースのコンパイルを確認する例です。
+
 ```sh
 python3 -m pip install .
-jumbo-build-helper --config examples/check.json --optimize \
+jumbo-build-helper --config examples/check.json --optimize --compile-only \
   --jobs 8 --analysis-jobs 8 --iterations 20000 --search-seconds 30 \
   --failure-log out/false-passes.jsonl \
   --output-dir out/jumbo > out/result.json
@@ -55,11 +63,13 @@ jumbo-build-helper --config examples/check.json --optimize \
   "analyzer": ["clang++", "-std=c++17", "-I/project/include"],
   "compiler": ["clang++", "-std=c++17", "-I/project/include", "-O0", "-c", "{source}", "-o", "{object}"],
   "sources": ["src/a.cpp", "src/b.cpp", "src/c.cpp"],
+  "final_build": {"project": "Core/Core.vcxproj", "consumer": "Editor/Editor.vcxproj"},
   "timeout_seconds": 120
 }
 ```
 
 - `sources` は設定ファイルのディレクトリから解決する。
+- `final_build` の2つのプロジェクトパスも設定ファイル基準。構成とプラットフォームの既定値は `Release` と `x64`。
 - `analyzer` はClangの引数配列。索引モードの初回解析で使う。`--checker compiler` では不要。
 - `compiler` は `{"kind":"gcc|msvc|clang","flags":[...]}` のプリセット、または外部指定の引数配列。`{source}` は生成ジャンボ、`{object}` は出力オブジェクトに置換する。シェルを介さず実行する。
 - 解析と確認で言語規格・インクルード・マクロ定義を揃える。引数内の相対パスは `working_directory` 基準。設定を省略した場合は呼び出し元の作業ディレクトリ基準。
@@ -287,15 +297,15 @@ MSVC・Clangプリセットはマクロ再定義を既定でエラー化する
 （/we4005・-Werror=macro-redefined）。解除は --macro-redefinition default。
 全警告をエラー化するには --warnings-as-errors を指定する（MSVC: /WX、Clang/GCC: -Werror）。
 独自argvは警告フラグを明示する。VSプロジェクトと警告設定も揃えること。
-verified=True は指定条件でのコンパイル成功を意味し、リンクや動作の同一性は保証しない。
+通常の最適化での `verified=True` は、指定したライブラリを作成し、利用側がそれを実際にリンクできたことを含む。`--compile-only` の検証範囲は各グループのコンパイルまで。
 詳細は [警告と検証の範囲](USAGE.md#警告と検証の範囲) を参照。
 
 ### 静的ライブラリと利用側ターゲットのリンク検証
 
 たとえば `Editor.exe` が `Core.lib` をリンクする場合、設定JSONの `final_build.project` に `Core.vcxproj`、
-`final_build.consumer` に `Editor.vcxproj` を指定する。VS2022の開発者環境で `--final-build` を付けると、
+`final_build.consumer` に `Editor.vcxproj` を指定する。VS2022の開発者環境で通常の `--optimize` を実行すると、
 探索後にこの順で再ビルドする。ログの `final build: consumer` は、指定したエディタ側のビルドを表す。
---standalone で特定の元.cppを単独に固定し、--repair-link で重複定義発生時の修復も試せる。
+`--standalone` で特定の元.cppを単独に固定できる。既定の修復は最初にリンクできた案で終了する。
 split から簡易リンク検査・分割修復・出力まで一度に行うには、最適化コマンドに `--repair-link-risk` を追加する。
 保存済みの分割を再ビルドする前に、`python -m jumbo_helper.link_risk out/result.json` で外部変数・自由関数の重複候補をソースから調べられる。
 `--repair-dir out/jumbo-repaired` を付けると宣言と定義を分ける分割を試し、簡易検査を通った候補を別ディレクトリに出力する。

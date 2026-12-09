@@ -74,7 +74,7 @@ class SkipInitialTests(unittest.TestCase):
             for name in ['a.cpp','b.cpp']:(root/name).write_text('int value;')
             config=root/'config.json';config.write_text(json.dumps({'sources':['a.cpp','b.cpp']}))
             output=root/'result.json';export=root/'jumbo'
-            argv=['helper','--config',str(config),'--checker','compiler','--optimize','--initializer','split',
+            argv=['helper','--config',str(config),'--checker','compiler','--optimize','--compile-only','--initializer','split',
                   '--result-file',str(output),'--output-dir',str(export),'--log-file',str(root/'run.log')]
             with patch.object(sys,'argv',argv),patch('jumbo_helper.verification.compile_group',return_value=Compilation('fail',0,'collision')):
                 self.assertEqual(main(),2)

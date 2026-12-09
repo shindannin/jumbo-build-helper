@@ -2,6 +2,8 @@
 
 普段使うオプションは `python -m jumbo_helper --help`、詳細設定・診断・互換オプションを含む全一覧は `python -m jumbo_helper --help-all` で確認できます。
 
+**0.10.0 以降、`--optimize` は最後に静的ライブラリと利用側をビルドし、多重定義があれば自動修復します。** 設定JSONに `final_build.project`（静的ライブラリの `.vcxproj`）と `final_build.consumer`（そのライブラリを直接リンクする EXE/DLL の `.vcxproj`）が必要です。不足やパスの誤りは解析・コンパイル前に表示します。以前の設定でグループのコンパイルだけを確認する場合は `--compile-only` を加えてください。[そのまま試せる VC++ 設定例](examples/msvc.json)
+
 ## ２つの実行モード
 
 |モード|初回解析|確認コンパイラ|Clangのインストール|
@@ -21,7 +23,7 @@ Python 3.10以降とGCCのC++ドライバー `g++` が必要。
 リポジトリのルートで実行する例:
 
 ```sh
-python3 -m jumbo_helper --config examples/gcc.json --checker compiler --optimize \
+python3 -m jumbo_helper --config examples/gcc.json --checker compiler --optimize --compile-only \
   --jobs 8 --search-seconds 60 \
   --output-dir out/gcc-jumbo --result-file out/gcc-result.json
 ```
@@ -63,9 +65,7 @@ python -m jumbo_helper --config examples/msvc.json --checker indexed --optimize 
 
 ## 警告と検証の範囲
 
-**verified=True は、指定したコンパイラ・引数・環境で全グループのコンパイルが
-成功したことを表す。Visual Studioプロジェクト全体のビルド、リンク、実行時の
-動作の同一性を保証するものではない。** 元プロジェクトの警告レベル、警告の抑制・
+通常の最適化で `verified=true` になるには、選んだ分割で指定のライブラリを作成し、そのライブラリを指定の EXE/DLL が実際にリンクする必要がある。`--compile-only` では、指定のコンパイラ・引数で全グループがコンパイルできたことを表す。実行時の挙動は利用側のテストで確認する。元プロジェクトの警告レベル、警告の抑制・
 エラー化、マクロ定義、インクルードパス、PCH、構成・プラットフォームも揃える。
 VSで /WX を使っているなら、本ツールにも必ず同じ設定を渡す。
 
@@ -138,14 +138,22 @@ checks[check_index].diagnostics に原文が残る。コードを含むため結
 }
 ```
 
-VC++なら `compiler` を以下に置き換える。`compiler` モードでは `analyzer` は省略できる。
+上の GCC 設定で使う最適化コマンドには `--compile-only` を指定する。VC++ の通常の最適化では `compiler` を以下に置き換え、`final_build` を同じ階層に追加する。`compiler` モードでは `analyzer` は省略できる。
 `indexed` モードでは解析側にも同じインクルード・マクロ・言語規格・ターゲットを指定する。
 
 ```json
-"compiler": {
-  "kind": "msvc",
-  "executable": "cl.exe",
-  "flags": ["/std:c++20", "/EHsc", "/MD", "/O2", "/Iinclude", "/DNDEBUG", "/utf-8"]
+{
+  "compiler": {
+    "kind": "msvc",
+    "executable": "cl.exe",
+    "flags": ["/std:c++20", "/EHsc", "/MD", "/O2", "/Iinclude", "/DNDEBUG", "/utf-8"]
+  },
+  "final_build": {
+    "project": "Core/Core.vcxproj",
+    "consumer": "Editor/Editor.vcxproj",
+    "configuration": "Release",
+    "platform": "x64"
+  }
 }
 ```
 
@@ -167,10 +175,10 @@ VC++なら `compiler` を以下に置き換える。`compiler` モードでは `
 まず実際の設定を確認する:
 
 ```sh
-python3 -m jumbo_helper --config jumbo.json --checker compiler --print-config
+python -m jumbo_helper --config jumbo.json --checker compiler --optimize --print-config
 ```
 
-これはコンパイラを起動せず、絶対ソースパス・作業ディレクトリ・実行コマンドなどを表示する。
+解析・ビルドを起動せず、解決したソース・プロジェクトの絶対パス、構成、作業ディレクトリ、実行コマンド、予定工程 `steps` を表示する。コンパイルだけの設定を確認する場合は実行時と同じ `--compile-only` を加える。
 
 ## コマンドライン引数
 
@@ -303,11 +311,16 @@ python -m jumbo_helper --config jumbo.json --checker compiler --optimize --initi
 
 ### 進捗と結果
 
-画面左端とログの `[step 3/5]` は、今回の設定で予定した全5工程のうち、第3工程を実行中という意味です。
-ログ冒頭の `PLAN` に実行順を記録します。たとえば `--optimize --checker compiler --initializer split --anneal off --output-dir DIR`
-の既定設定では、設定の読み込み → 分割 → 隣接グループの統合確認 → ジャンボファイルの出力 → 結果の書き出し、の5工程です。
-`--repair-link-risk` を加えるとリンクリスクの検査・修復が、`--final-build` を加えるとライブラリと利用側のビルドが、それぞれ出力前に1工程加わります。
-同じ工程内の修復再試行では番号を維持します。検証失敗などで後続工程を飛ばして結果を書き出す場合は、ログに `SKIPPED` を記録します。
+ログ冒頭の `PLAN` と画面左端の `[step 現在/全体]` で実行順を確認できます。初回の `--optimize --checker compiler --initializer split --anneal off --output-dir DIR` は次の8工程です。
+
+| 工程 | 内容 |
+|---|---|
+| 1–4 | 設定読込、対象構成の VC++ 入力確認、split による分割、隣接グループの統合確認 |
+| 5/8 | `Building library and consumer`。ライブラリを作成し、指定した EXE/DLL を実リンク |
+| 6/8 | `Repairing duplicate link symbols`。多重定義の定義元を探して分割し、再ビルド。最初のリンクが通れば `SKIPPED` |
+| 7–8 | 確認済みジャンボの出力、結果JSONの書き出し |
+
+修復中の再試行は同じ工程番号で `attempt` が進みます。`--resume`、焼きなまし、簡易リンク検査、出力先などの指定に応じて工程数は変わります。`--compile-only` の計画には実リンクとその修復工程は含まれません。
 
 詳細ログは既定で `out/run.log` にUTF-8で逐次追記する。
 通常のコンソールでは `--console auto`（既定）により、実行中の表示を1行更新にする。
@@ -422,7 +435,11 @@ JSONLへ採取時の `sampled` と検証後の `checked` を追記する。
 |引数|内容・既定値|
 |---|---|
 |`--config FILE`|必須。JSON設定|
-|`--optimize`|焼きなましで分割を探索|
+|`--optimize`|分割を探索し、最後にライブラリと利用側を実リンク。多重定義は既定で高速修復|
+|`--compile-only`|グループのコンパイルまで確認する。MSBuild・`final_build` 設定不要。`--repair-link-risk` の簡易検査は併用可|
+|`--final-build`|分割の最終ビルドだけを検証する。自動修復は省略|
+|`--repair-link-fast`|通常の最適化と同じ高速修復を明示。探索後の最終分割を実リンクする|
+|`--repair-link`|より広く修復案を探索する。焼きなまし中のベスト候補も実リンク|
 |`--initializer single\|greedy\|bisect\|split`|初期解の作り方。既定single。連続統合／指数・二分探索／失敗範囲の再帰分割|
 |`--anneal on\|off`|初期解作成後に焼きなましを行うか。既定on|
 |`--initial-check auto\|on\|off`|初期グループの事前確認。autoはcompilerモードのsplit（再開なし）のみ省略|
@@ -466,31 +483,25 @@ CLIの追加引数はプリセットではflagsの後、必須の入出力指定
 
 ## .props / .vcxprojの設定は引き継がれるか
 
-**自動では引き継がれない。** `.props` はMSBuildが `.vcxproj` とともに評価する設定であり、
-`cl.exe` を直接実行しても読み込まれない。`$(ProjectDir)`、`$(Configuration)`、
-`%(AdditionalIncludeDirectories)` などもこのツールでは展開しない。
+**最終ビルドでは MSBuild が対象の `.vcxproj` と `.props` を評価します。** 探索中のグループ確認は `cl.exe` を直接呼ぶため、設定JSONの `compiler.flags` に対象構成の評価済みの値を指定します。`$(ProjectDir)`、`$(Configuration)`、`%(AdditionalIncludeDirectories)` などは MSBuild 側で展開されます。
 
-|既存設定|現在の扱い|
+|既存設定|探索中のグループ確認での扱い|
 |---|---|
 |インクルード、マクロ、C++規格、最適化、ランタイム、例外、RTTI、強制インクルード|評価済みの値をflagsへ指定すれば再現可能。indexedでは解析側にも対応する設定が必要|
 |Debug/Release、x86/x64、条件付き.props、継承順序|自動評価しない。構成・プラットフォームごとに設定ファイルを作る|
 |ファイルごとの異なる/D・/I・言語設定等|自動統合しない。同じ条件のソース集合に分けて別々に実行する|
 |PCHの/Yc・/Yu・/Fp、強制インクルード|元設定をそのまま使えるとは限らない。生成ジャンボがPCH条件を満たす必要があり、共有PCHの同時生成も避ける。PCH無効化での検証は元ビルドと同じ条件とは扱わない|
 |コード生成、MIDL、カスタムビルド、ビルド前イベント、依存プロジェクト|自動実行しない。必要な生成物を先に準備し、探索中は入力を固定する|
-|リンク、.lib、リソース、DLL配置、実行時動作|今回の判定の対象外。元ビルドで別途検証する|
+|リンク、.lib、リソース、DLL配置、実行時動作|通常の最適化は探索後に .lib の作成と指定した EXE/DLL の実リンクまで検証する。配布や実行時の動作は利用側でテストする|
 |C++モジュール・ヘッダーユニット|インクルード連結への自動変換に未対応|
 
 既存プロジェクトで使う手順:
 
 1. 対象Configuration/Platformで通常ビルドを成功させ、生成ヘッダー等を用意する。
 2. VSのプロパティやMSBuildのログから、対象.cppの**評価後の実際のコンパイル引数**を確認する。
-3. 共通条件の.cppだけを選び、設定にその条件を反映する。
-4. 外部コンパイルで分割を探索する。
-5. 元のプロジェクト側で、元.cppのコンパイルを外して生成ジャンボを登録し、
-   通常ビルド・リンク・テストで確認する。本ツールは.vcxprojを書き換えない。
-
-`.props` の条件分岐やカスタムターゲットをそのまま使う必要がある場合は、
-**現在の直接コンパイル方式だけでは完全な再現はできない。** MSBuild連携が必要になる。
+3. 共通条件の.cppを選び、`compiler.flags` と `final_build` のプロジェクト、構成、プラットフォームを設定する。
+4. `--optimize --output-dir DIR` で探索・実リンク・必要な修復を行う。
+5. 検証を通った分割を採用するには、対象構成で出力先の `candidate.targets` を静的ライブラリのプロジェクトに取り込み、利用側でテストを実行する。
 
 ## 外部ビルドラッパー
 
@@ -668,10 +679,10 @@ project・consumer・standalone_sourcesの相対パスは設定JSON基準。stan
 PCH作成ファイルや異なる設定を必要とする.cppは単独固定する。
 
 ~~~bat
-py -m jumbo_helper --config jumbo.json --checker compiler --optimize --initializer split --jobs 8 --final-build --result-file out/check.json --output-dir out/verified
+py -m jumbo_helper --config jumbo.json --checker compiler --optimize --initializer split --jobs 8 --result-file out/check.json --output-dir out/verified
 ~~~
 
-検証対象の両プロジェクトを通常の出力・中間ディレクトリで Rebuild するため、専用作業コピーまたは専用構成を推奨する。
+MSBuild は各プロジェクトの出力・中間ディレクトリを使用する。既定ではライブラリを Rebuild し、利用側は既存の .obj を使える Build でリンクする。
 依存プロジェクトは事前にビルドしておく。利用側では BuildProjectReferences=false を指定する。
 一時生成した.targetsを ForceImportAfterCppTargets で読み込み、今回の元.cppだけを候補に置換する。
 同プロパティを既に独自利用している構成はそのまま併用できない。ソリューション専用のプロパティはプロジェクト単体でも解決できるように設定する。
@@ -683,7 +694,7 @@ py -m jumbo_helper --config jumbo.json --checker compiler --optimize --initializ
 
 - `invalid final_build.consumer` が出たら、メッセージ末尾の絶対パスに利用側の `.vcxproj` があるか確認する。設定JSONを `tools/` に置く配置なら、上の例のパスは `../Core/Core.vcxproj` と `../Editor/Editor.vcxproj` になる。
 - `consumer link tracking did not confirm the candidate library` が出たら、指定した構成・プラットフォームで利用側が参照する `.lib` のパスを確認する。別フォルダの同名ライブラリを使っている場合もある。
-- 静的ライブラリしか手元にない場合は `--repair-link-risk` で簡易検査・分割修復を実行できる。`--final-build` と `--repair-link` を使った実ビルド検証には、どちらも利用側のプロジェクトが必要。
+- 静的ライブラリしか手元にない場合は `--compile-only --repair-link-risk` で簡易検査と分割修復を実行できる。通常の実リンク検証には利用側のプロジェクトが必要。
 - `--repair-link` は実ビルド検証を含む。重複定義が出ると分割を変えて再ビルドするため、ログに何度も `project` や `consumer` が現れる。同じ `attempt` 番号は同じ分割案を表す。
 
 ### 元ファイルの単独固定
@@ -730,10 +741,10 @@ python -m jumbo_helper.link_risk out/jumbo/manifest.json --link-log build.log -I
 初めて実行する場合も、元 .cpp から分割を作り直す場合も、次の1コマンドで split から実リンク修復まで行えます。入力は設定JSONと現在のソース、ライブラリと利用側の VC++ プロジェクトです。過去の manifest や build.log は不要です。
 
 ```bat
-python -m jumbo_helper --config jumbo_config.json --checker compiler --optimize --initializer split --anneal off --jobs 8 --repair-link-fast --result-file out/fast-result.json --output-dir out/fast-jumbo
+python -m jumbo_helper --config jumbo_config.json --checker compiler --optimize --initializer split --anneal off --jobs 8 --result-file out/fast-result.json --output-dir out/fast-jumbo
 ```
 
-`--resume` を省いた `--repair-link-fast`・`--repair-link` では、最初に一度だけ MSBuild で対象構成・プラットフォームの有効な `ClCompile` を列挙します。この工程はコンパイラを起動しません。`.props` から取り込んだ項目も対象です。旧ジャンボを検出した場合は、そこから元 .cpp とビルド設定の対応を復元し、今回の分割は設定の `sources` から新しく作ります。ログの `LINK INPUT existing jumbo` で認識したファイルを確認できます。
+`--resume` を省いた通常の最適化では、最初に一度だけ MSBuild で対象構成・プラットフォームの有効な `ClCompile` を列挙します。この工程はコンパイラを起動しません。`.props` から取り込んだ項目も対象です。旧ジャンボを検出した場合は、そこから元 .cpp とビルド設定の対応を復元し、今回の分割は設定の `sources` から新しく作ります。ログの `LINK INPUT existing jumbo` で認識したファイルを確認できます。
 
 自動認識の対象は `jumbo_0030.cpp` や `Jumbo0038.cpp` のような番号付きファイルで、内容が設定済みの元ソースへの `#include "..."` とコメント・空行だけのものです。include 先は絶対パスか旧ジャンボからの相対パスで指定できます。対象ソースと別のコードや条件付き include が混在する場合は、取り除くと動作が変わり得るため、ファイル名と行を表示して止まります。元 .cpp が「ビルドから除外」の場合やプロジェクト項目から削除済みの場合の扱いは、上の表のとおりです。
 
@@ -747,7 +758,7 @@ python -m jumbo_helper --config jumbo_config.json --checker compiler --optimize 
 
 遅いときは、通常ログと同じフォルダの `run.link-日時-PID.log` を確認する（`--log-file` を変更すると先頭名も変わる）。進行中や中断後にも開ける。このファイルには試行番号と理由（original、definition-sources、implicated-groups、all-originals）、シンボルと候補ソース・行番号、ビルド段階、経過秒、定期進捗が残る。報告時は該当実行のファイルを選ぶ。ファイル名・絶対パス・診断に含まれる社内名称は共有前に確認する。
 
-報告ログは `--repair-link-fast`、`--repair-link`、`--final-build`、`--repair-link-risk` の実行ごとに作成する。終了後は結果JSONの `link_report_file` にパスが残る。動作中の確認には次を実行する。
+通常の最適化でもリンク検証の報告ログを作成する。終了後は結果JSONの `link_report_file` にパスが残る。動作中の確認には次を実行する。
 
 ```powershell
 $report = Get-ChildItem .\out\run.link-*.log | Sort-Object LastWriteTime -Descending | Select-Object -First 1
@@ -760,7 +771,7 @@ Get-Content -LiteralPath $report.FullName -Tail 20 -Wait -Encoding UTF8
 
 ### リンク衝突の自動修復
 
-上記の --final-build を --repair-link に替える。最初の最終検証で重複定義が出たら、
+修復候補をより広く試す場合は `--repair-link` を追加する。このモードでは、最初の最終検証で重複定義が出たら、
 診断行のジャンボ.obj番号から対象を特定し、シンボルの定義元だけを単独にした案を最初に試す。これでリンクできれば終了する。残る場合は片側・反対側・両側を元.cpp単位へ戻す候補を試す。
 グループ数が少ない候補から再ビルドし、特定範囲で解消できない場合は全ソースの単独ビルドも試す。
 通った単独元ファイルを元グループ内で順次再統合し、実ビルドで成功した変更だけを採用する。
@@ -819,7 +830,7 @@ python -m jumbo_helper --config jumbo_config.json --checker compiler --optimize 
 
 通常の探索後、採用した分割全体をソースから検査する。焼きなましを省くには `--anneal off` を付ける。作業ディレクトリと確認コンパイラに設定した `/I`・`-I` の検索パスを利用する。応答ファイルや .props の展開は行わない。修復で分割を変更した場合、探索中に成功済みの同一順序グループを再利用し、新しいグループだけを指定並列数まで実コンパイルする。結果JSONの link_risk に修復内容が入る。
 
-`--repair-link-risk` 単独で未解消の重複候補が残る場合や、修復案のコンパイルが失敗した場合は終了コード2となる。`search_best_groups` に修復前の探索結果が残る。VC++ の実ビルドによる修復まで行う場合は `final_build` 設定と `--repair-link-fast` または `--repair-link` を追加する。この組み合わせでは、元ソース間の重複予測が残ってもライブラリと利用側の実リンクに進む。`--final-build` 単独の最終検証は指定した分割の成否を確認する。
+上の例は簡易検査に加えて、設定した `final_build` でライブラリと利用側を実リンクする。ソース間に重複の予測が残っても、実際のリンク結果で修復の要否を判定する。利用側がない場合は `--compile-only --repair-link-risk` を指定する。その場合は、未解消の予測や修復案のコンパイル失敗があると終了コード2になり、`search_best_groups` に修復前の探索結果が残る。
 
 Windows のリビルド中はステップ番号の直後に `cl=3/8` のように表示します。左は今回起動した MSBuild 配下で観測したコンパイラプロセス数（約1秒ごとに取得）、右は `--jobs` の設定値です。取得前や取得不能時は `?`、リンク中などコンパイラがない時は `0` です。
 
@@ -836,7 +847,7 @@ Windows のリビルド中はステップ番号の直後に `cl=3/8` のよう�
 
 ### 焼きなまし中にリンク衝突を簡易判定する
 
-`--anneal on`（既定）と `--repair-link-risk` または `--repair-link` を組み合わせると、
+`--anneal on` の通常の最適化では、
 初期解に加え、温度判定・既知のコンパイル結果などを通った各近傍を、現在解に採用する前に検査します。
 同じグループ内の定義重複と、グループをまたぐ外部シンボルの重複をメモリ上で調べます。
 VC++ の `--checker compiler` でも、この組み合わせならClangを使わず、ソースと解決できたヘッダーの字句解析結果を実行中に再利用します。
@@ -855,7 +866,7 @@ python -m jumbo_helper --config jumbo_config.json --checker compiler --optimize 
 同じグループ数でも、並びや組み合わせが違えば別の候補です。最後の実リンクが採用案と一致するときはその結果を再利用します。
 探索中の候補の実ビルド時間は探索時間に含まれます。`--anneal off` では従来の後処理を使います。
 
-利用側プロジェクトがない場合は上のコマンドから `--repair-link` を外せます。その場合は簡易検査とコンパイルまでの確認です。
+利用側プロジェクトがない場合は上のコマンドの `--repair-link` を `--compile-only` に置き換えます。`--repair-link-risk` は残すことで、簡易検査とコンパイルまで確認できます。
 マクロ展開や未解決の include などは簡易検査で見落としや誤棄却がありえます。
 結果JSONの `stats.link_screen` に検査回数（初期解・再確認を含む）、棄却回数、グループ内の重複による棄却回数（build_rejections）、検査秒数、グループ走査回数、実ビルド失敗候補数を保存します。
 探索中に実ビルドした候補と段階別結果は `search_link_attempts` に保存します。

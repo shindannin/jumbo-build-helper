@@ -120,7 +120,7 @@ class ToolchainTests(unittest.TestCase):
                 'working_directory':'work','compiler':{'kind':kind,'executable':executable,'flags':flags},
                 'analyzer':['this-clang-does-not-exist']}))
             result_path=root/'result'/'result.json';export=root/'jumbo';log=root/'failures.jsonl';before=Path.cwd()
-            argv=['helper','--config',str(config),'--checker','compiler','--optimize','--jobs','8',
+            argv=['helper','--config',str(config),'--checker','compiler','--optimize','--compile-only','--jobs','8',
                   '--iterations','2000','--search-seconds','1','--output-dir',str(export),
                   '--failure-log',str(log),'--result-file',str(result_path)]
             with patch.object(sys,'argv',argv), patch('jumbo_helper.__main__.Checker',side_effect=AssertionError('Clang must not be used')):
@@ -133,7 +133,7 @@ class ToolchainTests(unittest.TestCase):
             self.assertEqual(result['false_pass_count'],0)
             self.assertFalse(log.exists())
             resumed_path=root/'resumed.json'
-            resume_argv=['helper','--config',str(config),'--checker','compiler','--optimize','--jobs','8',
+            resume_argv=['helper','--config',str(config),'--checker','compiler','--optimize','--compile-only','--jobs','8',
                          '--resume',str(result_path),'--anneal','off','--result-file',str(resumed_path)]
             with patch.object(sys,'argv',resume_argv):
                 self.assertEqual(main(),0)
@@ -143,7 +143,7 @@ class ToolchainTests(unittest.TestCase):
             self.assertEqual(resumed['compile_calls'],2)
             self.assertEqual(resumed['best_groups'],result['best_groups'])
             greedy_path=root/'greedy.json'
-            greedy_argv=['helper','--config',str(config),'--checker','compiler','--optimize','--jobs','8',
+            greedy_argv=['helper','--config',str(config),'--checker','compiler','--optimize','--compile-only','--jobs','8',
                          '--initializer','greedy','--anneal','off','--result-file',str(greedy_path)]
             with patch.object(sys,'argv',greedy_argv):
                 self.assertEqual(main(),0)
@@ -170,7 +170,7 @@ class ToolchainTests(unittest.TestCase):
             compatible_data=json.loads(config.read_text());compatible_data['sources']=['a.cpp','c.cpp']
             compatible.write_text(json.dumps(compatible_data))
             one_path=root/'one-compile.json'
-            one_argv=['helper','--config',str(compatible),'--checker','compiler','--optimize',
+            one_argv=['helper','--config',str(compatible),'--checker','compiler','--optimize','--compile-only',
                       '--initializer','split','--result-file',str(one_path)]
             with patch.object(sys,'argv',one_argv):self.assertEqual(main(),0)
             one=json.loads(one_path.read_text(encoding='utf-8'))

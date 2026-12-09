@@ -60,7 +60,7 @@ class RejectionAuditTests(unittest.TestCase):
             config.write_text(json.dumps({'sources':['0.cpp','1.cpp'],'analyzer':[compiler],
                 'compiler':{'kind':'clang','executable':compiler}}))
             result_file=root/'result.json';audit_file=root/'audit.jsonl'
-            argv=['helper','--config',str(config),'--optimize','--iterations','100',
+            argv=['helper','--config',str(config),'--optimize','--compile-only','--iterations','100',
                   '--audit-rejections','1','--audit-log',str(audit_file),'--log-file',str(root/'run.log'),
                   '--result-file',str(result_file)]
             with patch.object(sys,'argv',argv),patch('jumbo_helper.__main__.FastChecker',RejectingChecker):

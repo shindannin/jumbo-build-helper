@@ -29,6 +29,40 @@ def project(root, name, kind, files):
 
 @unittest.skipUnless(os.name == 'nt' and shutil.which("msbuild"), "requires MSBuild and VS C++ tools")
 class FinalBuildTests(unittest.TestCase):
+    def test_default_stops_on_unresolved_consumer_symbol(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            lib, app = root/'lib', root/'app'
+            lib.mkdir()
+            app.mkdir()
+            source = lib/'a.cpp'
+            source.write_text('int present(){return 1;}')
+            (app/'main.cpp').write_text('int present(); int missing(); int main(){return present()+missing();}')
+            config = root/'config.json'
+            config.write_text(json.dumps({
+                'sources': [str(source)], 'compiler': {'kind':'msvc'},
+                'final_build': {'project': str(project(root, 'lib', 'StaticLibrary', ['a.cpp'])),
+                                'consumer': str(project(root, 'app', 'Application', ['main.cpp']))},
+            }))
+            output, log, result = root/'jumbo', root/'run.log', root/'result.json'
+            with patch.object(sys, 'argv', ['jbh','--config',str(config),'--checker','compiler','--optimize',
+                              '--output-dir',str(output),'--result-file',str(result),'--log-file',str(log)]), \
+                    contextlib.redirect_stderr(io.StringIO()):
+                self.assertEqual(main(), 2)
+            data = json.loads(result.read_text(encoding='utf-8'))
+            self.assertTrue(data['compile_verified'])
+            self.assertFalse(data['verified'])
+            self.assertEqual(data['export_skipped'], 'final_build_failed')
+            self.assertFalse(output.exists())
+            [attempt] = data['final_build']['attempts']
+            self.assertTrue(attempt['stages'][0]['verified'])
+            self.assertEqual(attempt['stages'][-1]['stage'], 'consumer')
+            self.assertFalse(attempt['stages'][-1]['verified'])
+            self.assertFalse(attempt['stages'][-1]['duplicates'])
+            recorded = log.read_text(encoding='utf-8')
+            self.assertIn('LNK2019', recorded)
+            self.assertRegex(recorded, r'SKIPPED step \d+/\d+ Repairing duplicate link symbols')
+
     def test_fresh_split_repairs_shader_definitions_without_saved_files(self):
         import subprocess
         with tempfile.TemporaryDirectory(prefix='jbh fresh ') as tmp:
@@ -69,7 +103,7 @@ class FinalBuildTests(unittest.TestCase):
                     before = proj.read_bytes()
                     output, log, result = root/mode, root/(mode+'.log'), root/(mode+'.json')
                     repair = (['--repair-link','--repair-link-risk','--iterations','8'] if mode == 'anneal'
-                              else ['--repair-link-fast','--anneal','off'])
+                              else ['--anneal','off'])
                     with patch.object(sys,'argv',['jbh','--config',str(cfg),'--checker','compiler','--optimize',
                             '--initializer','split','--jobs','8',*repair,
                             '--output-dir',str(output),'--result-file',str(result),'--log-file',str(log)]):
@@ -81,6 +115,10 @@ class FinalBuildTests(unittest.TestCase):
                                      ['original','definition-sources'])
                     final = data['final_build']['attempts'][-1]['stages'][-1]
                     self.assertTrue(final['verified'] and final['linked_library'])
+                    self.assertIn('PHASE Repairing duplicate link symbols', log.read_text(encoding='utf-8'))
+                    if mode == 'plain':
+                        self.assertIn('[step 6/8] PHASE Repairing duplicate link symbols', log.read_text(encoding='utf-8'))
+                        self.assertTrue(data['configuration']['final_build']['fast_repair'])
                     subprocess.run([final['target']], check=True)
                     self.assertEqual(before, proj.read_bytes())
                     if mode != 'plain':
@@ -225,7 +263,7 @@ class FinalBuildTests(unittest.TestCase):
                     '--jobs','2','--resume',str(previous),'--log-file',str(log),'--result-file',str(result)]
             # Also resume the corrected manifest while the project still lists the old wrappers.
             for mode, extra in [('imported',['--link-log',str(build_log),'--repair-link-risk']),
-                                ('live',['--repair-link']), ('resumed',['--repair-link-fast'])]:
+                                ('live',['--repair-link']), ('resumed',[])]:
                 with self.subTest(mode=mode), contextlib.redirect_stderr(io.StringIO()):
                     out = root/mode
                     command = base.copy()
@@ -244,6 +282,7 @@ class FinalBuildTests(unittest.TestCase):
                         self.assertEqual({m['symbol'] for m in matches}, {'A::B::C::Surface'})
                     if mode == 'resumed':
                         self.assertEqual(len(data['final_build']['attempts']), 1)
+                        self.assertIn('LINK REPAIR unnecessary', log.read_text(encoding='utf-8'))
                         self.assertEqual(manifest['replaced_jumbo_groups'][str(lib/old[0])], src[0])
                     stages = data['final_build']['attempts'][data['final_build']['selected_attempt']]['stages']
                     self.assertEqual(stages[-1]['stage'], 'consumer')
@@ -392,7 +431,7 @@ class StandaloneTests(unittest.TestCase):
                 (root/f).write_text('#if __INCLUDE_LEVEL__ != 0\n#error must compile original source\n#endif\n')
             config=root/'config.json'
             config.write_text(json.dumps({'sources':files,'standalone_sources':files,'compiler':{'kind':'clang','executable':binary}}))
-            argv=['jbh','--config',str(config),'--checker','compiler','--optimize','--initializer','split',
+            argv=['jbh','--config',str(config),'--checker','compiler','--optimize','--compile-only','--initializer','split',
                   '--anneal','off','--output-dir',str(root/'output'),'--result-file',str(root/'result.json'),
                   '--log-file',str(root/'run.log')]
             with contextlib.redirect_stderr(io.StringIO()),patch.object(sys,'argv',argv):

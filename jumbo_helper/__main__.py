@@ -32,6 +32,9 @@ from .final_build import build_config, verify_partition, write_targets
 from .initial_checks import use_initial_checks
 
 
+LINK_REPAIR_STEP = 'Repairing duplicate link symbols'
+
+
 def run_steps(args, precheck):
     steps = ['Reading configuration']
     if args.repair_link and not args.resume:
@@ -53,6 +56,8 @@ def run_steps(args, precheck):
             steps.append('Checking and repairing link risks')
         if args.final_build or args.repair_link:
             steps.append('Building library and consumer')
+        if args.repair_link:
+            steps.append(LINK_REPAIR_STEP)
         if args.explain_conflicts:
             steps.append('Collecting conflict details')
         if args.audit_rejections:
@@ -92,13 +97,15 @@ def main() -> int:
             raise ValueError('--audit-log must differ from other inputs and logs')
         if not args.print_config:progress=ProgressLog(args.log_file,args.progress_interval,args.console,workers=args.jobs,link_report=(args.final_build or args.repair_link or args.repair_link_risk))
         precheck=use_initial_checks(args.initial_check,args.initializer,args.checker=='compiler',args.resume is not None)
+        steps = run_steps(args, precheck)
         if progress:
-            progress.set_plan(run_steps(args, precheck))
+            progress.set_plan(steps)
         if args.output_dir and args.output_dir.exists():
             raise ValueError('output directory already exists: '+str(args.output_dir))
         config = json.loads(args.config.read_text(encoding='utf-8-sig'))
         if not isinstance(config,dict):raise ValueError('config must be a JSON object')
         base = args.config.resolve().parent
+        final_options=build_config(config.get('final_build'),base) if args.final_build or args.repair_link else None
         source_names=arguments(config['sources'],'sources')
         sources = {name: (base / name).resolve() for name in source_names}
         if len(set(sources.values()))!=len(source_names):raise ValueError('sources must be distinct')
@@ -130,7 +137,6 @@ def main() -> int:
             raise ValueError('standalone sources must be listed in sources')
         if pinned and not (args.optimize or args.print_config):
             raise ValueError('standalone sources require --optimize')
-        final_options=build_config(config.get('final_build'),base) if args.final_build or args.repair_link else None
         if final_options:
             final_options['jobs'] = args.jobs
             final_options['fast_repair'] = args.repair_link_fast
@@ -157,7 +163,8 @@ def main() -> int:
                   'timeout_seconds':timeout,'start_temperature':args.start_temperature,'end_temperature':args.end_temperature}
         if final_options:
             settings['verification_scope']='configured_vcxproj_lib_and_consumer_link'
-        settings.update(standalone_sources=sorted(map(str,pinned)),final_build=final_options,repair_link=args.repair_link)
+        settings.update(standalone_sources=sorted(map(str,pinned)),final_build=final_options,repair_link=args.repair_link,
+                        steps=steps)
         settings['repair_link_risk']=args.repair_link_risk
         settings['resume']=str(args.resume) if args.resume else None
         settings['link_log']=str(args.link_log) if args.link_log else None
@@ -306,7 +313,10 @@ def main() -> int:
                     progress.write('FINAL BUILD reusing matching last successful consumer link')
                 else:
                     report,winner=verify_partition(result['best_groups'],result['standalone_sources'],
-                                                   final_options,args.repair_link,progress)
+                                                   final_options,args.repair_link,progress,
+                                                   on_repair=lambda: progress.enter_step(LINK_REPAIR_STEP))
+                if args.repair_link and report['verified'] and len(report['attempts']) == 1:
+                    progress.write('LINK REPAIR unnecessary: the partition passed its first library and consumer build')
                 result['final_build']=report
                 result.setdefault('search_best_groups', result['best_groups'])
                 if winner:

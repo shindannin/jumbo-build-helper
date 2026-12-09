@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.10.0 — link verification and repair by default
+
+- An ordinary `--optimize` run builds the configured static library and its EXE/DLL consumer. A duplicate-symbol failure starts a numbered repair step before export.
+- Set `final_build.project` and `final_build.consumer` in the config. Existing compile-only workflows can use `--compile-only`. The VC++ example includes both projects.
+
 ## 0.7.0 — final VC++ library and consumer verification
 
 - Rebuild the selected VC++ static library and link its designated consumer with generated MSBuild targets.

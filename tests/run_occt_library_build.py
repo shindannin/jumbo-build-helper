@@ -42,7 +42,7 @@ def main():
         config.write_text(json.dumps({'sources':list(map(str,paths)),'compiler':{'kind':'clang',
                                      'executable':compiler,'flags':flags},'timeout_seconds':300}))
         cmd = [sys.executable,'-m','jumbo_helper','--config',str(config),'--checker','compiler',
-               '--optimize','--initializer','split','--anneal','on','--search-seconds','3','--jobs','8',
+               '--optimize','--compile-only','--initializer','split','--anneal','on','--search-seconds','3','--jobs','8',
                '--result-file',str(directory/'result.json'),'--output-dir',str(directory/'export'),
                '--log-file',str(directory/'run.log'),'--failure-log',str(directory/'failures.jsonl')]
         with (directory/'console.log').open('w') as log:

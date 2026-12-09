@@ -205,7 +205,7 @@ class ProgressTests(unittest.TestCase):
             def compile(*args):
                 time.sleep(.08)
                 return Compilation(status,.08,'error C2065: missing_name' if status=='fail' else 'compiler warning example')
-            argv=['helper','--config',str(config),'--checker','compiler','--optimize',
+            argv=['helper','--config',str(config),'--checker','compiler','--optimize','--compile-only',
                   '--log-file',str(log),'--progress-interval','.02']
             with patch.object(sys,'argv',argv), patch('jumbo_helper.verification.compile_group',side_effect=compile), contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
                 code=main()

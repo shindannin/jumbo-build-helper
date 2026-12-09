@@ -56,7 +56,7 @@ def main():
     else:
         print(f'Initial verification alone takes at least {math.ceil(args.files/args.jobs)*args.delay:g}s. Not a performance measurement.',flush=True)
     print(f'Log: {output/"run.log"}\nResult: {output/"result.json"}',flush=True)
-    sys.argv=['jumbo_helper','--config',str(config),'--checker','compiler','--optimize','--jobs',str(args.jobs),
+    sys.argv=['jumbo_helper','--config',str(config),'--checker','compiler','--optimize','--compile-only','--jobs',str(args.jobs),
               '--initializer',args.initializer,'--anneal',args.anneal,
               '--search-seconds',str(args.search_seconds),'--iterations','1000000000',
               '--console',args.console,'--progress-interval','1',

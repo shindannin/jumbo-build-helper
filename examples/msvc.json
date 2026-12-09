@@ -23,5 +23,11 @@
     "warnings_as_errors": false,
     "macro_redefinition": "error"
   },
+  "final_build": {
+    "project": "vc/Core.vcxproj",
+    "consumer": "vc/App.vcxproj",
+    "configuration": "Release",
+    "platform": "x64"
+  },
   "timeout_seconds": 120
 }

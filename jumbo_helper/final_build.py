@@ -19,18 +19,24 @@ from .link_origin import definition_owners, locate_sources
 
 
 def build_config(raw, base):
+    if raw is None:
+        raw = {}
     if not isinstance(raw, dict):
         raise ValueError("final_build must be an object")
     options = {}
-    for name in ("project", "consumer"):
-        if not isinstance(raw.get(name), str):
-            raise ValueError("final_build requires project (.vcxproj) and consumer (.vcxproj)")
+    roles = {"project": "static library .vcxproj", "consumer": "EXE/DLL .vcxproj that links the library"}
+    missing = [f"final_build.{key} ({role})" for key, role in roles.items()
+               if not isinstance(raw.get(key), str) or not raw[key].strip()]
+    if missing:
+        raise ValueError("link verification requires " + " and ".join(missing) +
+                         " in the config JSON. Use --compile-only for compilation alone.")
+    for name in roles:
         path = (base / raw[name]).resolve()
         if path.suffix.lower() != ".vcxproj" or not path.is_file():
             raise ValueError(f"invalid final_build.{name}: {path}")
         options[name] = str(path)
     if options["project"] == options["consumer"]:
-        raise ValueError("consumer must be the EXE/DLL project using the library")
+        raise ValueError("final_build.consumer must be the EXE/DLL project that links the library in final_build.project")
     for name, default in (("configuration", "Release"), ("platform", "x64"), ("msbuild", "MSBuild.exe")):
         value = raw.get(name, default)
         if not isinstance(value, str) or not value.strip():
@@ -306,7 +312,7 @@ def attempt(groups, direct, options, directory, progress):
     return stages
 
 
-def fast_repair(groups, pinned, options, progress, directory):
+def fast_repair(groups, pinned, options, progress, directory, on_repair=None):
     attempts = []
     tested = set()
     matches = []
@@ -330,6 +336,8 @@ def fast_repair(groups, pinned, options, progress, directory):
     first = check("original", set())
     last = first
     if not last["stages"][-1]["verified"] and last["stages"][-1]["duplicates"] and not last["stages"][-1].get("repair_blocked"):
+        if on_repair:
+            on_repair()
         implicated, matches = locate_sources(groups, first["stages"][-1]["duplicates"],
                                                options.get("include_dirs", ()), progress, options.get("jobs", 1))
         owners = definition_owners(matches)
@@ -363,7 +371,7 @@ def fast_repair(groups, pinned, options, progress, directory):
                 source_matches=matches, attempts=attempts), winner
 
 
-def verify_partition(groups, pinned, options, repair, progress):
+def verify_partition(groups, pinned, options, repair, progress, *, on_repair=None):
     """Explore diagnosed sides, retaining the smallest successful tested plan."""
     groups=[list(g) for g in groups]
     if repair:
@@ -377,7 +385,7 @@ def verify_partition(groups, pinned, options, repair, progress):
     duplicate_seen=False
     with tempfile.TemporaryDirectory(prefix="jbh-final-") as tmp:
         if repair and options.get("fast_repair"):
-            return fast_repair(groups, pinned, options, progress, Path(tmp))
+            return fast_repair(groups, pinned, options, progress, Path(tmp), on_repair)
         while queue:
             # Splitting a group into originals cannot reduce the unit count.
             _, _, split = heappop(queue)
@@ -398,10 +406,12 @@ def verify_partition(groups, pinned, options, repair, progress):
                 selected=len(attempts)-1
                 break
             diagnostics=stages[-1]["duplicates"]
-            duplicate_seen |= bool(diagnostics)
             if not repair or not diagnostics or stages[-1].get("repair_blocked"):
                 continue
+            duplicate_seen = True
             if not split:
+                if on_repair:
+                    on_repair()
                 _, matches = locate_sources(groups, diagnostics, options.get("include_dirs", ()),
                                             progress, options.get("jobs", 1))
                 owners = definition_owners(matches) - direct

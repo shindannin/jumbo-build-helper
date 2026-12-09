@@ -173,7 +173,7 @@ class LinkRiskTests(unittest.TestCase):
             (root / "config.json").write_text(json.dumps({"sources": names, "working_directory": ".",
                 "compiler": {"kind": "clang", "flags": ["-I", "include"]}}))
             cmd = [sys.executable, "-m", "jumbo_helper", "--config", str(root / "config.json"),
-                   "--checker", "compiler", "--optimize", "--initializer", "split", "--anneal", "off",
+                   "--checker", "compiler", "--optimize", "--compile-only", "--initializer", "split", "--anneal", "off",
                    "--jobs", "1", "--repair-link-risk", "--result-file", str(root / "result.json"),
                    "--output-dir", str(root / "export"), "--log-file", str(root / "log")]
             proc = subprocess.run(cmd, capture_output=True)

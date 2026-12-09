@@ -22,7 +22,10 @@ def parse_args(argv=None):
 
     add = parser.add_argument_group("Common options").add_argument
     add("--config", type=Path, required=True, help="JSON analyzer/compiler argv; paths resolved from this file")
-    add("--optimize", action="store_true", help="anneal group count; verify improvements with configured compiler")
+    add("--optimize", action="store_true",
+        help="optimize groups, verify the library and consumer link, and repair duplicate symbols (requires final_build.project and final_build.consumer)")
+    add("--compile-only", action="store_true",
+        help="verify groups with the configured compiler and skip the final library and consumer build")
     add('--checker', choices=['indexed','compiler'], default='indexed', help='indexed: Clang preparation and fast checks; compiler: no Clang, real verification only')
     add('--initializer',choices=['single','greedy','bisect','split'],default='single',help='initial partition: unchanged, contiguous greedy, exponential/binary probes, or recursive split and adjacent merges')
     add('--anneal',choices=['on','off'],default='on',help='run simulated annealing after initialization (default: on)')
@@ -70,11 +73,11 @@ def parse_args(argv=None):
     add('--repair-link-risk', action='store_true', help='screen and repair cross-group symbol risks after optimization')
     add('--link-log', type=Path, metavar='BUILD_LOG',
         help='locate standalone definitions using this linker log and its matching --resume partition; implies link repair')
-    add('--final-build', action='store_true', help='rebuild the configured VC++ library and consumer')
+    add('--final-build', action='store_true', help='verify the configured VC++ library and consumer without automatic repair')
     add('--repair-link', action='store_true', help='verify final build and retry duplicate-symbol failures with original sources')
 
     add('--repair-link-fast', action='store_true',
-        help='verify only the final partition, reuse consumer objects and stop at the first link-valid repair')
+        help='default for --optimize: verify the final partition, reuse consumer objects and stop at the first link-valid repair')
 
     add = advanced_group("Configured-group checks and compatibility")
     add("--compare", action="store_true", help="also compile each group and report agreement")
@@ -83,11 +86,15 @@ def parse_args(argv=None):
     add("--fast", action="store_true", help="compatibility flag: fast scoring is already the default after Clang preparation")
 
     args = parser.parse_args(argv)
-    if args.link_log:
-        if not args.resume:
-            parser.error('--link-log requires --resume with the partition that produced the log')
-        if not args.repair_link:
-            args.repair_link_fast = True
+    if args.link_log and not args.resume:
+        parser.error('--link-log requires --resume with the partition that produced the log')
+    if args.compile_only:
+        if args.final_build or args.repair_link or args.repair_link_fast or args.link_log:
+            parser.error('--compile-only conflicts with --final-build, --repair-link, --repair-link-fast and --link-log')
+        if not (args.optimize or args.print_config):
+            parser.error('--compile-only requires --optimize or --print-config')
+    elif not args.repair_link and (args.link_log or (args.optimize and not args.final_build)):
+        args.repair_link_fast = True
     if args.repair_link_fast:
         args.repair_link = True
     if (args.final_build or args.repair_link or args.standalone) and not (args.optimize or args.print_config):

@@ -96,7 +96,7 @@ def main():
             (directory / "config.json").write_text(json.dumps(config))
             t = monotonic()
             with (directory / "console.log").open("w") as log:
-                proc = subprocess.run([sys.executable, "-m", "jumbo_helper", "--optimize", "--checker", "compiler",
+                proc = subprocess.run([sys.executable, "-m", "jumbo_helper", "--optimize", "--compile-only", "--checker", "compiler",
                                        "--initializer", "split", "--jobs", "8", "--search-seconds", "1",
                                        "--config", str(directory / "config.json"), "--output-dir", str(unit_dir),
                                        "--result-file", str(directory / "result.json"), "--log-file", str(directory / "run.log"),
