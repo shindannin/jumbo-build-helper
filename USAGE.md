@@ -727,9 +727,15 @@ python -m jumbo_helper.link_risk out/jumbo/manifest.json --link-log build.log -I
 
 ### 焼きなましを省いて実リンクで速く確認する
 
+初めて実行する場合も、元 .cpp から分割を作り直す場合も、次の1コマンドで split から実リンク修復まで行えます。入力は設定JSONと現在のソース、ライブラリと利用側の VC++ プロジェクトです。過去の manifest や build.log は不要です。
+
 ```bat
 python -m jumbo_helper --config jumbo_config.json --checker compiler --optimize --initializer split --anneal off --jobs 8 --repair-link-fast --result-file out/fast-result.json --output-dir out/fast-jumbo
 ```
+
+`--resume` を省いた `--repair-link-fast`・`--repair-link` では、最初に一度だけ MSBuild で対象構成・プラットフォームの有効な `ClCompile` を列挙します。この工程はコンパイラを起動しません。`.props` から取り込んだ項目も対象です。旧ジャンボを検出した場合は、そこから元 .cpp とビルド設定の対応を復元し、今回の分割は設定の `sources` から新しく作ります。ログの `LINK INPUT existing jumbo` で認識したファイルを確認できます。
+
+自動認識の対象は `jumbo_0030.cpp` や `Jumbo0038.cpp` のような番号付きファイルで、内容が設定済みの元ソースへの `#include "..."` とコメント・空行だけのものです。include 先は絶対パスか旧ジャンボからの相対パスで指定できます。対象ソースと別のコードや条件付き include が混在する場合は、取り除くと動作が変わり得るため、ファイル名と行を表示して止まります。元 .cpp が「ビルドから除外」の場合やプロジェクト項目から削除済みの場合の扱いは、上の表のとおりです。
 
 `final_build.project` と `final_build.consumer` を設定する。ライブラリは候補ごとに Rebuild する。利用側には Build を使い、MSBuild の依存追跡で再利用できる .obj を残す。試行専用のリンク追跡と `/INCREMENTAL:NO` で今回のライブラリを使った実リンクの証拠と成果物を確認する。初回やソース・依存関係が変わった場合は利用側のコンパイルも発生する。
 

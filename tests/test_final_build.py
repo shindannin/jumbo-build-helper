@@ -29,6 +29,65 @@ def project(root, name, kind, files):
 
 @unittest.skipUnless(os.name == 'nt' and shutil.which("msbuild"), "requires MSBuild and VS C++ tools")
 class FinalBuildTests(unittest.TestCase):
+    def test_fresh_split_repairs_shader_definitions_without_saved_files(self):
+        import subprocess
+        with tempfile.TemporaryDirectory(prefix='jbh fresh ') as tmp:
+            root = Path(tmp)
+            lib, app = root/'lib', root/'app'
+            lib.mkdir()
+            app.mkdir()
+            (lib/'shader.h').write_text('#pragma once\nnamespace A { namespace B { extern const char Shader[]; } }')
+            names = ['left.cpp', 'red.cpp', 'blue.cpp', 'right.cpp']
+            for name in ('red', 'blue'):
+                (lib/f'{name}.cpp').write_text(f'#include "shader.h"\nconst char A::B::Shader[]="{name}";')
+            (lib/'left.cpp').write_text('int left(){return 1;}')
+            (lib/'right.cpp').write_text('int right(){return 2;}')
+            (lib/'Jumbo0999.cpp').write_text('int outside(){return 4;}')
+            (app/'main.cpp').write_text('int left(); int right(); int outside(); int main(){return left()+right()+outside()-7;}')
+            consumer = project(root,'app','Application',['main.cpp'])
+            proj = project(root,'lib','StaticLibrary',[*names,'Jumbo0999.cpp'])
+            sources = [str(lib/name) for name in names]
+            cfg = root/'config.json'
+            cfg.write_text(json.dumps(dict(sources=sources,compiler={'kind':'msvc'},
+                    final_build={'project':str(proj),'consumer':str(consumer)})))
+            for mode in ('plain', 'integrated', 'anneal'):
+                with self.subTest(mode=mode), contextlib.redirect_stderr(io.StringIO()):
+                    if mode == 'integrated':
+                        # The configured platform already uses two old wrappers from an imported .props.
+                        for file, members in [('Jumbo0030.cpp',names[:2]), ('jumbo_0038.cpp',names[2:])]:
+                            (lib/file).write_text(''.join(f'#include "{p}"\n' for p in members))
+                        (lib/'jumbo_0099.cpp').write_text('#include "red.cpp"')
+                        (lib/'old.props').write_text('<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">'
+                                '<ItemGroup Condition="\'$(Configuration)\'==\'Release\'"><ClCompile Include="Jumbo0030.cpp"/>'
+                                '<ClCompile Include="jumbo_0038.cpp"/><ClCompile Include="jumbo_0099.cpp">'
+                                '<ExcludedFromBuild>true</ExcludedFromBuild></ClCompile></ItemGroup></Project>')
+                        xml = proj.read_text().replace('<ClCompile Include="red.cpp"/>','')
+                        xml = xml.replace('<ClCompile Include="blue.cpp"/>','<ClCompile Include="blue.cpp">'
+                                          '<ExcludedFromBuild>true</ExcludedFromBuild></ClCompile>')
+                        xml = xml.replace('</Project>','<Import Project="old.props"/></Project>')
+                        proj.write_text(xml)
+                    before = proj.read_bytes()
+                    output, log, result = root/mode, root/(mode+'.log'), root/(mode+'.json')
+                    repair = (['--repair-link','--repair-link-risk','--iterations','8'] if mode == 'anneal'
+                              else ['--repair-link-fast','--anneal','off'])
+                    with patch.object(sys,'argv',['jbh','--config',str(cfg),'--checker','compiler','--optimize',
+                            '--initializer','split','--jobs','8',*repair,
+                            '--output-dir',str(output),'--result-file',str(result),'--log-file',str(log)]):
+                        self.assertEqual(main(), 0, log.read_text(encoding='utf-8')[-8000:])
+                    data = json.loads(result.read_text(encoding='utf-8'))
+                    self.assertEqual(data['initial_group_count'], 4)
+                    self.assertEqual(set(data['standalone_sources']), {str(lib/'red.cpp'),str(lib/'blue.cpp')})
+                    self.assertEqual([a.get('strategy','original') for a in data['final_build']['attempts']],
+                                     ['original','definition-sources'])
+                    final = data['final_build']['attempts'][-1]['stages'][-1]
+                    self.assertTrue(final['verified'] and final['linked_library'])
+                    subprocess.run([final['target']], check=True)
+                    self.assertEqual(before, proj.read_bytes())
+                    if mode != 'plain':
+                        manifest = json.loads((output/'manifest.json').read_text(encoding='utf-8'))
+                        self.assertEqual(manifest['replaced_jumbo_groups'],
+                                         {str(lib/'Jumbo0030.cpp'):sources[:2], str(lib/'jumbo_0038.cpp'):sources[2:]})
+
     def test_fast_repair_with_header_macro_and_irreparable_definitions(self):
         from jumbo_helper.final_build import verify_partition
         from jumbo_helper.progress import ProgressLog

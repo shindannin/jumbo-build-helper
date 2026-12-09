@@ -5,6 +5,9 @@ import re
 from pathlib import Path
 
 
+JUMBO_SOURCE_NAME = re.compile(r'jumbo_?(\d+)\.(?:cpp|cc|cxx)', re.I)
+
+
 def validate_partition(groups, paths):
     if not isinstance(groups, (list, tuple)) or not groups:
         raise ValueError('initial partition must contain nonempty groups')
@@ -89,13 +92,12 @@ def read_plan(filename, paths=None, *, for_repair=False):
         names = data.get('jumbo_files', [])
     if not isinstance(names, list) or (names and len(names) != len(wrapped)):
         raise ValueError('resume jumbo file list does not match group membership')
-    wrapper_name = re.compile(r'jumbo_?(\d+)\.(?:cpp|cc|cxx)', re.I)
     if names:
         for i, name in zip(wrapped, names):
             if not isinstance(name, str):
                 raise ValueError('invalid wrapper path in resume data')
             path = (filename.parent / name).resolve()
-            match = wrapper_name.fullmatch(path.name)
+            match = JUMBO_SOURCE_NAME.fullmatch(path.name)
             if not match or path in originals or int(match[1]) in numbers:
                 raise ValueError(f'ambiguous jumbo input in resume data: {name}')
             numbers[int(match[1])] = i
@@ -108,7 +110,7 @@ def read_plan(filename, paths=None, *, for_repair=False):
         raise ValueError('invalid replaced_jumbo_groups in resume data')
     for name, members in previous.items():
         path = Path(name)
-        if not path.is_absolute() or not wrapper_name.fullmatch(path.name) or path.resolve() in originals:
+        if not path.is_absolute() or not JUMBO_SOURCE_NAME.fullmatch(path.name) or path.resolve() in originals:
             raise ValueError(f'invalid previous jumbo path: {name}')
         if not isinstance(members, list) or not members or not all(isinstance(p, str) and
                 Path(p).is_absolute() and Path(p).resolve() in originals for p in members):

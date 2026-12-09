@@ -9,12 +9,13 @@ import subprocess
 import sys
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from jumbo_helper.diagnostics import link_code, read_duplicate_log
 from jumbo_helper.final_build import standalone_archive_warning
 from jumbo_helper.link_origin import diagnostic_symbol, repair_from_log
 from jumbo_helper.link_risk import CandidateLinkScreen, main
+from jumbo_helper.project_inputs import wrapper_groups
 from jumbo_helper.resume import read_plan
 
 
@@ -22,6 +23,28 @@ CXX = shutil.which('g++') or shutil.which('g++-13') or shutil.which('clang++')
 
 
 class ShaderLogTests(unittest.TestCase):
+    def test_discovery_only_replaces_complete_unambiguous_wrappers(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            a, b = root/'a.cpp', root/'b.cpp'
+            a.touch()
+            b.touch()
+            wrapper, other = root/'jumbo_0000.cpp', root/'Jumbo0038.cpp'
+            wrapper.write_text('/* old build\n#include "b.cpp" */\n # include "a.cpp" // member\n')
+            other.write_text('#include "outside.cpp"\n')
+            self.assertEqual(wrapper_groups([wrapper,other],[a,b],Mock()), {str(wrapper):[str(a)]})
+            for extra in ('#include "outside.cpp"', '#ifdef EXTRA\n#endif', 'int registration;'):
+                with self.subTest(extra=extra):
+                    wrapper.write_text('#include "a.cpp"\n'+extra)
+                    with self.assertRaisesRegex(ValueError,'jumbo_0000.cpp:2'):
+                        wrapper_groups([wrapper],[a,b],Mock())
+            wrapper.write_text('#include "a.cpp"')
+            other.write_text('#include "a.cpp"')
+            with self.assertRaisesRegex(ValueError,'occurs more than once'):
+                wrapper_groups([wrapper,other],[a,b],Mock())
+            # A configured original can itself have a jumbo-looking filename.
+            self.assertEqual(wrapper_groups([wrapper],[wrapper,a],Mock()), {})
+
     def test_named_archive_warnings_only_between_two_direct_members(self):
         members = {'red.obj','blue shader.obj'}
         self.assertTrue(standalone_archive_warning(

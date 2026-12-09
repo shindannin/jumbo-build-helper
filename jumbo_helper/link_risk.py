@@ -61,12 +61,16 @@ def function_signature(text):
     return match["name"] + "(" + ", ".join(params) + ")", set(match["spec"].split())
 
 
-def file_events(path, *, build_names=False):
+def read_source_text(path):
     data = path.read_bytes()
     try:
-        text = data.decode("utf-8-sig")
+        return data.decode("utf-8-sig")
     except UnicodeDecodeError:
-        text = data.decode("cp932", errors="replace")
+        return data.decode("cp932", errors="replace")
+
+
+def file_events(path, *, build_names=False):
+    text = read_source_text(path)
     scopes = []
     words = []
     word_lines = []

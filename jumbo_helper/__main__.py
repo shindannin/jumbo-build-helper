@@ -24,6 +24,7 @@ from .link_risk import CandidateLinkScreen, predict as predict_link_risk
 from .context_index import ContextIndex
 from .profile_cache import ProfileCache
 from .progress import ProgressLog
+from .project_inputs import discover_project_wrappers
 from .resume import read_plan
 from .link_origin import repair_from_log
 from .rejection_audit import RejectionAudit
@@ -33,6 +34,8 @@ from .initial_checks import use_initial_checks
 
 def run_steps(args, precheck):
     steps = ['Reading configuration']
+    if args.repair_link and not args.resume:
+        steps.append('Inspecting active VC++ project inputs')
     if args.link_log:
         steps.append('Locating standalone definitions from saved link log')
     if args.checker == 'indexed':
@@ -168,8 +171,12 @@ def main() -> int:
         if args.print_config:
             emit(settings);return 0
         os.chdir(directory)
-        if final_options and resume_plan:
-            final_options = {**final_options, 'previous_wrappers': resume_plan.wrappers}
+        previous_wrappers = resume_plan.wrappers if resume_plan else {}
+        if args.repair_link and not args.resume:
+            progress.enter_step('Inspecting active VC++ project inputs')
+            previous_wrappers = discover_project_wrappers(final_options, sources.values(), progress)
+        if final_options and previous_wrappers:
+            final_options = {**final_options, 'previous_wrappers': previous_wrappers}
         if args.repair_link:
             final_options["include_dirs"] = list(map(str, include_directories(command)))
         if args.link_log:
@@ -276,8 +283,8 @@ def main() -> int:
             result['compile_verified']=result['verified']
             if saved_repair:
                 result['link_log_repair'] = saved_repair
-            if resume_plan and resume_plan.wrappers:
-                result['replaced_jumbo_groups'] = resume_plan.wrappers
+            if previous_wrappers:
+                result['replaced_jumbo_groups'] = previous_wrappers
             if progress.link_report:
                 result['link_report_file'] = progress.link_report.name
             if screen is not None:
