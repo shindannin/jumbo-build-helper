@@ -24,6 +24,8 @@ C++ソースをできるだけ少ないジャンボファイル（Unity Buildの
 
 VC++でリンク検証を優先する場合は `--initializer split --anneal off --repair-link-fast` を使えます。利用側の有効なオブジェクトを再利用し、重複定義の修復は最初にリンクできた分割で終了します。設定とコマンド例は [USAGE.md](USAGE.md) にあります。
 
+すでにリンクに失敗した分割には `--resume out/jumbo/manifest.json --link-log build.log --anneal off` を使えます。リンク診断が指すジャンボ内で定義元の .cpp を探し、該当ファイルを単独コンパイルして、静的ライブラリと指定した EXE/DLL のリンクを検証します。元の .cpp を「ビルドから除外」にした VC++ プロジェクトにも対応します。[保存したリンクログから修復する手順](USAGE.md#保存したリンクログから修復する)
+
 ## クイックスタート
 
 ```sh

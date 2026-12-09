@@ -187,7 +187,7 @@ python -m jumbo_helper --config jumbo.json --checker compiler --optimize --resum
 元の100ソースの単独確認は行わない。再確認で失敗した場合は対象・診断をログに残して中断し、
 古い成功結果をそのまま信用したり、黙って単独グループへ戻したりはしない。
 
-- 入力は `verified=true` と `best_groups` を持つ結果JSON。manifestやログではない。
+- 入力は `verified=true` の結果JSON、または出力した `manifest.json`。実リンク修復時は、確認コンパイル後に最終ビルドで失敗した結果JSONや、修復候補として出力した未検証の manifest からも再確認できる。
 - 設定のソース集合と完全一致する必要がある。追加・削除・パス移動、重複・欠落はエラー。
 - グループ内のファイル順序を保持する。前回結果と出力結果は別ファイルにする。
 - コンパイラ・引数・温度・探索時間・近傍回数は今回の指定を使用する。
@@ -445,7 +445,8 @@ JSONLへ採取時の `sampled` と検証後の `checked` を追記する。
 |`--failure-log FILE`|簡易成功・実コンパイル失敗の記録。out/false-passes.jsonl|
 |`--output-dir DIR`|確認済みジャンボ.cppとmanifest.jsonを生成。未作成ディレクトリを指定|
 |`--result-file FILE`|JSON結果をファイルへ保存。親ディレクトリは自動作成。省略時stdout|
-|`--resume FILE`|前回の確認済みベストを初期解にする。最適化専用。初期グループは再コンパイル|
+|`--resume FILE`|前回の結果JSONまたは manifest から単独指定と分割を復元する。最適化専用。初期グループは再コンパイル|
+|`--link-log BUILD_LOG`|その分割のリンクログを `--resume` と共に読み、定義元を単独化して実リンクする。既定は `--repair-link-fast`|
 |`--log-file FILE`|進捗・成功／失敗・診断全文をUTF-8で追記。out/run.log|
 |`--progress-interval S`|長時間処理中の稼働状況表示間隔。10秒|
 |`--console auto\|live\|scroll`|既定auto。コンソールでは1行更新、非対話では通常ログ。scrollは常に詳細表示|
@@ -640,7 +641,7 @@ Windows の VS Developer Command Prompt で実行する。例として、エデ�
 
 | 設定JSONの項目 | 指定するファイル | 実行時のログと処理 |
 |---|---|---|
-| `final_build.project` | `Core/Core.vcxproj`（ジャンボ化したい静的ライブラリ） | `final build: project` で候補のジャンボを使って `Core.lib` を作る。ここで出た重複定義の警告 LNK4006 も検証失敗になる。 |
+| `final_build.project` | `Core/Core.vcxproj`（ジャンボ化したい静的ライブラリ） | 候補の分割で `Core.lib` を作り、アーカイバの終了コード・重複診断・成果物を確認する。 |
 | `final_build.consumer` | `Editor/Editor.vcxproj`（そのライブラリを直接リンクする EXE または DLL） | `final build: consumer` でエディタ側をリビルドし、今回作った `Core.lib` がリンクに使われたかを確認する。 |
 
 **どのプロジェクトを consumer に選ぶか。** 普段の Visual Studio ビルドで、その `.lib` を直接リンクしているアプリ、DLL、またはテスト実行ファイルの `.vcxproj` を指定する。リンク関係は利用側の既存のプロジェクト参照やリンカー設定（`.props` を含む）で用意しておく。たとえばアプリが DLL を使い、その DLL が `Core.lib` をリンクする構成なら、DLL のプロジェクトを選ぶ。利用側が複数ある場合、1回に検証できるのは指定した1件。別の利用側を確認するときは `consumer` を切り替える。
@@ -676,7 +677,7 @@ py -m jumbo_helper --config jumbo.json --checker compiler --optimize --initializ
 同プロパティを既に独自利用している構成はそのまま併用できない。ソリューション専用のプロパティはプロジェクト単体でも解決できるように設定する。
 各段階の終了コード、Lib/Linkターゲットの完了、成果物の存在、利用側が候補.libを参照した記録で確認する。
 参照確認には link.read.*.tlog または英語・日本語の /VERBOSE:LIB 検索行を使用する。
-LNK4006などの重複定義診断は終了コード0でも失敗として扱う。別プロセスのVSビルドと同時に実行しない。
+`--final-build` 単独では LNK4006 も失敗として扱う。実リンク修復時は、単独にした別々の元 .obj 同士の LNK4006 に限り、ライブラリ作成が正常終了したら警告を記録して利用側の実リンクで判定する。利用側の重複定義、/FORCE による LNK4088、ライブラリ作成自体の失敗は採用を妨げる。対象プロジェクトはこの検証と他の VS ビルドで同時に使わない。
 
 **設定やログで迷ったとき**
 
@@ -693,13 +694,44 @@ manifest.json の build_inputs がビルドする順序付き入力一覧で、�
 手動でVSに取り込む際は生成ジャンボに入った元.cppだけをビルドから外し、単独元ファイルを残す。
 --resume は前回の単独固定（自動修復で単独にしたものを含む）を引き継ぐ。
 
+### 保存したリンクログから修復する
+
+たとえば `Core.lib(jumbo_0030.obj)` と `jumbo_0038.obj` の両方に `A::B::C::Surface` が定義されていた場合、その2つのジャンボから定義元を探せます。**失敗したビルドのログ、そのときの manifest、同じ版の元ソース**を用意してください。manifest の `build_inputs` と `groups` を対応付けて調べるので、ジャンボの番号が飛んでいても使えます。
+
+VS Developer Command Prompt で次を実行します。設定JSONの `final_build.project` には静的ライブラリ、`final_build.consumer` には実際にリンクが失敗した EXE/DLL のプロジェクトを指定します。出力先には新しいディレクトリを使用します。
+
+```bat
+python -m jumbo_helper --config jumbo_config.json --checker compiler --optimize --anneal off --jobs 8 --resume out/jumbo/manifest.json --link-log build.log --result-file out/fixed-result.json --output-dir out/jumbo-fixed
+```
+
+1. MSVC の LNK2005・LNK4006、GNU ld の `multiple definition of`、LLVM lld の複数行の `duplicate symbol` から、シンボル名とオブジェクト番号を取得します。ログは UTF-8、BOM付きUTF-16、日本語CP932を読めます。LNK1169 だけの要約では対象を特定できないため、最初の重複診断を含むログを使ってください。
+2. 対象のジャンボとその include を調べます。入れ子の名前空間内の定義、`const char A::B::C::Surface[] = ...;` のような修飾名、型の別名、マクロを配列長に使う定数が対象です。ヘッダーの `extern` 宣言だけの .cpp、無名名前空間、`static`、コメントやシェーダ文字列内の同名テキストは定義元から除きます。マクロが変数名そのものを生成するなど定義を特定できない場合は、その診断が指すジャンボの元ソースをまとめて単独に戻す候補を使います。
+3. 両方の .cpp が共有ヘッダーの `extern` を読んでいて各自に実体がある場合、両方を `standalone_sources` に固定します。ほかの .cpp の先行宣言によって初めて外部定義になるケースでは、その影響を受けた定義元を優先します。新しく単独にした元 .cpp と残ったグループのコンパイルを確認してから、ライブラリと利用側を実ビルドします。
+4. `fixed-result.json` の `link_log_repair.source_matches` に完全修飾名、ジャンボ番号、元ソース、定義のファイルと行が残ります。診断から候補にした定義で外部リンケージの根拠をソースで確認できなかったものには `linkage_unconfirmed` が付きます。`unresolved_jumbo_numbers` はジャンボ全体を単独に戻した番号です。実行中はリンク報告ログの `LINK DIAGNOSTIC`、`LINK SOURCE`、`LINK IMPORT`、`LINK STAGE` で追えます。
+
+成功した分割は `out/jumbo-fixed/manifest.json` の `build_inputs` に出力されます。次回はこの manifest を `--resume` に渡せば、同じ設定JSONで単独指定を引き継げます。元 .cpp や .vcxproj の編集は不要です。実リンク修復時の一時ターゲットは、manifest のフルパスで旧ジャンボを置き換え、設定の `sources` にある元 .cpp を次のように扱います。
+
+| 対象の構成での元 .cpp の状態 | 検証時の扱い |
+|---|---|
+| `ClCompile` が1件ある | その項目の設定を使います。「ビルドから除外」の項目も今回のビルドで有効にできます。 |
+| `ClCompile` が0件で、その .cpp を含んでいた旧ジャンボが1件有効 | その旧ジャンボのコンパイル設定で項目を一時的に復元し、各入力が個別の .obj を作るようにします。修復後の manifest には再開に使う旧ジャンボと元ソースの対応も残ります。 |
+| 元の項目が重複している、または0件で引き継ぐ旧ジャンボを特定できない | 対象の元 .cpp を示して停止します。失敗時の構成・プラットフォームと旧ジャンボのパスを確認してください。 |
+
+この方法が効くのは、元 .cpp を別々のアーカイブメンバーに戻すことで、指定した利用側が重複する両方を取り込まずに済む場合です。両メンバーの別の関数を参照する場合や `/WHOLEARCHIVE` などで両方を取り込む場合、定義はリンク時に衝突します。実リンクが失敗すると `verified=false`・終了コード2となり、確認済みジャンボは出力されません。複数の EXE/DLL がある場合の確認範囲は指定した利用側ごとです。
+
+利用側をビルドできない環境では、次のコマンドでコンパイラを起動せずに定義元と分割案を確認できます。GCC/Clang のプロジェクトでも使えます。`-I` でヘッダー検索先を追加でき、`--repair-dir` を省略すると結果JSONの表示だけになります。出力された候補の `verified_at_search_time` は `false` です。
+
+```bat
+python -m jumbo_helper.link_risk out/jumbo/manifest.json --link-log build.log -I include --repair-dir out/jumbo-candidate
+```
+
 ### 焼きなましを省いて実リンクで速く確認する
 
 ```bat
 python -m jumbo_helper --config jumbo_config.json --checker compiler --optimize --initializer split --anneal off --jobs 8 --repair-link-fast --result-file out/fast-result.json --output-dir out/fast-jumbo
 ```
 
-`final_build.project` と `final_build.consumer` を設定する。ライブラリは候補ごとに Rebuild する。利用側には通常の Build を使い、MSBuild の依存追跡で再利用できる .obj を残す。利用側のリンク追跡だけを試行専用ディレクトリに切り替え、今回のライブラリを使った実リンクの証拠と成果物を確認する。初回やソース・依存関係が変わった場合は利用側のコンパイルも発生する。
+`final_build.project` と `final_build.consumer` を設定する。ライブラリは候補ごとに Rebuild する。利用側には Build を使い、MSBuild の依存追跡で再利用できる .obj を残す。試行専用のリンク追跡と `/INCREMENTAL:NO` で今回のライブラリを使った実リンクの証拠と成果物を確認する。初回やソース・依存関係が変わった場合は利用側のコンパイルも発生する。
 
 重複定義が出たら診断に現れたジャンボ内でシンボルの定義と先行宣言を走査し、定義を持ち込んだ元の .cpp だけを単独にした案を試す。特定できない場合や検証に失敗した場合は、診断に現れたジャンボ全体、次に全入力を単独にした案へ進む。最大4案で、同じ案は省き、最初の成功で終了する。探索中の実リンクと成功後の再結合は省略する。字句解析で扱えない型・テンプレート・装飾名などでは候補を特定できない場合がある。採用には実リンクの確認が必要。
 
@@ -723,7 +755,7 @@ Get-Content -LiteralPath $report.FullName -Tail 20 -Wait -Encoding UTF8
 ### リンク衝突の自動修復
 
 上記の --final-build を --repair-link に替える。最初の最終検証で重複定義が出たら、
-診断行のジャンボ.obj番号から対象を特定し、片側・反対側・両側を元.cpp単位へ戻す候補を試す。
+診断行のジャンボ.obj番号から対象を特定し、シンボルの定義元だけを単独にした案を最初に試す。これでリンクできれば終了する。残る場合は片側・反対側・両側を元.cpp単位へ戻す候補を試す。
 グループ数が少ない候補から再ビルドし、特定範囲で解消できない場合は全ソースの単独ビルドも試す。
 通った単独元ファイルを元グループ内で順次再統合し、実ビルドで成功した変更だけを採用する。
 最少グループ数は保証しない。重複以外の単純なビルドエラーだけで修復探索を開始することはない。
@@ -745,7 +777,7 @@ python -m jumbo_helper.link_risk out\jumbo\manifest.json -I include -I thirdpart
 
 JSON の collisions にシンボル名、0始まりのグループ番号、定義元のファイル・行と先行宣言が出る。終了コードは検出あり1、該当なし0、入力エラー2。-I は実行ディレクトリ基準。best_groups または manifest の groups に保存された順で各ソースを読み、現在のソース内容を使用する。
 
-対象は名前空間またはグローバルスコープの基本型の変数とそのポインタの単純な宣言・定義。例えば、名前空間の const int が先に見えた extern 宣言によって外部リンケージになるケースを検出する。
+グローバルスコープ・多重の名前空間の変数やポインタの単純な宣言と定義を追う。名前空間の内側に書いた定義のほか、外側に書いた修飾名、型の別名、マクロを長さに使う配列も読める。例えば、名前空間の const int が先に見えた extern 宣言によって外部リンケージになるケースを検出する。
 
 | 追加で調べるケース | 例 |
 |---|---|
@@ -781,7 +813,7 @@ python -m jumbo_helper --config jumbo_config.json --checker compiler --optimize 
 
 通常の探索後、採用した分割全体をソースから検査する。焼きなましを省くには `--anneal off` を付ける。作業ディレクトリと確認コンパイラに設定した `/I`・`-I` の検索パスを利用する。応答ファイルや .props の展開は行わない。修復で分割を変更した場合、探索中に成功済みの同一順序グループを再利用し、新しいグループだけを指定並列数まで実コンパイルする。結果JSONの link_risk に修復内容が入る。
 
-未解消の重複候補や修復案のコンパイル失敗があると終了コード2となり、ジャンボ出力を見送る。search_best_groups に修復前の探索結果を残す。出力先には新しいディレクトリを指定する。実際のVC++ライブラリと利用側リンクまで検証する場合は、final_build 設定を用意し、同じコマンドに `--final-build` を追加する。単体の link_risk --repair-dir は従来通りコンパイラなしで利用できる。
+`--repair-link-risk` 単独で未解消の重複候補が残る場合や、修復案のコンパイルが失敗した場合は終了コード2となる。`search_best_groups` に修復前の探索結果が残る。VC++ の実ビルドによる修復まで行う場合は `final_build` 設定と `--repair-link-fast` または `--repair-link` を追加する。この組み合わせでは、元ソース間の重複予測が残ってもライブラリと利用側の実リンクに進む。`--final-build` 単独の最終検証は指定した分割の成否を確認する。
 
 Windows のリビルド中はステップ番号の直後に `cl=3/8` のように表示します。左は今回起動した MSBuild 配下で観測したコンパイラプロセス数（約1秒ごとに取得）、右は `--jobs` の設定値です。取得前や取得不能時は `?`、リンク中などコンパイラがない時は `0` です。
 

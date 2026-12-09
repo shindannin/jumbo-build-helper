@@ -28,7 +28,7 @@ def parse_args(argv=None):
     add('--anneal',choices=['on','off'],default='on',help='run simulated annealing after initialization (default: on)')
     add("--search-seconds", type=float, default=30, help="annealing time in seconds (default: 30)")
     add("--jobs", type=int, default=8, help="parallel verification compilers")
-    add('--resume', type=Path, help='restart from best_groups in a previous verified result JSON; recompile initial groups')
+    add('--resume', type=Path, help='restart from a saved result or jumbo manifest; recompile initial groups')
     add("--output-dir", type=Path, help="write verified jumbo files and manifest into a new directory")
     add('--result-file', type=Path, help='write JSON to this file instead of stdout; create parent directories')
 
@@ -68,6 +68,8 @@ def parse_args(argv=None):
     add('--standalone', action='append', default=[], metavar='SOURCE',
                         help='compile this configured source directly and keep it out of jumbo files (repeatable)')
     add('--repair-link-risk', action='store_true', help='screen and repair cross-group symbol risks after optimization')
+    add('--link-log', type=Path, metavar='BUILD_LOG',
+        help='locate standalone definitions using this linker log and its matching --resume partition; implies link repair')
     add('--final-build', action='store_true', help='rebuild the configured VC++ library and consumer')
     add('--repair-link', action='store_true', help='verify final build and retry duplicate-symbol failures with original sources')
 
@@ -81,6 +83,11 @@ def parse_args(argv=None):
     add("--fast", action="store_true", help="compatibility flag: fast scoring is already the default after Clang preparation")
 
     args = parser.parse_args(argv)
+    if args.link_log:
+        if not args.resume:
+            parser.error('--link-log requires --resume with the partition that produced the log')
+        if not args.repair_link:
+            args.repair_link_fast = True
     if args.repair_link_fast:
         args.repair_link = True
     if (args.final_build or args.repair_link or args.standalone) and not (args.optimize or args.print_config):

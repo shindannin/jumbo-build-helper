@@ -5,7 +5,7 @@ import random
 import time
 from .anneal import neighbor
 from .verification import AsyncVerifier
-from .resume import validate_partition
+from .resume import detach_sources, validate_partition
 from .greedy import build_greedy
 from .range_initializers import build_bisect, build_split
 from .initial_checks import use_initial_checks
@@ -28,13 +28,7 @@ def optimize_async(paths,fast,compiler,*,seed=0,iterations=100000,seconds=90,
     if not pinned.issubset(paths):
         raise ValueError('standalone sources must belong to the partition')
     if pinned and initial_groups is not None:
-        adjusted=[]
-        for group in initial:
-            remaining=tuple(p for p in group if p not in pinned)
-            if remaining:
-                adjusted.append(remaining)
-            adjusted.extend((p,) for p in group if p in pinned)
-        initial=tuple(adjusted)
+        initial = tuple(map(tuple, detach_sources(initial, pinned)))
     precheck=use_initial_checks(initial_check,initializer,getattr(fast,'is_approximate',True) is False,initial_groups is not None)
     if workers<1 or iterations<1 or seconds<=0:raise ValueError('invalid search limits')
     if not 0<end_temperature<=start_temperature:raise ValueError('invalid temperatures')

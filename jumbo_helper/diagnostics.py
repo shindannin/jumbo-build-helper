@@ -1,5 +1,6 @@
 """Stable JBH codes describe observed diagnostics, not inferred source defects."""
 import argparse
+import io
 import re
 from pathlib import Path
 
@@ -54,8 +55,9 @@ def compile_codes(diagnostics, source_count):
     return sorted(codes) or ["JBH-C199"]
 
 
-_NATIVE_LINK = re.compile(r"\b(?:error|warning|エラー|警告)\s+(LNK(?:2005|4006))\s*:", re.I)
-_JUMBO_OBJ = re.compile(r"(?<![\w.-])jumbo_?(\d+)\.(?:obj|o)(?![\w.-])", re.I)
+_NATIVE_LINK = re.compile(r"(?:^|:\s*|\b(?:error|warning|エラー|警告)\s+)LNK(?:2005|4006)\s*:", re.I)
+_OTHER_DUPLICATE = re.compile(r"(?:^|:\s*)(?:multiple definition of\s|duplicate symbol(?:\s|:\s))", re.I)
+_JUMBO_OBJ = re.compile(r"(?<![\w.-])jumbo_?(\d+)(?:\.(?:cc|cpp|cxx))?\.(?:obj|o)(?![\w.-])", re.I)
 
 
 def jumbo_indices(line):
@@ -63,12 +65,58 @@ def jumbo_indices(line):
 
 
 def link_code(line):
-    if not (_NATIVE_LINK.search(line) or re.search(r"(?:^|:\s)(?:multiple definition of|duplicate symbol:)\s", line)):
+    if not (_NATIVE_LINK.search(line) or _OTHER_DUPLICATE.search(line)):
         return None
-    objects = jumbo_indices(line)
-    if len(objects) >= 2:
-        return "JBH-L201"
-    return "JBH-L200"
+    return "JBH-L201" if len(jumbo_indices(line)) >= 2 else "JBH-L200"
+
+
+class DuplicateLog:
+    """Keep duplicate diagnostics with their object locations (LLD prints these on later lines)."""
+    def __init__(self):
+        self.records = {}
+        self.pending = []
+
+    def _finish_record(self):
+        if self.pending:
+            self.records['\n'.join(self.pending)] = None
+            self.pending.clear()
+
+    def feed(self, line):
+        line = line.strip()
+        if self.pending:
+            location = re.sub(r'^\d+>\s*', '', line)
+            if (location.startswith('>>>') or location.endswith(': first defined here')
+                    or re.fullmatch(r'.+\.(?:obj|o)\)?', location, re.I)):
+                self.pending.append(location)
+                return
+        self._finish_record()
+        if _OTHER_DUPLICATE.search(line):
+            self.pending.append(line)
+        elif _NATIVE_LINK.search(line):
+            self.records[line] = None
+
+    def finish(self):
+        self._finish_record()
+        return list(self.records)
+
+
+def read_duplicate_log(path):
+    log = DuplicateLog()
+    with Path(path).open('rb') as data:
+        bom = data.read(2)
+        data.seek(0)
+        if bom in (b'\xff\xfe', b'\xfe\xff'):
+            with io.TextIOWrapper(data, encoding='utf-16') as stream:
+                for line in stream:
+                    log.feed(line)
+        else:
+            for raw in data:
+                try:
+                    line = raw.decode('utf-8-sig')
+                except UnicodeDecodeError:
+                    line = raw.decode('cp932', errors='replace')
+                log.feed(line)
+    return log.finish()
 
 
 def main():

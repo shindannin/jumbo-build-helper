@@ -1,6 +1,6 @@
 """Predict duplicate external definitions in a saved jumbo partition without compiling."""
 import argparse
-from collections import defaultdict
+from collections import Counter, defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from functools import lru_cache
 import json
@@ -15,20 +15,20 @@ from .export import write_partition_files
 # change scope. Keep preprocessor lines together (including macro continuations).
 _TOKEN = re.compile(
     r'^[ \t]*\#[^\n]*(?:\n(?<=\\\n)[^\n]*)*|//[^\n]*|/\*[\s\S]*?\*/|'
-    r'R"(?P<tag>[^\s()\\]{0,16})\([\s\S]*?\)(?P=tag)"|'
+    r'(?:u8|[uUL])?R"(?P<tag>[^\s()\\]{0,16})\([\s\S]*?\)(?P=tag)"|'
     r'"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'|::|\w+|[^\s]', re.M
 )
-_NAMESPACE = re.compile(r'namespace (\w+(?: :: \w+)*)$')
-_BASIC = r"(?:const|constexpr|volatile|unsigned|signed|short|long|int|char|float|double|bool|wchar_t|void|auto|\*)"
-_VARIABLE = re.compile(
-    rf'(?P<extern>extern )?(?:thread_local )?(?P<type>(?:{_BASIC} )+)(?P<name>[A-Za-z_]\w*)'
-    r'(?: \[ (?:\d+ )?\])*'
-)
-# Explicit class/struct/enum spellings and namespace-qualified non-template types.
+_NAMESPACE = re.compile(r'(?:inline )?namespace (\w+(?: :: \w+)*)$')
+_BASIC = r"(?:const|constexpr|volatile|unsigned|signed|short|long|int|char(?:8_t|16_t|32_t)?|float|double|bool|wchar_t|void|auto|\*)"
+# The array extent is irrelevant to the object's linkage; it can be a macro.
+_NAME = r'(?P<name>(?:[A-Za-z_]\w* :: )*[A-Za-z_]\w*)(?: \[ [^\[\];{}]*\])*'
+_VARIABLE = re.compile(rf'(?P<extern>extern )?(?:thread_local )?(?P<type>(?:{_BASIC} )+){_NAME}')
+# Accept named types (including typedefs) without mistaking storage classes,
+# aliases, namespace directives or function declarations for variable types.
 _NAMED_VARIABLE = re.compile(
     r'(?P<extern>extern )?(?:thread_local )?(?P<type>(?:(?:const|volatile|constexpr) )*'
-    r'(?:(?:struct|class|enum) \w+|[A-Za-z_]\w*(?: :: [A-Za-z_]\w*)+) '
-    r'(?:(?:const|volatile|\*) )*)(?P<name>[A-Za-z_]\w*)(?: \[ (?:\d+ )?\])*'
+    r'(?:(?:struct|class|enum) \w+|(?!(?:static|extern|inline|using|typedef|namespace|struct|class|enum|const|volatile|constexpr)\b)'
+    r'[A-Za-z_]\w*(?: :: [A-Za-z_]\w*)*) (?:(?:const|volatile|\*) )*)' + _NAME
 )
 _FUNCTION = re.compile(
     rf'(?P<spec>(?:(?:extern|static|inline|constexpr|consteval) )*)'
@@ -69,8 +69,10 @@ def file_events(path, *, build_names=False):
         text = data.decode("cp932", errors="replace")
     scopes = []
     words = []
+    word_lines = []
     events = []
-    conditional_depth = 0
+    conditionals = []
+    inactive = False
     line = 1
     end = 0
     for token in _TOKEN.finditer(text):
@@ -82,13 +84,29 @@ def file_events(path, *, build_names=False):
         if word.startswith(("//", "/*")):
             continue
         if word.lstrip().startswith("#"):
-            if build_names:
-                directive = re.match(r'\s*#\s*(if|ifdef|ifndef|endif)\b', word)
-                if directive:
-                    conditional_depth += -1 if directive[1] == "endif" else 1
+            directive = re.match(r'\s*#\s*(if|ifdef|ifndef|elif|else|endif)\b(.*)', word)
+            if directive:
+                op, expr = directive.groups()
+                literal = re.split(r'//|/\*', expr, maxsplit=1)[0].strip()
+                if op in {'if', 'ifdef', 'ifndef'}:
+                    conditionals.append((inactive, op == 'if' and literal == '1'))
+                    inactive = inactive or (op == 'if' and literal == '0')
+                elif conditionals:
+                    parent_inactive, taken = conditionals[-1]
+                    if op == 'endif':
+                        conditionals.pop()
+                        inactive = parent_inactive
+                    else:
+                        inactive = parent_inactive or taken or (op == 'elif' and literal == '0')
+                        conditionals[-1] = (parent_inactive, taken or literal == '1')
+                continue
+            if inactive:
+                continue
             include = _INCLUDE.match(word)
             if include and None not in scopes and _ANONYMOUS not in scopes:
                 events.append(("include", tuple(scopes), include[1] or include[2], bool(include[1]), number))
+            continue
+        if inactive:
             continue
         if word in {"{", ";"} and None not in scopes:
             declaration = " ".join(words)
@@ -96,7 +114,7 @@ def file_events(path, *, build_names=False):
             if explicit_c:
                 declaration = declaration[len(_C_LINKAGE) + 1:]
             namespace = tuple(s for s in scopes if s != _C_LINKAGE)
-            record_build = build_names and not conditional_depth
+            record_build = build_names and not conditionals
             function = function_signature(declaration)
             if function:
                 signature, specifiers = function
@@ -117,9 +135,11 @@ def file_events(path, *, build_names=False):
                 local = declarator.removeprefix("static ")
                 build_var = var or _VARIABLE.fullmatch(local) or _NAMED_VARIABLE.fullmatch(local)
                 if build_var and (initialized or word == "{" or not (build_var["extern"] or explicit_c)):
-                    events.append(("build_definition", namespace, build_var["name"], False, number))
+                    events.append(("build_definition", namespace, build_var["name"].replace(" ", ""), False, number))
             if var and _ANONYMOUS not in scopes:
                 types = var["type"].split()
+                # A shader string may span thousands of lines before its semicolon.
+                name_index = declarator.count(" ", 0, var.end("name")) + (2 if explicit_c else 0)
                 # Top-level const qualifies the pointer only after the final star.
                 outer = types[len(types) - types[::-1].index("*"):] if "*" in types else types
                 internal = "constexpr" in types or ("const" in outer and "volatile" not in outer)
@@ -129,7 +149,8 @@ def file_events(path, *, build_names=False):
                     kind = "external_definition"
                 else:
                     kind = "const_definition"
-                events.append((kind, namespace, var["name"], explicit_c or _C_LINKAGE in scopes, number))
+                events.append((kind, namespace, var["name"].replace(" ", ""),
+                               explicit_c or _C_LINKAGE in scopes, word_lines[name_index]))
         if word == "{":
             ns = _NAMESPACE.fullmatch(" ".join(words))
             if words == ["extern", '"C"']:
@@ -144,8 +165,10 @@ def file_events(path, *, build_names=False):
         elif word != ";":
             if None not in scopes:
                 words.append(word)
+                word_lines.append(number)
             continue
         words.clear()
+        word_lines.clear()
     return events
 
 
@@ -226,7 +249,7 @@ def _group_scanner(include_dirs, *, build_names=False):
 
 class CandidateLinkScreen:
     """Count external-symbol owners across groups; group member order matters."""
-    def __init__(self, include_dirs, *, macro_errors=False):
+    def __init__(self, include_dirs, *, macro_errors=False, archive_standalone=()):
         scan = _group_scanner(include_dirs, build_names=True)
         redefinitions = MacroRedefinitions() if macro_errors else None
 
@@ -237,6 +260,10 @@ class CandidateLinkScreen:
             return frozenset(definitions), bool(duplicates or (redefinitions and redefinitions.conflict(group)))
 
         self.symbols = symbols
+        # Fixed original objects can stay unextracted inside a static archive.
+        # Every partition contains these same singleton groups. A wrapper
+        # contributing another definition is still a risk.
+        self.direct_counts = Counter(name for path in archive_standalone for name in symbols((path,))[0])
         self.groups = {}
         self.owners = {}
         self.duplicates = set()
@@ -258,7 +285,7 @@ class CandidateLinkScreen:
             self.build_conflicts.discard(group)
             for symbol in self.groups.pop(group):
                 count = self.owners[symbol] - 1
-                if count < 2:
+                if count <= self.direct_counts.get(symbol, 1):
                     self.duplicates.discard(symbol)
                 if count:
                     self.owners[symbol] = count
@@ -272,7 +299,7 @@ class CandidateLinkScreen:
             for symbol in symbols:
                 count = self.owners.get(symbol, 0) + 1
                 self.owners[symbol] = count
-                if count == 2:
+                if count > self.direct_counts.get(symbol, 1):
                     self.duplicates.add(symbol)
         self.checks += 1
         build_rejected = any(compiled is None or compiled.get(g) != "pass" for g in self.build_conflicts)
@@ -394,9 +421,25 @@ def main():
     parser.add_argument("partition", type=Path, help="result JSON or exported manifest.json")
     parser.add_argument("-I", dest="includes", type=Path, action="append", default=[],
                         help="header search directory (repeatable)")
+    parser.add_argument("--link-log", type=Path, help="use duplicate diagnostics from this build of the saved partition")
     parser.add_argument("--repair-dir", type=Path, help="split risky groups and export a clean heuristic candidate to a new directory")
     args = parser.parse_args()
     try:
+        if args.link_log:
+            from .link_origin import repair_from_log
+            from .resume import detach_sources, read_plan
+            plan = read_plan(args.partition, for_repair=True)
+            report = repair_from_log(plan, args.link_log, args.includes, None)
+            direct = plan.standalone.union(map(Path, report["standalone_sources"]))
+            groups = detach_sources(plan.groups, direct)
+            report.update(verified=False, groups=[list(map(str, g)) for g in groups],
+                          standalone_sources=sorted(map(str, direct)))
+            if args.repair_dir:
+                write_partition_files(groups, args.repair_dir, direct, None, verified=False,
+                                      replaced_jumbo_groups=plan.wrappers)
+                report["manifest"] = str((args.repair_dir/"manifest.json").resolve())
+            print(json.dumps(report, ensure_ascii=False, indent=2))
+            return 0
         data = json.loads(args.partition.read_text(encoding="utf-8-sig"))
         groups = data.get("best_groups", data.get("groups")) if isinstance(data, dict) else None
         if not isinstance(groups, list) or not groups:

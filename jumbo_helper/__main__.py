@@ -24,7 +24,8 @@ from .link_risk import CandidateLinkScreen, predict as predict_link_risk
 from .context_index import ContextIndex
 from .profile_cache import ProfileCache
 from .progress import ProgressLog
-from .resume import load_resume
+from .resume import read_plan
+from .link_origin import repair_from_log
 from .rejection_audit import RejectionAudit
 from .final_build import build_config, verify_partition, write_targets
 from .initial_checks import use_initial_checks
@@ -32,6 +33,8 @@ from .initial_checks import use_initial_checks
 
 def run_steps(args, precheck):
     steps = ['Reading configuration']
+    if args.link_log:
+        steps.append('Locating standalone definitions from saved link log')
     if args.checker == 'indexed':
         steps.append('Analyzing sources and building index')
     if args.optimize:
@@ -63,7 +66,7 @@ def main() -> int:
     original_directory=Path.cwd()
     run_started=time.perf_counter()
     progress=None
-    for name in ['config','output_dir','failure_log','result_file','profile_cache','working_directory','log_file','resume','audit_log']:
+    for name in ['config','output_dir','failure_log','result_file','profile_cache','working_directory','log_file','resume','audit_log','link_log']:
         value=getattr(args,name)
         if value is not None:setattr(args,name,value.resolve())
     def emit(value):
@@ -77,6 +80,9 @@ def main() -> int:
             raise ValueError('--progress-interval must be positive and finite')
         if args.log_file in [args.config,args.result_file,args.failure_log]:
             raise ValueError('--log-file must differ from config, result-file and failure-log')
+        if args.link_log and args.link_log in [args.config, args.resume, args.result_file, args.failure_log,
+                                               args.log_file, args.audit_log]:
+            raise ValueError('--link-log must be a separate saved build log')
         if args.resume and args.resume in [args.log_file,args.result_file,args.failure_log]:
             raise ValueError('--resume must differ from log-file, result-file and failure-log; preserve the previous result')
         if args.audit_rejections and args.audit_log in [args.config,args.result_file,args.log_file,args.failure_log,args.resume]:
@@ -107,15 +113,16 @@ def main() -> int:
         if not all(math.isfinite(t) for t in [args.start_temperature,args.end_temperature]) or not 0<args.end_temperature<=args.start_temperature:
             raise ValueError('temperatures must satisfy 0 < end <= start')
         initial_groups=None
+        resume_plan=None
+        saved_repair=None
         fixed=config.get('standalone_sources',[])
         if not isinstance(fixed,list) or any(not isinstance(name,str) for name in fixed):
             raise ValueError('standalone_sources must be a list of source paths')
         pinned={(base/name).resolve() for name in fixed+args.standalone}
         if args.resume:
-            initial_groups,inherited=load_resume(args.resume,sources.values())
-            if not isinstance(inherited,list) or any(not isinstance(p,str) for p in inherited):
-                raise ValueError('invalid standalone_sources in resume result')
-            pinned.update(Path(p).resolve() for p in inherited)
+            resume_plan = read_plan(args.resume, sources.values(), for_repair=args.repair_link)
+            initial_groups = resume_plan.groups
+            pinned.update(resume_plan.standalone)
         if not pinned.issubset(sources.values()):
             raise ValueError('standalone sources must be listed in sources')
         if pinned and not (args.optimize or args.print_config):
@@ -124,6 +131,7 @@ def main() -> int:
         if final_options:
             final_options['jobs'] = args.jobs
             final_options['fast_repair'] = args.repair_link_fast
+            final_options['repair_inputs'] = args.repair_link
         initial_count=(sum(len(pinned.intersection(group)) + bool(set(group)-pinned)
                            for group in initial_groups) if initial_groups is not None else len(sources))
         directory=args.working_directory or original_directory
@@ -149,6 +157,7 @@ def main() -> int:
         settings.update(standalone_sources=sorted(map(str,pinned)),final_build=final_options,repair_link=args.repair_link)
         settings['repair_link_risk']=args.repair_link_risk
         settings['resume']=str(args.resume) if args.resume else None
+        settings['link_log']=str(args.link_log) if args.link_log else None
         settings['initial_group_count']=initial_count
         settings['audit_rejections']=args.audit_rejections
         settings['initializer']=args.initializer
@@ -159,6 +168,18 @@ def main() -> int:
         if args.print_config:
             emit(settings);return 0
         os.chdir(directory)
+        if final_options and resume_plan:
+            final_options = {**final_options, 'previous_wrappers': resume_plan.wrappers}
+        if args.repair_link:
+            final_options["include_dirs"] = list(map(str, include_directories(command)))
+        if args.link_log:
+            progress.enter_step('Locating standalone definitions from saved link log')
+            saved_repair = repair_from_log(resume_plan, args.link_log, include_directories(command),
+                                           progress, args.jobs)
+            pinned.update(map(Path, saved_repair["standalone_sources"]))
+            settings['standalone_sources'] = sorted(map(str, pinned))
+            initial_count = sum(len(pinned.intersection(g)) + bool(set(g)-pinned) for g in initial_groups)
+            settings['initial_group_count'] = initial_count
         if progress.link_report:
             progress.write(f'LINK SETTINGS python={sys.version.split()[0]} os={sys.platform} '
                            f'checker={args.checker} fast_repair={args.repair_link_fast} jobs={args.jobs} '
@@ -222,13 +243,12 @@ def main() -> int:
                     progress.enter_step('Annealing and verifying candidates')
                 progress.phase(message)
 
-            if args.repair_link_fast:
-                final_options["include_dirs"] = list(map(str, include_directories(command)))
             screen = None
             link_attempts = []
             last_link_report = None
             if args.anneal == 'on' and (args.repair_link_risk or args.repair_link):
-                screen = CandidateLinkScreen(include_directories(command), macro_errors=macro_errors)
+                screen = CandidateLinkScreen(include_directories(command), macro_errors=macro_errors,
+                                             archive_standalone=pinned if args.repair_link else ())
 
             def verify_link(state):
                 nonlocal last_link_report
@@ -254,6 +274,10 @@ def main() -> int:
                               on_improvement=lambda event:progress.write(f"BEST {event['groups']} groups, iteration={event['iteration']}"))
             result['standalone_sources']=sorted(map(str,pinned))
             result['compile_verified']=result['verified']
+            if saved_repair:
+                result['link_log_repair'] = saved_repair
+            if resume_plan and resume_plan.wrappers:
+                result['replaced_jumbo_groups'] = resume_plan.wrappers
             if progress.link_report:
                 result['link_report_file'] = progress.link_report.name
             if screen is not None:
@@ -262,7 +286,7 @@ def main() -> int:
                 result['search_link_attempts'] = link_attempts
             if args.repair_link_risk and result['verified']:
                 progress.enter_step('Checking and repairing link risks')
-                repair_search_result(result, command, args.jobs, timeout, progress)
+                repair_search_result(result, command, args.jobs, timeout, progress, defer_to_link=args.repair_link)
             if final_options and result['verified']:
                 progress.enter_step('Building library and consumer')
                 # A later failed build may have overwritten the products. Reuse

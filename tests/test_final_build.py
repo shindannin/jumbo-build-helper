@@ -90,9 +90,127 @@ class FinalBuildTests(unittest.TestCase):
                     self.assertEqual(Path(match['source']).name, 'owner file.cpp')
                     self.assertEqual(winner[1], [str(lib/'owner file.cpp')])
                 else:
-                    self.assertFalse(report['source_matches'])
+                    self.assertEqual({Path(m['source']).name for m in report['source_matches']}, {'other.cpp'})
                     self.assertEqual(attempts[-1]['strategy'], 'implicated-groups')
                 subprocess.run([attempts[-1]['stages'][-1]['target']], check=True)
+
+    def test_shader_archive_members_from_saved_log_and_preconfigured_project(self):
+        from jumbo_helper.diagnostics import read_duplicate_log
+        from jumbo_helper.link_risk import predict
+        import subprocess
+        with tempfile.TemporaryDirectory(prefix='jbh shader ') as tmp:
+            root = Path(tmp)
+            lib, app = root/'lib', root/'app'
+            lib.mkdir()
+            app.mkdir()
+            header = '#pragma once\n#define SHADER_BYTES 64\nnamespace A { namespace B { namespace C {\n' \
+                     'using Ch = char; extern const Ch Surface[SHADER_BYTES];\n} } }'
+            (lib/'shader.h').write_text(header)
+            prefix = '#include "../shader.h"\n'
+            red, blue = 'red/shader.cpp', 'blue/shader.cpp'
+            texts = {
+                red:prefix + 'namespace A { namespace B { namespace C {\n'
+                          'const Ch Surface[SHADER_BYTES] = R"src({ "red"; })src"; } } }\n'
+                          'const char* red_anchor(){return A::B::C::Surface;}',
+                blue:prefix + 'const A::B::C::Ch A::B::C::Surface[SHADER_BYTES] = "blue";\n'
+                           'const char* blue_anchor(){return A::B::C::Surface;}',
+                'left.cpp':'#ifdef JBH_LIBRARY_ITEM\nint left(){return 1;}\n#else\nint left(){return 100;}\n#endif',
+                'right.cpp':'int right(){return 2;}',
+                'decoy.cpp':'namespace X { const char Surface[] = "A::B::C::Surface"; }',
+            }
+            for name, body in texts.items():
+                (lib/name).parent.mkdir(exist_ok=True)
+                (lib/name).write_text(body)
+            src = [[str(lib/p) for p in g] for g in
+                   [('left.cpp',red,'decoy.cpp'), ('right.cpp',blue)]]
+            old = ['jumbo_0030.cpp','jumbo_0038.cpp']
+            for name, group in zip(old, src):
+                (lib/name).write_text(''.join(f'#include "{Path(p).relative_to(lib).as_posix()}"\n' for p in group))
+            (lib/'excluded.cpp').write_text('#error unrelated platform input')
+            proj = project(root,'lib','StaticLibrary',[*texts, *old, 'excluded.cpp'])
+            xml = proj.read_text()
+            for name in [*texts, 'excluded.cpp']:
+                item = f'<ClCompile Include="{name}"/>'
+                replacement = ('' if name in ('left.cpp',red,blue) else f'<ClCompile Include="{name}">'
+                               '<ExcludedFromBuild>true</ExcludedFromBuild></ClCompile>')
+                xml = xml.replace(item, replacement)
+            xml = xml.replace(f'<ClCompile Include="{old[0]}"/>', f'<ClCompile Include="{old[0]}">'
+                              '<PreprocessorDefinitions>JBH_LIBRARY_ITEM;%(PreprocessorDefinitions)</PreprocessorDefinitions>'
+                              '</ClCompile>')
+            proj.write_text(xml)
+            consumer = project(root,'app','Application',['main.cpp'])
+            (app/'main.cpp').write_text('int left();int right();int main(){return left()+right()-3;}')
+            previous = lib/'manifest.json'
+            previous.write_text(json.dumps(dict(groups=src, build_inputs=old, jumbo_files=old,
+                                                verified_at_search_time=True, standalone_sources=[])))
+            # Use real diagnostics and nonconsecutive object numbers from the old project.
+            args = ['/nologo','/t:Rebuild','/p:Configuration=Release','/p:Platform=x64',
+                    '/p:BuildProjectReferences=false','/v:minimal']
+            build_log = root/'build.log'
+            lib_build = subprocess.run(['msbuild',str(proj),*args],capture_output=True)
+            self.assertEqual(lib_build.returncode, 0, lib_build.stdout)
+            app_build = subprocess.run(['msbuild',str(consumer),*args,
+                    '/flp:LogFile='+str(build_log)+';Encoding=UTF-8;Verbosity=normal'],capture_output=True)
+            self.assertNotEqual(app_build.returncode, 0)
+            self.assertTrue(read_duplicate_log(build_log), app_build.stdout)
+            risk = predict([[Path(p) for p in g] for g in src])
+            self.assertEqual([r['symbol'] for r in risk['collisions']], ['A::B::C::Surface'])
+            cfg = dict(sources=[p for group in src for p in group], compiler={'kind':'msvc'},
+                       final_build={'project':str(proj),'consumer':str(consumer)})
+            config = root/'config.json'
+            config.write_text(json.dumps(cfg))
+            before = {p:p.read_bytes() for p in [proj, config, previous, *(lib/n for n in texts)]}
+            log = root/'run.log'
+            result = root/'result.json'
+            base = ['jbh','--config',str(config),'--checker','compiler','--optimize','--anneal','off',
+                    '--jobs','2','--resume',str(previous),'--log-file',str(log),'--result-file',str(result)]
+            # Also resume the corrected manifest while the project still lists the old wrappers.
+            for mode, extra in [('imported',['--link-log',str(build_log),'--repair-link-risk']),
+                                ('live',['--repair-link']), ('resumed',['--repair-link-fast'])]:
+                with self.subTest(mode=mode), contextlib.redirect_stderr(io.StringIO()):
+                    out = root/mode
+                    command = base.copy()
+                    if mode == 'resumed':
+                        command[command.index('--resume')+1] = str(root/'imported'/'manifest.json')
+                    with patch.object(sys,'argv',command+extra+['--output-dir',str(out)]):
+                        self.assertEqual(main(), 0, log.read_text(encoding='utf-8')[-12000:])
+                    data = json.loads(result.read_text(encoding='utf-8'))
+                    manifest = json.loads((out/'manifest.json').read_text(encoding='utf-8'))
+                    self.assertEqual(set(manifest['standalone_sources']), {str(lib/red),str(lib/blue)})
+                    self.assertIn([str(lib/'left.cpp'),str(lib/'decoy.cpp')],manifest['groups'])
+                    if mode == 'imported':
+                        self.assertEqual(len(data['final_build']['attempts']),1)
+                        matches = data['link_log_repair']['source_matches']
+                        self.assertEqual({m['source'] for m in matches}, set(manifest['standalone_sources']))
+                        self.assertEqual({m['symbol'] for m in matches}, {'A::B::C::Surface'})
+                    if mode == 'resumed':
+                        self.assertEqual(len(data['final_build']['attempts']), 1)
+                        self.assertEqual(manifest['replaced_jumbo_groups'][str(lib/old[0])], src[0])
+                    stages = data['final_build']['attempts'][data['final_build']['selected_attempt']]['stages']
+                    self.assertEqual(stages[-1]['stage'], 'consumer')
+                    self.assertTrue(stages[-1]['linked_library'])
+                    subprocess.run([stages[-1]['target']],check=True)
+            # With both members pulled in, the same isolation must fail closed.
+            (app/'main.cpp').write_text('const char* red_anchor();const char* blue_anchor();'
+                                        'int main(){return red_anchor()==blue_anchor();}')
+            with contextlib.redirect_stderr(io.StringIO()), patch.object(sys,'argv',
+                    base+['--link-log',str(build_log),'--output-dir',str(root/'invalid')]):
+                self.assertEqual(main(),2)
+            self.assertFalse((root/'invalid').exists())
+            failed = json.loads(result.read_text(encoding='utf-8'))
+            self.assertFalse(failed['verified'])
+            self.assertTrue(any(a['stages'][-1]['stage']=='consumer' and a['stages'][-1]['duplicates']
+                                for a in failed['final_build']['attempts']))
+            # A missing item cannot borrow settings from a same-named wrapper in another directory.
+            wrong = root/'different-checkout'/'manifest.json'
+            wrong.parent.mkdir()
+            wrong.write_bytes(previous.read_bytes())
+            bad = base.copy()
+            bad[bad.index('--resume')+1] = str(wrong)
+            with contextlib.redirect_stderr(io.StringIO()), patch.object(sys,'argv',bad+['--repair-link-fast']):
+                self.assertEqual(main(),2)
+            self.assertIn('Missing or duplicate ClCompile item: '+str(lib/'left.cpp'),log.read_text(encoding='utf-8'))
+            self.assertTrue(all(p.read_bytes() == content for p,content in before.items()))
 
     def test_shadow_library_same_basename_is_rejected(self):
         # The copy is byte-identical and the application runs, but the linker
@@ -276,7 +394,7 @@ class LinkOriginTests(unittest.TestCase):
         groups = [['a','b','c'], ['d','e'], ['f','g']]
         for stage in (second, [dict(verified=False, duplicates=[], repair_blocked="MSBuild timed out")]):
             with self.subTest(stage=stage), patch('jumbo_helper.final_build.locate_sources',
-                    return_value=({0}, [dict(source='b')])), patch('jumbo_helper.final_build.attempt',
+                    return_value=({0}, [dict(source='b',symbol='Limit',promoted_by_group=False)])), patch('jumbo_helper.final_build.attempt',
                     side_effect=[first, stage, [dict(verified=True, duplicates=[])]]) as run:
                 report, winner = verify_partition(groups, [], dict(fast_repair=True, configuration='Debug',
                                                    platform='x64'), True, Mock())

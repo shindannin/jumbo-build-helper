@@ -22,7 +22,7 @@ def include_directories(command):
     return directories
 
 
-def repair_search_result(result, command, workers, timeout, progress):
+def repair_search_result(result, command, workers, timeout, progress, *, defer_to_link=False):
     original = result["best_groups"]
     progress.phase(f"screening cross-jumbo link risks: up to {workers} scan workers")
     groups, report = repair_partition([[Path(p) for p in g] for g in original], include_directories(command),
@@ -31,6 +31,12 @@ def repair_search_result(result, command, workers, timeout, progress):
     if report["collisions"]:
         for issue in report["collisions"]:
             progress.write(f"LINK RISK {issue['symbol']}: {issue['review']}")
+        report["repair"]["standalone_candidates"] = sorted({site["source"] for issue in report["collisions"]
+            if issue["review"] == "also_predicted_in_original_sources" for site in issue["definitions"]})
+        if defer_to_link:
+            report["repair"]["deferred_to_final_link"] = True
+            progress.write("LINK RISK unresolved; verifying original partition in the library and consumer")
+            return
         reason = "link_risk_unresolved"
     elif not report["repair"]["cuts"]:
         progress.write("LINK RISK no matching collisions")

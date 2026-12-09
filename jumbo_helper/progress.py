@@ -417,10 +417,11 @@ class ProgressLog:
         s=result['stats']; settings=result['settings']
         passed=sum(c['status']=='pass' for c in result['checks'])
         initial=result['initial_group_count'];final=result['best_group_count']
+        initial_calls=result['initial_compile_calls']
         if result.get('stop_reason')=='final_build_failed':
             group_line=f"  Final build failed after compile verification of {len(result['search_best_groups'])} groups"
-        initial_calls=result['initial_compile_calls']
-        group_line=(f'  Groups: initial={initial} -> final(verified)={final}; reduction={initial-final} ({100*(initial-final)/initial:.1f}%)'
+        else:
+            group_line=(f'  Groups: initial={initial} -> final(verified)={final}; reduction={initial-final} ({100*(initial-final)/initial:.1f}%)'
                     if result['verified'] else
                     f"  INCOMPLETE: verified_groups={len(result['partial_groups'])}, unchecked_groups={len(result['unverified_groups'])}, failed_groups={len(result['failed_groups'])}; no verified partition")
         if result['stop_reason'].startswith('link_risk_'):

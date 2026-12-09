@@ -1,7 +1,8 @@
 """Verify a concrete VC++ partition by rebuilding its library and consumer."""
 from heapq import heappop, heappush
 from itertools import combinations
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
+from hashlib import sha256
 import locale
 import os
 import math
@@ -11,9 +12,10 @@ import tempfile
 import time
 import xml.etree.ElementTree as ET
 
-from .diagnostics import jumbo_indices, link_code
+from .diagnostics import DuplicateLog, jumbo_indices
 from .export import export_partition
-from .link_origin import locate_sources
+from .resume import detach_sources
+from .link_origin import definition_owners, locate_sources
 
 
 def build_config(raw, base):
@@ -44,6 +46,47 @@ def build_config(raw, base):
 def msbuild_path(path):
     # MSBuild unescapes percent sequences when assigning an item identity.
     return ''.join('%'+format(ord(c),'02X') if c in "%$@();'*?" else c for c in str(path))
+
+
+def remove_previous_wrappers(target, previous, for_repair):
+    """Save active wrapper items before replacement so missing originals can inherit their settings."""
+    donors = {}
+    if previous:
+        items = ET.SubElement(target, "ItemGroup")
+        for index, (wrapper, sources) in enumerate(previous.items()):
+            matching = f"@(ClCompile->WithMetadataValue('FullPath','{msbuild_path(wrapper)}'))"
+            if for_repair:
+                item = f"_JBHPrevious{index}"
+                ET.SubElement(items, item, Include=matching)
+                ET.SubElement(items, item, Remove=f"@({item}->WithMetadataValue('ExcludedFromBuild','true'))")
+                for source in sources:
+                    donors.setdefault(source, []).append(f"@({item})")
+            ET.SubElement(items, "ClCompile", Remove=matching)
+    return donors
+
+
+def restored_object_name(source):
+    # Two missing originals can both be named shader.cpp in different directories.
+    digest = sha256(os.fsencode(os.path.normcase(source))).hexdigest()[:20]
+    return f"jbh_original_{digest}.obj"
+
+
+def restore_missing_input(target, source, donors, standalone):
+    """Recover an absent ClCompile only from a unique, active wrapper that contained it."""
+    items = ET.SubElement(target, "ItemGroup")
+    ET.SubElement(items, "_JBHDonor", Include=";".join(donors), Condition="'@(_JBHSource->Count())' == '0'")
+    count = "'@(_JBHDonor->Count())'"
+    ET.SubElement(target, "Error", Condition=count+" > 1",
+                  Text="Multiple active previous jumbo items contain: "+source)
+    ET.SubElement(target, "Message", Condition=count+" == 1", Importance="High",
+                  Text="JBH restoring missing ClCompile from @(_JBHDonor): "+source)
+    items = ET.SubElement(target, "ItemGroup", Condition=count+" == 1")
+    recovered = ET.SubElement(items, "_JBHSource", Include=f"@(_JBHDonor->'{msbuild_path(source)}')")
+    # A wrapper may have explicitly named its own .obj. The replacement inputs
+    # must each produce their own object, including when several share a donor.
+    ET.SubElement(recovered, "ObjectFileName").text = "$(IntDir)" + (restored_object_name(source) if standalone else "")
+    ET.SubElement(items, "ClCompile", Include="@(_JBHSource)")
+    ET.SubElement(items, "_JBHDonor", Remove="@(_JBHDonor)")
 
 
 def write_targets(directory, groups, direct, options, track_progress=False):
@@ -77,10 +120,14 @@ def write_targets(directory, groups, direct, options, track_progress=False):
         if field == "consumer":
             link_options=ET.SubElement(project,"ItemDefinitionGroup",Condition=scope)
             link=ET.SubElement(link_options,"Link")
-            ET.SubElement(link,"AdditionalOptions").text="%(AdditionalOptions) /VERBOSE:LIB"
+            additional = ET.SubElement(link, "AdditionalOptions")
+            additional.text = "%(AdditionalOptions) /VERBOSE:LIB"
             if track_progress and options.get("fast_repair"):
                 # Isolate only the Link task's tracking. CL keeps its normal
                 # dependency tracking and the linker must create fresh evidence.
+                # Incremental LINK can reuse its .ilk without opening a library
+                # whose contents did not change. Always check this candidate.
+                additional.text += " /INCREMENTAL:NO"
                 ET.SubElement(link, "TrackerLogDirectory").text = msbuild_path(directory) + "\\"
                 continue
             # Rebuild creates fresh linker tracking logs. Require evidence that
@@ -91,29 +138,78 @@ def write_targets(directory, groups, direct, options, track_progress=False):
             continue
         target = ET.SubElement(project,"Target",Name="JBHSelectInputs",BeforeTargets="PrepareForBuild",Condition=scope)
         ET.SubElement(target,"WriteLinesToFile",File=msbuild_path(directory/"selected.ok"),Lines="candidate",Overwrite="true")
+        donors = remove_previous_wrappers(target, options.get("previous_wrappers"), options.get("repair_inputs"))
         for index, group in enumerate(groups):
             for offset, source in enumerate(group):
                 items = ET.SubElement(target,"ItemGroup")
                 ET.SubElement(items,"_JBHSource",Include=f"@(ClCompile->WithMetadataValue('FullPath','{msbuild_path(source)}'))")
-                ET.SubElement(target,"Error",Condition="'@(_JBHSource->Count())' != '1' Or '%(_JBHSource.ExcludedFromBuild)' == 'true'",
-                              Text="Missing, duplicate or excluded ClCompile item: "+source)
+                if source in donors:
+                    restore_missing_input(target, source, donors[source], source in direct)
+                ET.SubElement(target, "Error", Condition="'@(_JBHSource->Count())' != '1'",
+                              Text="Missing or duplicate ClCompile item: "+source)
+                excluded = "'%(_JBHSource.ExcludedFromBuild)' == 'true'"
+                if options.get("repair_inputs"):
+                    ET.SubElement(target, "Message", Condition=excluded, Importance="High",
+                                  Text="JBH re-enabling configured input for this build: "+source)
+                else:
+                    ET.SubElement(target, "Error", Condition=excluded, Text="Excluded ClCompile item: "+source)
                 edits = ET.SubElement(target,"ItemGroup")
-                if source not in direct:
+                if source in direct:
+                    if options.get("repair_inputs"):
+                        # Retain all per-source settings when restoring an excluded original.
+                        ET.SubElement(edits, "ClCompile", Remove="@(_JBHSource)", Condition=excluded)
+                        restored = ET.SubElement(edits, "ClCompile", Include="@(_JBHSource)", Condition=excluded)
+                        ET.SubElement(restored, "ExcludedFromBuild").text = "false"
+                else:
                     ET.SubElement(edits,"ClCompile",Remove="@(_JBHSource)")
                     if offset == 0:
                         dest=msbuild_path(directory/f"jumbo_{index:04}.cpp")
-                        # Transform copies the first item's per-file compiler metadata.
-                        ET.SubElement(edits,"ClCompile",Include=f"@(_JBHSource->'{dest}')")
+                        wrapper = ET.SubElement(edits,"ClCompile",Include=f"@(_JBHSource->'{dest}')")
+                        if options.get("repair_inputs"):
+                            ET.SubElement(wrapper, "ExcludedFromBuild").text = "false"
                 ET.SubElement(edits,"_JBHSource",Remove="@(_JBHSource)")
     path = directory/"candidate.targets"
     ET.ElementTree(project).write(path,encoding="utf-8",xml_declaration=True)
     return path
 
 
+def standalone_archive_warning(line, members):
+    """Both named .obj members must belong to different standalone originals."""
+    if re.search(r'\.lib\s*\(', line, re.I):
+        # An input library can contain a different member with the same basename.
+        return False
+    parts = re.split(r"\s*:\s*(?:warning|警告)\s+LNK4006\s*:", line, maxsplit=1, flags=re.I)
+    if len(parts) != 2:
+        return False
+    left = re.split(r"[>(]", parts[0])[-1].strip().rstrip(")").strip('"')
+    first = PureWindowsPath(left).name.casefold()
+    if first not in members:
+        return False
+    # The reference to the second member follows the symbol in English and
+    # Japanese diagnostics. Match the complete name including embedded spaces.
+    right = re.search(r'(?:already\s+defined\s+in\s+|(?:は|が)\s*(?:(?:既に|すでに)\s*)?)'
+                      r'(.+?\.obj)\b', parts[1], re.I)
+    if not right:
+        return False
+    second = PureWindowsPath(right[1].rsplit('(', 1)[-1].strip().strip('"')).name.casefold()
+    return second in members and second != first
+
+
 def attempt(groups, direct, options, directory, progress):
+    direct = set(direct)
     export_partition({"verified":True,"best_groups":groups,"standalone_sources":list(direct)},directory)
     targets=write_targets(directory,groups,direct,options,track_progress=True)
     stages=[]
+    member_names = {}
+    for group in groups:
+        for source in group:
+            obj = (Path(source).stem + ".obj").casefold()
+            member_names[obj] = source in direct and obj not in member_names
+    direct_members = {name for name, unique in member_names.items() if unique}
+    for members in options.get("previous_wrappers", {}).values():
+        direct_members.update(restored_object_name(p) for p in members if p in direct)
+    direct_members.difference_update(f"jumbo_{i:04}.obj" for i, group in enumerate(groups)
+                                     if group[0] not in direct)
     for field in ("project","consumer"):
         started = time.monotonic()
         target = "Build" if field == "consumer" and options.get("fast_repair") else "Rebuild"
@@ -142,9 +238,10 @@ def attempt(groups, direct, options, directory, progress):
         marker=directory/(field+".ok")
         library = os.path.normcase(os.path.normpath(stages[0]["target"])) if field == "consumer" else None
         verbose_evidence = False
-        duplicates = {}
+        duplicate_log = DuplicateLog()
         diagnostic = None
         file_access_failure = False
+        forced_output = False
         source_log = logfile if logfile.is_file() and logfile.stat().st_size else console_log
         encoding = "utf-8-sig" if source_log == logfile else locale.getpreferredencoding(False)
         if source_log.is_file():
@@ -152,8 +249,9 @@ def attempt(groups, direct, options, directory, progress):
                 while lines := stream.readlines(65536):
                     progress.write("FINAL BUILD OUTPUT\n"+''.join(lines).rstrip())
                     for line in lines:
-                        if link_code(line):
-                            duplicates[line.strip()] = None
+                        duplicate_log.feed(line)
+                        if re.search(r"\bLNK4088\b", line, re.I):
+                            forced_output = True
                         if not diagnostic and re.search(r"\b(?:fatal error|error)\b|エラー", line, re.I):
                             diagnostic = line.strip()
                         if re.search(r"\b(?:LNK1104|LNK1201|C1041)\b", line, re.I):
@@ -161,8 +259,12 @@ def attempt(groups, direct, options, directory, progress):
                         if library and not verbose_evidence and re.search(r"(?i)(?:searching|検索)",line):
                             paths=re.findall(r'(?i)[a-z]:[\\/][^:"<>]*?\.lib(?=[:\s]|$)',line)
                             verbose_evidence = any(os.path.normcase(os.path.normpath(p))==library for p in paths)
-        duplicates = list(duplicates)
-        ok=rc==0 and marker.is_file() and not duplicates
+        duplicates = duplicate_log.finish()
+        dormant_candidates = bool(field == "project" and options.get("repair_inputs") and duplicates
+                                  and all(standalone_archive_warning(line, direct_members) for line in duplicates))
+        if dormant_candidates and rc == 0:
+            progress.write(f"LINK ARCHIVE {len(duplicates)} duplicate warning(s) between standalone members; checking consumer")
+        ok=rc==0 and marker.is_file() and not forced_output and (not duplicates or dormant_candidates)
         if field=="project":
             ok=ok and (directory/"selected.ok").is_file()
         evidence=None
@@ -194,7 +296,7 @@ def attempt(groups, direct, options, directory, progress):
             blocked = "MSBuild reported a file access failure"
         stages.append(dict(repair_blocked=blocked,elapsed_seconds=elapsed,stage=field,project=options[field],returncode=rc,verified=ok,
                            target=artifact,msbuild_target=target,
-                           duplicates=duplicates,linked_library=evidence))
+                           duplicates=duplicates,standalone_archive_warnings=dormant_candidates,linked_library=evidence))
         if not ok:
             for duplicate in duplicates[:5]:
                 progress.write(f"LINK FAILURE {field} {duplicate}")
@@ -211,12 +313,7 @@ def fast_repair(groups, pinned, options, progress, directory):
 
     def check(strategy, detached):
         direct = set(pinned) | detached
-        plan = []
-        for group in groups:
-            remaining = [p for p in group if p not in direct]
-            if remaining:
-                plan.append(remaining)
-            plan.extend([p] for p in group if p in direct)
+        plan = detach_sources(groups, direct)
         key = frozenset(direct)
         if key in tested:
             progress.write(f"LINK SKIP strategy={strategy} partition already tested")
@@ -235,12 +332,7 @@ def fast_repair(groups, pinned, options, progress, directory):
     if not last["stages"][-1]["verified"] and last["stages"][-1]["duplicates"] and not last["stages"][-1].get("repair_blocked"):
         implicated, matches = locate_sources(groups, first["stages"][-1]["duplicates"],
                                                options.get("include_dirs", ()), progress, options.get("jobs", 1))
-        # A declaration contributed by an earlier translation unit can turn a
-        # file-local const into a duplicate. Prefer breaking that dependency.
-        promoted = {m["symbol"] for m in matches if m.get("prior_declaration")
-                    and m["prior_declaration"]["source"] != m["source"]}
-        owners = {m["source"] for m in matches if m.get("symbol") not in promoted
-                  or (m.get("prior_declaration") and m["prior_declaration"]["source"] != m["source"])}
+        owners = definition_owners(matches)
         affected = {p for i in implicated for p in groups[i]}
         if owners:
             last = check("definition-sources", owners) or last
@@ -274,6 +366,8 @@ def fast_repair(groups, pinned, options, progress, directory):
 def verify_partition(groups, pinned, options, repair, progress):
     """Explore diagnosed sides, retaining the smallest successful tested plan."""
     groups=[list(g) for g in groups]
+    if repair:
+        options = {**options, "repair_inputs": True}
     initial = frozenset()
     queue = [(0, 0, initial)]
     seen = {initial}
@@ -305,8 +399,23 @@ def verify_partition(groups, pinned, options, repair, progress):
                 break
             diagnostics=stages[-1]["duplicates"]
             duplicate_seen |= bool(diagnostics)
-            if not repair or not diagnostics:
+            if not repair or not diagnostics or stages[-1].get("repair_blocked"):
                 continue
+            if not split:
+                _, matches = locate_sources(groups, diagnostics, options.get("include_dirs", ()),
+                                            progress, options.get("jobs", 1))
+                owners = definition_owners(matches) - direct
+                if owners:
+                    fixed = direct | owners
+                    targeted = detach_sources(groups, fixed)
+                    progress.write(f"LINK ATTEMPT definition-sources standalone={len(fixed)}")
+                    stages = attempt(targeted, fixed, options, Path(tmp)/str(len(attempts)), progress)
+                    attempts.append(dict(strategy="definition-sources", source_matches=matches, groups=targeted,
+                                         standalone_sources=sorted(fixed), stages=stages))
+                    if stages[-1]["verified"]:
+                        return dict(verified=True, selected_attempt=len(attempts)-1,
+                                    configuration=options["configuration"], platform=options["platform"],
+                                    source_matches=matches, attempts=attempts), (targeted, sorted(fixed))
             # For a given collision, try each implicated side, then both. Newly
             # exposed collisions are handled by the same monotonic subdivision.
             for line in diagnostics:

@@ -7,10 +7,11 @@ def export_partition(result, directory, compiler=None):
     if result.get('verified') is not True:
         raise ValueError('only compiler-verified partitions can be exported')
     return write_partition_files(result.get('best_groups', []), directory,
-                                 result.get('standalone_sources', []), compiler, verified=True)
+                                 result.get('standalone_sources', []), compiler, verified=True,
+                                 replaced_jumbo_groups=result.get("replaced_jumbo_groups"))
 
 
-def write_partition_files(groups, directory, standalone, compiler, *, verified, working_directory=None):
+def write_partition_files(groups, directory, standalone, compiler, *, verified, working_directory=None, replaced_jumbo_groups=None):
     if not groups or any(not group for group in groups):
         raise ValueError('partition must contain nonempty groups')
     paths=[[Path(p).resolve() for p in group] for group in groups]
@@ -42,5 +43,7 @@ def write_partition_files(groups, directory, standalone, compiler, *, verified, 
               'groups':[[str(p) for p in group] for group in paths],
               'jumbo_files':[p.name for p in files], 'working_directory':working_directory or str(Path.cwd()),
               'build_inputs':inputs, 'standalone_sources':sorted(direct), 'compiler_template':compiler}
+    if replaced_jumbo_groups:
+        manifest['replaced_jumbo_groups'] = replaced_jumbo_groups
     (directory/'manifest.json').write_text(json.dumps(manifest,indent=2,ensure_ascii=False), encoding='utf-8')
     return files
