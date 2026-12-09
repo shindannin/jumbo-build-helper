@@ -12,7 +12,7 @@ import unittest
 from unittest.mock import Mock, patch
 
 from jumbo_helper.diagnostics import link_code, read_duplicate_log
-from jumbo_helper.final_build import standalone_archive_warning
+from jumbo_helper.final_build import standalone_archive_members, standalone_archive_warning
 from jumbo_helper.link_origin import diagnostic_symbol, repair_from_log
 from jumbo_helper.link_risk import CandidateLinkScreen, main
 from jumbo_helper.project_inputs import wrapper_groups
@@ -59,6 +59,23 @@ class ShaderLogTests(unittest.TestCase):
                      'red.obj : warning LNK4006: x already defined in foreign.lib(blue shader.obj)',
                      'red.obj : warning LNK4006: x already defined in red.obj'):
             self.assertFalse(standalone_archive_warning(diag, members))
+
+    def test_archive_members_use_the_evaluated_compile_and_library_inputs(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root/'compiled-objects.txt').write_text(
+                'C:/lib/red/shader.cpp|obj/renamed shader.obj\n'
+                'C:/lib/blue/shader.cpp|obj/\n'
+                'C:/lib/direct.cpp|obj/collides.obj\n'
+                'C:/lib/unused.cpp|obj/unused.obj\n'
+                'C:/lib/jumbo_0001.cpp|obj/wrapper.obj\n', encoding='utf-8-sig')
+            direct = [f'C:/lib/{p}' for p in ('red/shader.cpp','blue/shader.cpp','direct.cpp','unused.cpp')]
+            inputs = root/'archived-inputs.txt'
+            inputs.write_text('C:/LIB/obj/renamed shader.obj\nC:/lib/obj/shader.obj\n'
+                              'C:/lib/obj/collides.obj\nC:/other/collides.obj\n'
+                              'C:/other/unused.obj\nC:/lib/obj/wrapper.obj\n', encoding='utf-8-sig')
+            self.assertEqual(standalone_archive_members(root,'C:/lib/Lib.vcxproj',direct),
+                             {'renamed shader.obj','shader.obj'})
 
     def test_multiline_records_encodings_and_noncontiguous_manifest(self):
         with tempfile.TemporaryDirectory() as tmp:

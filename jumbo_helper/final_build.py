@@ -1,4 +1,5 @@
 """Verify a concrete VC++ partition by rebuilding its library and consumer."""
+from collections import Counter
 from heapq import heappop, heappush
 from itertools import combinations
 from pathlib import Path, PureWindowsPath
@@ -6,6 +7,7 @@ from hashlib import sha256
 import locale
 import os
 import math
+import ntpath
 import re
 import subprocess
 import tempfile
@@ -72,7 +74,7 @@ def remove_previous_wrappers(target, previous, for_repair):
 
 
 def restored_object_name(source):
-    # Two missing originals can both be named shader.cpp in different directories.
+    # Different source directories can contain identically named originals.
     digest = sha256(os.fsencode(os.path.normcase(source))).hexdigest()[:20]
     return f"jbh_original_{digest}.obj"
 
@@ -97,6 +99,7 @@ def restore_missing_input(target, source, donors, standalone):
 
 def write_targets(directory, groups, direct, options, track_progress=False):
     project = ET.Element("Project", xmlns="http://schemas.microsoft.com/developer/msbuild/2003")
+    stems = Counter(PureWindowsPath(p).stem.casefold() for group in groups for p in group)
     for field, build_target in (("project", "Lib"), ("consumer", "Link")):
         scope = "'$(MSBuildProjectFullPath)' == '" + msbuild_path(options[field]) + "'"
         # Defaults apply to both original items and generated jumbo inputs;
@@ -142,6 +145,11 @@ def write_targets(directory, groups, direct, options, track_progress=False):
             ET.SubElement(track,"_JBHReads",Include="$(TLogLocation)link.read.*.tlog")
             ET.SubElement(stamp,"Copy",SourceFiles="@(_JBHReads)",DestinationFolder=msbuild_path(directory))
             continue
+        if track_progress and direct and options.get("repair_inputs"):
+            ET.SubElement(stamp, "WriteLinesToFile", File=msbuild_path(directory/"compiled-objects.txt"),
+                          Lines="@(_JBHInput->'%(FullPath)|%(ObjectFileName)')", Encoding="UTF-8", Overwrite="true")
+            ET.SubElement(stamp, "WriteLinesToFile", File=msbuild_path(directory/"archived-inputs.txt"),
+                          Lines="@(Lib->'%(FullPath)')", Encoding="UTF-8", Overwrite="true")
         target = ET.SubElement(project,"Target",Name="JBHSelectInputs",BeforeTargets="PrepareForBuild",Condition=scope)
         ET.SubElement(target,"WriteLinesToFile",File=msbuild_path(directory/"selected.ok"),Lines="candidate",Overwrite="true")
         donors = remove_previous_wrappers(target, options.get("previous_wrappers"), options.get("repair_inputs"))
@@ -162,10 +170,18 @@ def write_targets(directory, groups, direct, options, track_progress=False):
                 edits = ET.SubElement(target,"ItemGroup")
                 if source in direct:
                     if options.get("repair_inputs"):
-                        # Retain all per-source settings when restoring an excluded original.
-                        ET.SubElement(edits, "ClCompile", Remove="@(_JBHSource)", Condition=excluded)
-                        restored = ET.SubElement(edits, "ClCompile", Include="@(_JBHSource)", Condition=excluded)
+                        same_stem = stems[PureWindowsPath(source).stem.casefold()] > 1
+                        when = {} if same_stem else {"Condition": excluded}
+                        ET.SubElement(edits, "ClCompile", Remove="@(_JBHSource)", **when)
+                        restored = ET.SubElement(edits, "ClCompile", Include="@(_JBHSource)", **when)
                         ET.SubElement(restored, "ExcludedFromBuild").text = "false"
+                        if same_stem:
+                            # Preserve an explicit object name or directory, giving each
+                            # directory-valued /Fo a unique filename for this source.
+                            obj = "%(_JBHSource.ObjectFileName)"
+                            name = restored_object_name(source)
+                            ET.SubElement(restored, "ObjectFileName", Condition=f"'{obj}' == ''").text = "$(IntDir)" + name
+                            ET.SubElement(restored, "ObjectFileName", Condition=f"HasTrailingSlash('{obj}')").text = obj + name
                 else:
                     ET.SubElement(edits,"ClCompile",Remove="@(_JBHSource)")
                     if offset == 0:
@@ -173,10 +189,36 @@ def write_targets(directory, groups, direct, options, track_progress=False):
                         wrapper = ET.SubElement(edits,"ClCompile",Include=f"@(_JBHSource->'{dest}')")
                         if options.get("repair_inputs"):
                             ET.SubElement(wrapper, "ExcludedFromBuild").text = "false"
+                            # A source-specific /Fo would hide this jumbo's number in a
+                            # linker diagnostic. The standalone original keeps its /Fo.
+                            obj = "%(_JBHSource.ObjectFileName)"
+                            ET.SubElement(wrapper, "ObjectFileName",
+                                          Condition=f"'{obj}' != '' and !HasTrailingSlash('{obj}')").text = "$(IntDir)"
                 ET.SubElement(edits,"_JBHSource",Remove="@(_JBHSource)")
     path = directory/"candidate.targets"
     ET.ElementTree(project).write(path,encoding="utf-8",xml_declaration=True)
     return path
+
+
+def standalone_archive_members(directory, project, direct):
+    """Return unique archive member names backed by one standalone compile input."""
+    base = PureWindowsPath(project).parent
+    originals = {PureWindowsPath(p) for p in direct}
+    compiled = {}
+    for line in (directory/"compiled-objects.txt").read_text(encoding="utf-8-sig").splitlines():
+        source_name, object_name = line.split("|")
+        source = PureWindowsPath(source_name)
+        # VC++ uses <source stem>.obj when ObjectFileName is empty or a directory.
+        obj = PureWindowsPath(object_name)
+        if not object_name or object_name.endswith(("/", "\\")):
+            obj /= source.stem + ".obj"
+        path = PureWindowsPath(ntpath.normpath(base / obj))
+        # A shared object path cannot identify which source supplied the symbol.
+        compiled[path] = source in originals and path not in compiled
+    archived = [PureWindowsPath(ntpath.normpath(p))
+                for p in (directory/"archived-inputs.txt").read_text(encoding="utf-8-sig").splitlines()]
+    counts = Counter(p.name.casefold() for p in archived)
+    return {p.name.casefold() for p in archived if compiled.get(p) and counts[p.name.casefold()] == 1}
 
 
 def standalone_archive_warning(line, members):
@@ -206,16 +248,6 @@ def attempt(groups, direct, options, directory, progress):
     export_partition({"verified":True,"best_groups":groups,"standalone_sources":list(direct)},directory)
     targets=write_targets(directory,groups,direct,options,track_progress=True)
     stages=[]
-    member_names = {}
-    for group in groups:
-        for source in group:
-            obj = (Path(source).stem + ".obj").casefold()
-            member_names[obj] = source in direct and obj not in member_names
-    direct_members = {name for name, unique in member_names.items() if unique}
-    for members in options.get("previous_wrappers", {}).values():
-        direct_members.update(restored_object_name(p) for p in members if p in direct)
-    direct_members.difference_update(f"jumbo_{i:04}.obj" for i, group in enumerate(groups)
-                                     if group[0] not in direct)
     for field in ("project","consumer"):
         started = time.monotonic()
         target = "Build" if field == "consumer" and options.get("fast_repair") else "Rebuild"
@@ -266,10 +298,15 @@ def attempt(groups, direct, options, directory, progress):
                             paths=re.findall(r'(?i)[a-z]:[\\/][^:"<>]*?\.lib(?=[:\s]|$)',line)
                             verbose_evidence = any(os.path.normcase(os.path.normpath(p))==library for p in paths)
         duplicates = duplicate_log.finish()
-        dormant_candidates = bool(field == "project" and options.get("repair_inputs") and duplicates
-                                  and all(standalone_archive_warning(line, direct_members) for line in duplicates))
-        if dormant_candidates and rc == 0:
-            progress.write(f"LINK ARCHIVE {len(duplicates)} duplicate warning(s) between standalone members; checking consumer")
+        dormant_candidates = False
+        if field == "project" and options.get("repair_inputs") and direct and duplicates and rc == 0:
+            try:
+                members = standalone_archive_members(directory, options["project"], direct)
+                dormant_candidates = all(standalone_archive_warning(line, members) for line in duplicates)
+            except (OSError, ValueError) as exc:
+                progress.write(f"LINK ARCHIVE could not verify standalone object names: {exc}")
+            if dormant_candidates:
+                progress.write(f"LINK ARCHIVE {len(duplicates)} duplicate warning(s) between standalone members; checking consumer")
         ok=rc==0 and marker.is_file() and not forced_output and (not duplicates or dormant_candidates)
         if field=="project":
             ok=ok and (directory/"selected.ok").is_file()

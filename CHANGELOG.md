@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.11.1 — link repair for same-named source files
+
+- Resolve standalone archive members from MSBuild's evaluated compiler outputs and librarian inputs. This handles a definition restored from a numbered jumbo alongside an excluded source with the same filename.
+- Give same-named standalone sources distinct default object filenames. Explicitly named objects keep their project settings. The repaired library still has to pass its consumer link.
+
 ## 0.11.0 — shorter command line
 
 - Run `jumbo-build-helper` with a local `jumbo_config.json`, or pass a config path directly. A fresh run uses compiler verification, split initialization, eight parallel jobs and final link repair. Annealing is opt-in.

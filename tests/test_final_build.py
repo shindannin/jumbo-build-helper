@@ -71,13 +71,17 @@ class FinalBuildTests(unittest.TestCase):
             lib.mkdir()
             app.mkdir()
             (lib/'shader.h').write_text('#pragma once\nnamespace A { namespace B { extern const char Shader[]; } }')
-            names = ['left.cpp', 'red.cpp', 'blue.cpp', 'right.cpp']
+            red, blue = 'red/shader.cpp', 'blue/shader.cpp'
+            names = ['left.cpp', red, blue, 'right.cpp']
             for name in ('red', 'blue'):
-                (lib/f'{name}.cpp').write_text(f'#include "shader.h"\nconst char A::B::Shader[]="{name}";')
+                (lib/name).mkdir()
+                (lib/name/'shader.cpp').write_text(f'#include "../shader.h"\nconst char A::B::Shader[]="{name}";\n'
+                                                   f'const char* {name}_anchor(){{return A::B::Shader;}}')
             (lib/'left.cpp').write_text('int left(){return 1;}')
             (lib/'right.cpp').write_text('int right(){return 2;}')
             (lib/'Jumbo0999.cpp').write_text('int outside(){return 4;}')
-            (app/'main.cpp').write_text('int left(); int right(); int outside(); int main(){return left()+right()+outside()-7;}')
+            (app/'main.cpp').write_text('int left(); int right(); int outside(); const char* red_anchor(); '
+                                        "int main(){return left()+right()+outside()-7 + (red_anchor()[0]!='r');}")
             consumer = project(root,'app','Application',['main.cpp'])
             proj = project(root,'lib','StaticLibrary',[*names,'Jumbo0999.cpp'])
             sources = [str(lib/name) for name in names]
@@ -90,16 +94,20 @@ class FinalBuildTests(unittest.TestCase):
                         # The configured platform already uses two old wrappers from an imported .props.
                         for file, members in [('Jumbo0030.cpp',names[:2]), ('jumbo_0038.cpp',names[2:])]:
                             (lib/file).write_text(''.join(f'#include "{p}"\n' for p in members))
-                        (lib/'jumbo_0099.cpp').write_text('#include "red.cpp"')
+                        (lib/'jumbo_0099.cpp').write_text(f'#include "{red}"')
                         (lib/'old.props').write_text('<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">'
                                 '<ItemGroup Condition="\'$(Configuration)\'==\'Release\'"><ClCompile Include="Jumbo0030.cpp"/>'
                                 '<ClCompile Include="jumbo_0038.cpp"/><ClCompile Include="jumbo_0099.cpp">'
                                 '<ExcludedFromBuild>true</ExcludedFromBuild></ClCompile></ItemGroup></Project>')
-                        xml = proj.read_text().replace('<ClCompile Include="red.cpp"/>','')
-                        xml = xml.replace('<ClCompile Include="blue.cpp"/>','<ClCompile Include="blue.cpp">'
+                        xml = proj.read_text().replace(f'<ClCompile Include="{red}"/>','')
+                        xml = xml.replace(f'<ClCompile Include="{blue}"/>', f'<ClCompile Include="{blue}">'
                                           '<ExcludedFromBuild>true</ExcludedFromBuild></ClCompile>')
                         xml = xml.replace('</Project>','<Import Project="old.props"/></Project>')
                         proj.write_text(xml)
+                    if mode == 'anneal':
+                        item = f'<ClCompile Include="{blue}">'
+                        proj.write_text(proj.read_text().replace(item, item +
+                                        '<ObjectFileName>$(IntDir)custom blue shader.obj</ObjectFileName>'))
                     before = proj.read_bytes()
                     if mode == 'plain':
                         run_dir = root/mode
@@ -116,11 +124,15 @@ class FinalBuildTests(unittest.TestCase):
                         self.assertEqual(main(), 0, log.read_text(encoding='utf-8')[-8000:])
                     data = json.loads(result.read_text(encoding='utf-8'))
                     self.assertEqual(data['initial_group_count'], 4)
-                    self.assertEqual(set(data['standalone_sources']), {str(lib/'red.cpp'),str(lib/'blue.cpp')})
+                    self.assertEqual(set(data['standalone_sources']), {str(lib/red),str(lib/blue)})
                     self.assertEqual([a.get('strategy','original') for a in data['final_build']['attempts']],
                                      ['original','definition-sources'])
                     final = data['final_build']['attempts'][-1]['stages'][-1]
                     self.assertTrue(final['verified'] and final['linked_library'])
+                    archive = data['final_build']['attempts'][-1]['stages'][0]
+                    self.assertTrue(archive['standalone_archive_warnings'])
+                    if mode == 'anneal':
+                        self.assertIn('custom blue shader.obj', archive['duplicates'][0].lower())
                     self.assertIn('PHASE Repairing duplicate link symbols', log.read_text(encoding='utf-8'))
                     if mode == 'plain':
                         self.assertIn('[step 6/8] PHASE Repairing duplicate link symbols', log.read_text(encoding='utf-8'))
