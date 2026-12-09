@@ -84,7 +84,7 @@ class ProgressLog:
                     summary = line[:4096] + '\n[...full text in run log...]\n' + line[-4096:]
                 self.link_report.write(summary)
                 self.link_report.flush()
-            if self.live and message.startswith(('COMPILE FAIL','COMPILE TIMEOUT','COMPILE ERROR','ANALYSIS FAIL','AUDIT FALSE_REJECTION')):
+            if self.live and message.startswith(('RUN DIRECTORY ', 'COMPILE FAIL','COMPILE TIMEOUT','COMPILE ERROR','ANALYSIS FAIL','AUDIT FALSE_REJECTION')):
                 self._clear_line()
                 self._console(line)
                 if not self.finished:self._render(force=True)

@@ -30,6 +30,9 @@ class ProgressTests(unittest.TestCase):
                 self.assertIn('[step 2/2]',screen.getvalue())
                 self.assertIn('run=1/12',screen.getvalue())
                 self.assertNotIn('\n',screen.getvalue())
+                log.write(f'RUN DIRECTORY {directory}')
+                self.assertIn(f'RUN DIRECTORY {directory}\n',screen.getvalue())
+                self.assertFalse(log.finished)
                 log.event({'event':'compile_end','sources':['a.cpp'],'status':'fail',
                            'seconds':1,'diagnostics':'error C2065: full diagnostic\nsecond line'})
                 log._render(force=True)

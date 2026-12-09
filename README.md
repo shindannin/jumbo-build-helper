@@ -1,52 +1,28 @@
 # Jumbo Build Helper
 
-普段使うオプションは `python -m jumbo_helper --help`、詳細設定・診断・互換オプションを含む全一覧は `python -m jumbo_helper --help-all` で確認できます。
-
-C++ソースをできるだけ少ないジャンボファイル（Unity Buildの翻訳単位）にまとめる、焼きなまし法による分割探索ツール。`easy_jumbo` とは独立したプロジェクト。
-
-確認コンパイラはGCC・VC++・Clangに対応する。既定モードでは初回にClangで単独解析し、探索中はメモリ上の簡易判定を使う。`--checker compiler` ならClangなしで実コンパイルだけを使って探索できる。**確認済みベストを更新しうる候補だけ**を外部コンパイラで検証する。確認中も探索を続け、実際にコンパイルが通った分割だけを最終結果として返す。
-
-現在は実験用アルファ版。実装はMITライセンス。Python 3.10以降と対象コードを通常コンパイルできる環境が必要。高速な索引判定には追加でClangが必要。Pythonの外部実行時依存パッケージはない。
-
-**[詳しい使い方・CLI全引数・VC++の.props設定について](USAGE.md)**
-
-解析・コンパイルの進捗と成功／失敗は `out/run.log` に記録する。
-対話コンソールでは実行中の状態を1行で更新し、終了時に統計を表示する。
-処理段階ごとの進捗バーを表示し、失敗・タイムアウト時は診断も画面に表示する。
-詳細をスクロール表示したい場合は `--console scroll` を指定する。
-長時間処理中も10秒ごとに稼働状況を表示し、失敗時には対象ソースと診断全文を残す。
-`--log-file` と `--progress-interval` で保存先・表示間隔を指定できる。
-`--resume 前回結果.json` を指定すると、前回ベストの分割を再確認して初期解に使う。
-表示確認には `python examples/progress_demo.py --compiler msvc` で低速デモを実行できる。
-簡易判定の誤棄却を調べるには `--audit-rejections 20` を指定する（探索後に追加コンパイル）。実行例と結果の見方は下の「誤棄却ケースの収集」を参照。
-
-探索中のコンパイル条件は設定JSONの `compiler` で指定し、最終ビルドには指定したプロジェクトの `.props` と `.vcxproj` が適用されます。
-
-**通常の `--optimize` はリンク検証と自動修復まで行います。** 設定JSONの `final_build.project` にジャンボ化する静的ライブラリの `.vcxproj`、`final_build.consumer` にそれを直接リンクする EXE/DLL の `.vcxproj` を指定します。多重定義が出たら定義元を単独化して再リンクし、成功した分割を出力します。利用側がない場合や GCC/Clang 単体でグループのコンパイルまで確認する場合は `--compile-only` を指定します。[設定とコマンド例](USAGE.md#実プロジェクトで最終検証)
-
-すでにリンクに失敗した分割には `--resume out/jumbo/manifest.json --link-log build.log --anneal off` を使えます。リンク診断が指すジャンボ内で定義元の .cpp を探し、該当ファイルを単独コンパイルして、静的ライブラリと指定した EXE/DLL のリンクを検証します。元の .cpp を「ビルドから除外」にした VC++ プロジェクトにも対応します。[保存したリンクログから修復する手順](USAGE.md#保存したリンクログから修復する)
+C++ のソースをできるだけ少ないジャンボファイルにまとめ、指定したコンパイラで確認するツールです。GCC・VC++・Clang と Python 3.10 以降に対応します。VC++ では静的ライブラリを作成し、利用側の実リンクで見つかった多重定義も修復します。`easy_jumbo` とは独立したアルファ版のプロジェクトです。
 
 ## クイックスタート
 
-Visual Studio 2022 の x64 開発者コマンドプロンプトでリポジトリのルートから実行できます。同梱例では `App.exe` が `Core.lib` を使います。[設定例](examples/msvc.json)
+インストール後、`jumbo_config.json` のあるフォルダで実行します。VC++ では Visual Studio の開発者コマンドプロンプトを使います。
 
 ```bat
-python -m jumbo_helper --config examples/msvc.json --checker compiler --optimize --initializer split --anneal off --jobs 8 --output-dir out/jumbo-vc --result-file out/result-vc.json
+jumbo-build-helper
 ```
 
-Linux で同じ3つのソースのコンパイルを確認する例です。
+**初回の既定値は `split`、8並列、焼きなましオフです。** 設定の `compiler` で分割を実コンパイルし、最後に `final_build.project`（静的ライブラリ）と `final_build.consumer`（利用側 EXE/DLL）をビルドします。設定名を変えた場合は `jumbo-build-helper my_project.json` のように指定します。[そのまま試せる VC++ 設定例](examples/msvc.json)
 
-```sh
-python3 -m pip install .
-jumbo-build-helper --config examples/check.json --optimize --compile-only \
-  --jobs 8 --analysis-jobs 8 --iterations 20000 --search-seconds 30 \
-  --failure-log out/false-passes.jsonl \
-  --output-dir out/jumbo > out/result.json
-```
+| 変更したいこと | 追加する指定 |
+|---|---|
+| コンパイルまで確認する（GCC/Clang 単体など） | `--compile-only` |
+| 並列数を変える | `--jobs 16` |
+| 出力をまとめる新しいフォルダを指定する | `--run-dir out/first` |
+| 前回の分割から再開する | `--resume out/first/result.json` |
+| 設定と工程を実行前に確認する | `--print-config` |
 
-先に `mkdir -p out` を実行する。インストールせず `python3 -m jumbo_helper` でも実行できる。
+実行ごとに `out/` の下に新しいフォルダができます。`result.json` の `best_groups` に各グループのソースと順序、`jumbo/` に生成した .cpp と `manifest.json`、`run.log` に工程・コンパイラの診断が入ります。コンソールには進捗と保存先を表示します。
 
-`result.json` の `best_groups` が、各ジャンボファイルに含めるソースの順序付き一覧。`--output-dir` を指定すると、この順序の `.cpp` と `manifest.json` を生成する。出力先には未作成のディレクトリを指定する。既存ファイルを上書きせず、元ソースも変更しない。
+ソースから同梱例を実行するには、Windows で `python -m jumbo_helper examples/msvc.json`、Linux で `python3 -m jumbo_helper examples/gcc.json --compile-only` を使います。`--help` に普段使う指定、`--help-all` に探索・診断を含む全引数を表示します。従来の `--config FILE` 形式のコマンドは同じ既定値で利用できます。[詳しい使い方と VC++ 設定](USAGE.md)・[保存したリンクログから修復する手順](USAGE.md#保存したリンクログから修復する)
 
 ```cpp
 // best_groups の1グループを翻訳単位にする例
@@ -80,7 +56,7 @@ LinuxのGCC・Clangと、WindowsのVC++で動作確認済み。コンパイラ�
 ## 探索と並列処理
 
 初期解の生成方法を選べる。すべて確認済みの分割を返し、`--anneal on/off`で
-その後の焼きなましを選択できる。既定は従来通り`single`。
+その後の焼きなましを選択できる。通常の初回実行は `split`、再開時は保存した分割を確認する `single`。以下の `--config FILE --optimize` 形式では既定が `single` と焼きなましオンになる。
 
 |`--initializer`|方法|
 |---|---|
@@ -139,7 +115,7 @@ python -m jumbo_helper --config jumbo.json --checker compiler --optimize --initi
 python -m jumbo_helper --config jumbo.json --checker compiler --optimize --initializer greedy --anneal on --jobs 8 --search-seconds 60 --result-file out\greedy-sa.json
 ```
 
-既定は従来通り `--initializer single --anneal on`。索引判定を使う場合は
+索引判定を使う場合は
 `--checker indexed --analysis-jobs 8` に変更できる。貪欲法での誤棄却も
 `--audit-rejections`で収集可能。ただし索引判定の誤棄却が気になる場合は
 `--checker compiler`で実コンパイルだけを用いて統合を確認できる。
@@ -169,8 +145,8 @@ python examples\progress_demo.py --compiler msvc --initializer greedy --anneal o
 |`--iterations`|近傍試行の上限|20,000|
 |`--search-seconds`|探索の時間予算|30秒|
 |`--seed`|乱数seed|0|
-|`--failure-log`|見逃しを追記するJSONL|`out/false-passes.jsonl`|
-|`--output-dir`|検証済みジャンボを出力する新規ディレクトリ|未指定|
+|`--failure-log`|見逃しを追記するJSONL|実行フォルダの `false-passes.jsonl`（従来形式は `out/` 内）|
+|`--output-dir`|検証済みジャンボを出力する新規ディレクトリ|実行フォルダの `jumbo/`（従来形式では個別に指定）|
 
 コンパイル回数の予算は廃止した。旧コマンドの `--max-compiles N` は削除する。初期解生成は処理完了まで進め、焼きなましは時間・近傍回数で終了する。1回ごとのタイムアウトと回数の統計は残る。
 

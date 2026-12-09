@@ -1,15 +1,34 @@
 # 使い方と既存ビルド設定
 
-普段使うオプションは `python -m jumbo_helper --help`、詳細設定・診断・互換オプションを含む全一覧は `python -m jumbo_helper --help-all` で確認できます。
+## 通常のコマンドと既定値
 
-**0.10.0 以降、`--optimize` は最後に静的ライブラリと利用側をビルドし、多重定義があれば自動修復します。** 設定JSONに `final_build.project`（静的ライブラリの `.vcxproj`）と `final_build.consumer`（そのライブラリを直接リンクする EXE/DLL の `.vcxproj`）が必要です。不足やパスの誤りは解析・コンパイル前に表示します。以前の設定でグループのコンパイルだけを確認する場合は `--compile-only` を加えてください。[そのまま試せる VC++ 設定例](examples/msvc.json)
+VC++ 開発者コマンドプロンプトで、設定ファイルのあるディレクトリから実行します。
+
+```bat
+jumbo-build-helper
+```
+
+| 項目 | 通常の既定値 | 変更例 |
+|---|---|---|
+| 設定ファイル | カレントディレクトリの `jumbo_config.json` | `jumbo-build-helper my_project.json` |
+| 分割と検証 | 設定のコンパイラで `split`。再開時は保存した分割を再確認 | `--resume out/first/result.json` |
+| 並列数 | 8 | `--jobs 16` |
+| 焼きなまし | オフ | `--anneal on` |
+| 最終検証 | 静的ライブラリと利用側を実リンク。多重定義があれば高速修復 | `--compile-only` で各グループのコンパイルまで |
+| 出力 | 実行ごとに `out/run-日時-PID/` を新規作成 | `--run-dir out/first` |
+
+実行フォルダに `result.json` と `run.log`、検証成功時には `jumbo/` に .cpp と `manifest.json` を保存します。名前を指定した実行フォルダには新しいパスを使います。`jumbo-build-helper --print-config` で実行前に設定・予定工程・出力先を確認できます。自動生成されるフォルダ名は起動ごとに変わります。
+
+実リンクには設定JSONの `final_build.project`（静的ライブラリの `.vcxproj`）と `final_build.consumer`（それを直接リンクする EXE/DLL の `.vcxproj`）が必要です。設定不足は解析・コンパイル前に表示します。[VC++ 設定例](examples/msvc.json)
+
+普段使う指定は `--help`、全引数は `--help-all` に表示されます。従来の `--config FILE` 形式は以前と同じ動作です。この形式では設定内のグループを検査し、`--optimize` を追加すると `indexed`・`single`・焼きなましオンで探索します。
 
 ## ２つの実行モード
 
-|モード|初回解析|確認コンパイラ|Clangのインストール|
+|チェッカー|初回解析|確認コンパイラ|Clangのインストール|
 |---|---|---|---|
-|`--checker indexed`（既定）|Clangで解析し、メモリ上の簡易判定を使用|GCC / VC++ / Clang / カスタムコマンド|必要|
-|`--checker compiler`|解析・簡易判定を省略|GCC / VC++ / Clang / カスタムコマンド|不要|
+|`--checker compiler`（通常コマンドの既定）|Clang 解析を省略し実コンパイルで確認|GCC / VC++ / Clang / カスタムコマンド|不要|
+|`--checker indexed`（従来の `--config FILE` の既定）|Clangで解析し、メモリ上の簡易判定を使用|GCC / VC++ / Clang / カスタムコマンド|必要|
 
 どちらも焼きなましの評価値はグループ数のみ。確認済みベストを更新しうる候補を
 実コンパイルし、確認済みの分割だけを返す。初期の単独確認は別途行う。
@@ -23,9 +42,7 @@ Python 3.10以降とGCCのC++ドライバー `g++` が必要。
 リポジトリのルートで実行する例:
 
 ```sh
-python3 -m jumbo_helper --config examples/gcc.json --checker compiler --optimize --compile-only \
-  --jobs 8 --search-seconds 60 \
-  --output-dir out/gcc-jumbo --result-file out/gcc-result.json
+python3 -m jumbo_helper examples/gcc.json --compile-only
 ```
 
 実行ファイル名が `g++-13` なら `--compiler-executable g++-13` を付ける。
@@ -40,7 +57,7 @@ Pythonで実行する。対象がx86/ARM64なら、そのターゲット用の�
 `cl.exe`、Windows SDK、`INCLUDE` などはその環境から引き継ぐ。
 
 ```bat
-python -m jumbo_helper --config examples/msvc.json --checker compiler --optimize --jobs 8 --search-seconds 60 --output-dir out\msvc-jumbo --result-file out\msvc-result.json
+python -m jumbo_helper examples/msvc.json
 ```
 
 Pythonのランチャーを使う環境なら `python` を `py -3` に置き換える。
@@ -175,7 +192,7 @@ checks[check_index].diagnostics に原文が残る。コードを含むため結
 まず実際の設定を確認する:
 
 ```sh
-python -m jumbo_helper --config jumbo.json --checker compiler --optimize --print-config
+python -m jumbo_helper jumbo.json --print-config
 ```
 
 解析・ビルドを起動せず、解決したソース・プロジェクトの絶対パス、構成、作業ディレクトリ、実行コマンド、予定工程 `steps` を表示する。コンパイルだけの設定を確認する場合は実行時と同じ `--compile-only` を加える。
@@ -216,8 +233,8 @@ python -m jumbo_helper --config jumbo.json --checker compiler --optimize --resum
 グループ数だけを評価し、成功確認した統合だけを確定する。
 
 - `--anneal off`: 貪欲法の結果をそのまま出力。焼きなましの近傍試行は0回。
-- `--anneal on`（既定）: 貪欲法の結果から焼きなましを開始。
-- `--initializer single`（既定）: 従来の初期分割を使い、貪欲法は実行しない。
+- `--anneal on` で貪欲法の結果から焼きなましを開始する。`--config FILE --optimize` 形式ではこれが既定。
+- `--initializer single` で初期分割を維持する。再開時と `--config FILE --optimize` 形式ではこれが既定。
 
 確認コンパイルは `--jobs` 並列。現在のグループが1つでも、AB・ABC・ABCDのような
 連続した追加候補を最大jobs件先行確認する。結果を前から順に、確認でき次第適用し、
@@ -311,7 +328,7 @@ python -m jumbo_helper --config jumbo.json --checker compiler --optimize --initi
 
 ### 進捗と結果
 
-ログ冒頭の `PLAN` と画面左端の `[step 現在/全体]` で実行順を確認できます。初回の `--optimize --checker compiler --initializer split --anneal off --output-dir DIR` は次の8工程です。
+ログ冒頭の `PLAN` と画面左端の `[step 現在/全体]` で実行順を確認できます。通常コマンドの初回実行は次の8工程です。
 
 | 工程 | 内容 |
 |---|---|
@@ -322,7 +339,7 @@ python -m jumbo_helper --config jumbo.json --checker compiler --optimize --initi
 
 修復中の再試行は同じ工程番号で `attempt` が進みます。`--resume`、焼きなまし、簡易リンク検査、出力先などの指定に応じて工程数は変わります。`--compile-only` の計画には実リンクとその修復工程は含まれません。
 
-詳細ログは既定で `out/run.log` にUTF-8で逐次追記する。
+詳細ログは実行フォルダの `run.log` に UTF-8 で逐次追記する。従来の `--config FILE` 形式で実行フォルダを指定しない場合は `out/run.log`。
 通常のコンソールでは `--console auto`（既定）により、実行中の表示を1行更新にする。
 処理段階、現在解／確認済みベスト、実行中・完了・失敗コンパイル数、近傍回数を表示し、
 正常時は画面をスクロールさせない。コンパイル失敗・タイムアウト・解析失敗では、
@@ -399,7 +416,7 @@ JSONLへ採取時の `sampled` と検証後の `checked` を追記する。
 `--console scroll` なら従来通り詳細ログを標準エラー出力へ表示する。
 リダイレクトや非対話環境では `auto` / `live` とも通常の行単位ログに切り替え、
 画面更新用の文字を混ぜない。画面が狭い場合はステータス末尾を省略する。
-終了時のJSONも画面に出したくない場合は `--result-file` を指定する。
+通常コマンドは結果JSONを実行フォルダに保存する。従来の `--config FILE` 形式では `--result-file` で保存先を指定できる。
 成功・失敗の両方についてコンパイル対象一覧、所要時間、コンパイラの出力を残す。
 初期確認が失敗して結果JSONを生成できない場合も、ログは残る。
 ジャンボの失敗では組み合わせに含まれる全ソースを表示する。原因箇所はコンパイラの
@@ -408,8 +425,7 @@ JSONLへ採取時の `sampled` と検証後の `checked` を追記する。
 処理が長い間は10秒ごとに工程名と実行中のコンパイルを表示する。
 コンパイラ診断は各プロセスの終了時に記録し、タイムアウト時は取得済みの出力を残す。
 `--log-file logs/run.log --progress-interval 5` で保存先と表示間隔を変更できる。
-ログのパスは呼び出し元基準。結果JSONは標準出力または `--result-file` へ出力するので、
-進捗ログと混ざらない。`--print-config` はログを作らず設定だけを表示する。
+ログのパスは呼び出し元基準。`--print-config` は実行フォルダ・ログを作成せず設定を表示する。
 
 最適化の開始時にはソース数・初期グループ数と焼きなまし設定を表示する。
 通常は1ソース1グループ、再開時は前回ベストのグループ数になる。
@@ -434,16 +450,18 @@ JSONLへ採取時の `sampled` と検証後の `checked` を追記する。
 
 |引数|内容・既定値|
 |---|---|
-|`--config FILE`|必須。JSON設定|
+|`CONFIG`|通常の最適化に使う設定JSON。省略時 `jumbo_config.json`|
+|`--run-dir DIR`|生成物・結果・ログをまとめる新しいフォルダ。通常は `out/run-日時-PID/`|
+|`--config FILE`|設定したグループを検査する従来形式。最適化は `--optimize` を追加|
 |`--optimize`|分割を探索し、最後にライブラリと利用側を実リンク。多重定義は既定で高速修復|
 |`--compile-only`|グループのコンパイルまで確認する。MSBuild・`final_build` 設定不要。`--repair-link-risk` の簡易検査は併用可|
 |`--final-build`|分割の最終ビルドだけを検証する。自動修復は省略|
 |`--repair-link-fast`|通常の最適化と同じ高速修復を明示。探索後の最終分割を実リンクする|
 |`--repair-link`|より広く修復案を探索する。焼きなまし中のベスト候補も実リンク|
-|`--initializer single\|greedy\|bisect\|split`|初期解の作り方。既定single。連続統合／指数・二分探索／失敗範囲の再帰分割|
-|`--anneal on\|off`|初期解作成後に焼きなましを行うか。既定on|
+|`--initializer single\|greedy\|bisect\|split`|初期解の作り方。通常の初回は split、再開および従来形式は single|
+|`--anneal on\|off`|初期解作成後に焼きなましを行うか。通常は off、従来形式は on|
 |`--initial-check auto\|on\|off`|初期グループの事前確認。autoはcompilerモードのsplit（再開なし）のみ省略|
-|`--checker indexed\|compiler`|簡易判定あり／実コンパイルのみ。既定はindexed|
+|`--checker indexed\|compiler`|通常は compiler、従来形式は indexed|
 |`--compiler clang\|gcc\|msvc`|プリセットの選択。異なるコンパイラの既存flagsを自動変換しない|
 |`--compiler-executable PATH`|確認コンパイラの実行ファイルを上書き|
 |`--compiler-arg=ARG`|確認引数を追加。複数回指定可。例 `--compiler-arg=-O0`|
@@ -459,16 +477,16 @@ JSONLへ採取時の `sampled` と検証後の `checked` を追記する。
 |`--seed N`|乱数seed。0。非同期完了順で結果は変わりうる|
 |`--start-temperature T`|開始温度。1.442695|
 |`--end-temperature T`|終了温度。0.02。指数冷却|
-|`--failure-log FILE`|簡易成功・実コンパイル失敗の記録。out/false-passes.jsonl|
-|`--output-dir DIR`|確認済みジャンボ.cppとmanifest.jsonを生成。未作成ディレクトリを指定|
-|`--result-file FILE`|JSON結果をファイルへ保存。親ディレクトリは自動作成。省略時stdout|
+|`--failure-log FILE`|簡易成功・実コンパイル失敗の記録。実行フォルダの false-passes.jsonl（従来形式は out/ 内）|
+|`--output-dir DIR`|確認済みジャンボ.cppとmanifest.jsonを生成。既定は実行フォルダの jumbo/。従来形式で実行フォルダを使わない場合は個別に指定|
+|`--result-file FILE`|結果JSONの保存先。既定は実行フォルダの result.json。従来形式で実行フォルダを使わない場合は標準出力|
 |`--resume FILE`|前回の結果JSONまたは manifest から単独指定と分割を復元する。最適化専用。初期グループは再コンパイル|
 |`--link-log BUILD_LOG`|その分割のリンクログを `--resume` と共に読み、定義元を単独化して実リンクする。既定は `--repair-link-fast`|
-|`--log-file FILE`|進捗・成功／失敗・診断全文をUTF-8で追記。out/run.log|
+|`--log-file FILE`|進捗・成功／失敗・診断全文をUTF-8で追記。実行フォルダの run.log（従来形式は out/ 内）|
 |`--progress-interval S`|長時間処理中の稼働状況表示間隔。10秒|
 |`--console auto\|live\|scroll`|既定auto。コンソールでは1行更新、非対話では通常ログ。scrollは常に詳細表示|
 |`--audit-rejections N`|簡易判定で拒否した最大Nグループを探索後に追加コンパイル。既定0（無効）|
-|`--audit-log FILE`|拒否ケース採取・検証結果のJSONL。out/rejection-audit.jsonl|
+|`--audit-log FILE`|拒否ケース採取・検証結果のJSONL。実行フォルダの rejection-audit.jsonl（従来形式は out/ 内）|
 |`--print-config`|解決済み設定だけを表示して終了|
 |`--compare`|設定内のgroupsを簡易判定・実コンパイルで比較（逐次実行）。indexed の最適化と同時指定すると警告を表示し、比較を省略|
 |`--fast`|互換用。indexed の既定の簡易判定と同じなので省略可能|
@@ -741,7 +759,7 @@ python -m jumbo_helper.link_risk out/jumbo/manifest.json --link-log build.log -I
 初めて実行する場合も、元 .cpp から分割を作り直す場合も、次の1コマンドで split から実リンク修復まで行えます。入力は設定JSONと現在のソース、ライブラリと利用側の VC++ プロジェクトです。過去の manifest や build.log は不要です。
 
 ```bat
-python -m jumbo_helper --config jumbo_config.json --checker compiler --optimize --initializer split --anneal off --jobs 8 --result-file out/fast-result.json --output-dir out/fast-jumbo
+python -m jumbo_helper
 ```
 
 `--resume` を省いた通常の最適化では、最初に一度だけ MSBuild で対象構成・プラットフォームの有効な `ClCompile` を列挙します。この工程はコンパイラを起動しません。`.props` から取り込んだ項目も対象です。旧ジャンボを検出した場合は、そこから元 .cpp とビルド設定の対応を復元し、今回の分割は設定の `sources` から新しく作ります。ログの `LINK INPUT existing jumbo` で認識したファイルを確認できます。
@@ -758,10 +776,10 @@ python -m jumbo_helper --config jumbo_config.json --checker compiler --optimize 
 
 遅いときは、通常ログと同じフォルダの `run.link-日時-PID.log` を確認する（`--log-file` を変更すると先頭名も変わる）。進行中や中断後にも開ける。このファイルには試行番号と理由（original、definition-sources、implicated-groups、all-originals）、シンボルと候補ソース・行番号、ビルド段階、経過秒、定期進捗が残る。報告時は該当実行のファイルを選ぶ。ファイル名・絶対パス・診断に含まれる社内名称は共有前に確認する。
 
-通常の最適化でもリンク検証の報告ログを作成する。終了後は結果JSONの `link_report_file` にパスが残る。動作中の確認には次を実行する。
+通常の最適化でもリンク検証の報告ログを作成する。終了後は結果JSONの `link_report_file` にパスが残る。例えば `--run-dir out/first` で実行中なら次のコマンドで確認できる。自動の出力先を使う場合は起動時の `RUN DIRECTORY` に表示されたパスを使う。
 
 ```powershell
-$report = Get-ChildItem .\out\run.link-*.log | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+$report = Get-ChildItem .\out\first\run.link-*.log | Sort-Object LastWriteTime -Descending | Select-Object -First 1
 Get-Content -LiteralPath $report.FullName -Tail 20 -Wait -Encoding UTF8
 ```
 

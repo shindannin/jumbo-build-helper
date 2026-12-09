@@ -74,18 +74,24 @@ def main() -> int:
     original_directory=Path.cwd()
     run_started=time.perf_counter()
     progress=None
-    for name in ['config','output_dir','failure_log','result_file','profile_cache','working_directory','log_file','resume','audit_log','link_log']:
+    for name in ['config','run_dir','output_dir','failure_log','result_file','profile_cache','working_directory','log_file','resume','audit_log','link_log']:
         value=getattr(args,name)
         if value is not None:setattr(args,name,value.resolve())
-    def emit(value):
+    config_dump = args.result_file
+    if args.run_dir and args.result_file is None:
+        args.result_file = args.run_dir/'result.json'
+
+    def emit(value, path):
         data=json.dumps(value,indent=2,ensure_ascii=False)
-        if args.result_file:
-            args.result_file.parent.mkdir(parents=True,exist_ok=True)
-            args.result_file.write_text(data+'\n',encoding='utf-8')
+        if path:
+            path.parent.mkdir(parents=True,exist_ok=True)
+            path.write_text(data+'\n',encoding='utf-8')
         else:print(data)
     try:
         if not math.isfinite(args.progress_interval) or args.progress_interval<=0:
             raise ValueError('--progress-interval must be positive and finite')
+        if args.result_file == args.config:
+            raise ValueError('result-file must differ from the config file')
         if args.log_file in [args.config,args.result_file,args.failure_log]:
             raise ValueError('--log-file must differ from config, result-file and failure-log')
         if args.link_log and args.link_log in [args.config, args.resume, args.result_file, args.failure_log,
@@ -95,12 +101,20 @@ def main() -> int:
             raise ValueError('--resume must differ from log-file, result-file and failure-log; preserve the previous result')
         if args.audit_rejections and args.audit_log in [args.config,args.result_file,args.log_file,args.failure_log,args.resume]:
             raise ValueError('--audit-log must differ from other inputs and logs')
-        if not args.print_config:progress=ProgressLog(args.log_file,args.progress_interval,args.console,workers=args.jobs,link_report=(args.final_build or args.repair_link or args.repair_link_risk))
+        if not args.print_config:
+            if args.run_dir:
+                try:
+                    args.run_dir.mkdir(parents=True, exist_ok=False)
+                except FileExistsError:
+                    raise ValueError(f'run directory already exists: {args.run_dir}. Choose a new --run-dir or omit it.') from None
+            progress=ProgressLog(args.log_file,args.progress_interval,args.console,workers=args.jobs,link_report=(args.final_build or args.repair_link or args.repair_link_risk))
+            if args.run_dir:
+                progress.write(f'RUN DIRECTORY {args.run_dir}')
         precheck=use_initial_checks(args.initial_check,args.initializer,args.checker=='compiler',args.resume is not None)
         steps = run_steps(args, precheck)
         if progress:
             progress.set_plan(steps)
-        if args.output_dir and args.output_dir.exists():
+        if not args.print_config and args.output_dir and args.output_dir.exists():
             raise ValueError('output directory already exists: '+str(args.output_dir))
         config = json.loads(args.config.read_text(encoding='utf-8-sig'))
         if not isinstance(config,dict):raise ValueError('config must be a JSON object')
@@ -165,6 +179,12 @@ def main() -> int:
             settings['verification_scope']='configured_vcxproj_lib_and_consumer_link'
         settings.update(standalone_sources=sorted(map(str,pinned)),final_build=final_options,repair_link=args.repair_link,
                         steps=steps)
+        settings.update(config_file=str(args.config), run_dir=str(args.run_dir) if args.run_dir else None,
+                        output_dir=str(args.output_dir) if args.output_dir else None,
+                        result_file=str(args.result_file) if args.result_file else None, log_file=str(args.log_file),
+                        failure_log=str(args.failure_log), audit_log=str(args.audit_log), console=args.console,
+                        progress_interval=args.progress_interval, iterations=args.iterations,
+                        search_seconds=args.search_seconds, seed=args.seed)
         settings['repair_link_risk']=args.repair_link_risk
         settings['resume']=str(args.resume) if args.resume else None
         settings['link_log']=str(args.link_log) if args.link_log else None
@@ -176,7 +196,7 @@ def main() -> int:
         settings['initial_check']=args.initial_check
         settings['initial_check_performed']=precheck
         if args.print_config:
-            emit(settings);return 0
+            emit(settings, config_dump);return 0
         os.chdir(directory)
         previous_wrappers = resume_plan.wrappers if resume_plan else {}
         if args.repair_link and not args.resume:
@@ -350,8 +370,12 @@ def main() -> int:
             result['run_seconds']=time.perf_counter()-run_started
             progress.enter_step('Writing results')
             progress.finish_display()
-            emit(result)
+            emit(result, args.result_file)
             progress.summary(result)
+            if args.run_dir:
+                progress.write(f'SUMMARY result: {args.result_file}')
+                if result['verified']:
+                    progress.write(f'SUMMARY jumbo files: {args.output_dir}')
             progress.write(f"DONE verified={result['verified']}, groups={result['best_group_count']}, compiles={result['compile_calls']}")
             return 0 if result['verified'] else 2
         progress.enter_step('Checking configured groups')
@@ -382,7 +406,7 @@ def main() -> int:
                 extra['link_risk_skipped'] = 'configured groups do not form one partition of all sources'
         progress.enter_step('Writing results')
         progress.finish_display()
-        emit({**extra,"configuration":settings,"cache_hits":cache_hits,"preparation_seconds": preparation_wall, "preparation_worker_seconds": sum(p.elapsed_seconds for p in checker.profiles.values()), "index_seconds": fast.index_seconds if fast else 0, "frontend_calls": hybrid.calls if hybrid else 0, "results": results})
+        emit({**extra,"configuration":settings,"cache_hits":cache_hits,"preparation_seconds": preparation_wall, "preparation_worker_seconds": sum(p.elapsed_seconds for p in checker.profiles.values()), "index_seconds": fast.index_seconds if fast else 0, "frontend_calls": hybrid.calls if hybrid else 0, "results": results}, args.result_file)
         code=1 if args.compare and any(not r["matches"] for r in results) else 0
         progress.write(f'DONE exit={code}')
         return code

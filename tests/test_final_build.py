@@ -101,12 +101,18 @@ class FinalBuildTests(unittest.TestCase):
                         xml = xml.replace('</Project>','<Import Project="old.props"/></Project>')
                         proj.write_text(xml)
                     before = proj.read_bytes()
-                    output, log, result = root/mode, root/(mode+'.log'), root/(mode+'.json')
-                    repair = (['--repair-link','--repair-link-risk','--iterations','8'] if mode == 'anneal'
-                              else ['--anneal','off'])
-                    with patch.object(sys,'argv',['jbh','--config',str(cfg),'--checker','compiler','--optimize',
-                            '--initializer','split','--jobs','8',*repair,
-                            '--output-dir',str(output),'--result-file',str(result),'--log-file',str(log)]):
+                    if mode == 'plain':
+                        run_dir = root/mode
+                        output, log, result = run_dir/'jumbo', run_dir/'run.log', run_dir/'result.json'
+                        argv = ['jbh',str(cfg),'--run-dir',str(run_dir)]
+                    else:
+                        output, log, result = root/mode, root/(mode+'.log'), root/(mode+'.json')
+                        repair = (['--repair-link','--repair-link-risk','--iterations','8'] if mode == 'anneal'
+                                  else ['--anneal','off'])
+                        argv = ['jbh','--config',str(cfg),'--checker','compiler','--optimize',
+                                '--initializer','split','--jobs','8',*repair,
+                                '--output-dir',str(output),'--result-file',str(result),'--log-file',str(log)]
+                    with patch.object(sys,'argv',argv):
                         self.assertEqual(main(), 0, log.read_text(encoding='utf-8')[-8000:])
                     data = json.loads(result.read_text(encoding='utf-8'))
                     self.assertEqual(data['initial_group_count'], 4)

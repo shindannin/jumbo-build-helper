@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.11.0 — shorter command line
+
+- Run `jumbo-build-helper` with a local `jumbo_config.json`, or pass a config path directly. A fresh run uses compiler verification, split initialization, eight parallel jobs and final link repair. Annealing is opt-in.
+- Each run saves its jumbo files, result and logs together. Set `--run-dir DIR` to name the new directory. `--print-config` shows the planned settings and destinations.
+- Use `--help` for common options and `--help-all` for the existing flag-based `--config FILE` interface and its defaults.
+
 ## 0.10.0 — link verification and repair by default
 
 - An ordinary `--optimize` run builds the configured static library and its EXE/DLL consumer. A duplicate-symbol failure starts a numbered repair step before export.
